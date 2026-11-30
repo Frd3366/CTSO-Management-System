@@ -841,7 +841,7 @@ export const JobdeskView: React.FC = () => {
                         key={d.iso}
                         onClick={() => handleOpenHolidayModal(d.iso)}
                         title={hasHoliday ? `${holidays[d.iso]} (Klik untuk ubah)` : 'Klik untuk tambah catatan hari besar'}
-                        className={`py-3 px-3 text-center min-w-[120px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 cursor-pointer transition-colors ${
+                        className={`py-3 px-3 text-center min-w-[136px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 cursor-pointer transition-colors ${
                           d.isToday
                             ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
                             : hasHoliday
@@ -941,33 +941,29 @@ export const JobdeskView: React.FC = () => {
                                 </div>
                               ) : assignment.jobdeskCode ? (
                                 <div
-                                  className={`py-1.5 px-2 rounded-xl border-0 flex flex-col justify-between text-left transition-all ${
+                                  className={`relative px-2.5 py-1.5 rounded-xl border-0 flex items-center justify-between gap-2 transition-all ${
                                     getJobdeskBadgeStyle(assignment.jobdeskCode).card
                                   }`}
                                 >
-                                  <div className="flex items-center justify-between">
-                                    <span className="font-mono font-black text-xs uppercase tracking-tight">
-                                      {assignment.jobdeskCode}
-                                    </span>
-                                    <span className="px-1.5 py-0.5 rounded text-[8.5px] font-bold font-mono bg-black/10 dark:bg-white/15 text-current">
+                                  {noteBadge && (
+                                    <span
+                                      className={`absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
+                                      title={noteBadge.cleanText}
+                                      aria-label={noteBadge.cleanText}
+                                    />
+                                  )}
+                                  <span className="font-mono font-black text-sm uppercase tracking-tight shrink-0 pl-0.5">
+                                    {assignment.jobdeskCode}
+                                  </span>
+                                  <div className="flex flex-col items-stretch gap-1 min-w-[66px] ml-auto">
+                                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold font-mono text-center bg-black/35 dark:bg-black/45 text-white whitespace-nowrap leading-tight">
                                       {assignment.shiftCode}
                                     </span>
-                                  </div>
-                                  <div className="flex items-center justify-between mt-1 min-h-[16px] gap-1">
-                                    <div>
-                                      {assignment.agent ? (
-                                        <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-black font-mono shadow-2xs inline-flex items-center gap-1 ${getAgentPillStyle(assignment.agent).bg}`}>
-                                          <span className={`w-1 h-1 rounded-full ${getAgentPillStyle(assignment.agent).dot}`} />
-                                          <span className="truncate max-w-[65px]">{assignment.agent}</span>
-                                        </span>
-                                      ) : null}
-                                    </div>
-                                    {noteBadge && (
-                                      <span
-                                        className={`w-2.5 h-2.5 rounded-full ml-auto shrink-0 ${noteBadge.dotClass}`}
-                                        title={noteBadge.cleanText}
-                                        aria-label={noteBadge.cleanText}
-                                      />
+                                    {assignment.agent && (
+                                      <span className={`px-2 py-0.5 rounded-full text-[8.5px] font-black font-mono shadow-2xs inline-flex items-center justify-center gap-1 whitespace-nowrap leading-tight ${getAgentPillStyle(assignment.agent).bg}`}>
+                                        <span className={`w-1 h-1 rounded-full shrink-0 ${getAgentPillStyle(assignment.agent).dot}`} />
+                                        <span className="truncate max-w-[60px]">{assignment.agent}</span>
+                                      </span>
                                     )}
                                   </div>
                                 </div>
@@ -1037,7 +1033,7 @@ export const JobdeskView: React.FC = () => {
                         key={d.iso}
                         onClick={() => handleOpenHolidayModal(d.iso)}
                         title={hasHoliday ? `${holidays[d.iso]} (Klik untuk ubah)` : 'Klik untuk tambah catatan hari besar'}
-                        className={`py-3 px-3 text-center min-w-[120px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 cursor-pointer transition-colors ${
+                        className={`py-3 px-3 text-center min-w-[136px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 cursor-pointer transition-colors ${
                           d.isToday
                             ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
                             : hasHoliday
@@ -1137,33 +1133,29 @@ export const JobdeskView: React.FC = () => {
                                 </div>
                               ) : assignment.jobdeskCode ? (
                                 <div
-                                  className={`py-1.5 px-2 rounded-xl border-0 flex flex-col justify-between text-left transition-all ${
+                                  className={`relative px-2.5 py-1.5 rounded-xl border-0 flex items-center justify-between gap-2 transition-all ${
                                     getJobdeskBadgeStyle(assignment.jobdeskCode).card
                                   }`}
                                 >
-                                  <div className="flex items-center justify-between">
-                                    <span className="font-mono font-black text-xs uppercase tracking-tight">
-                                      {assignment.jobdeskCode}
-                                    </span>
-                                    <span className="px-1.5 py-0.5 rounded text-[8.5px] font-bold font-mono bg-black/10 dark:bg-white/15 text-current">
+                                  {noteBadge && (
+                                    <span
+                                      className={`absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
+                                      title={noteBadge.cleanText}
+                                      aria-label={noteBadge.cleanText}
+                                    />
+                                  )}
+                                  <span className="font-mono font-black text-sm uppercase tracking-tight shrink-0 pl-0.5">
+                                    {assignment.jobdeskCode}
+                                  </span>
+                                  <div className="flex flex-col items-stretch gap-1 min-w-[66px] ml-auto">
+                                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold font-mono text-center bg-black/35 dark:bg-black/45 text-white whitespace-nowrap leading-tight">
                                       {assignment.shiftCode}
                                     </span>
-                                  </div>
-                                  <div className="flex items-center justify-between mt-1 min-h-[16px] gap-1">
-                                    <div>
-                                      {assignment.agent ? (
-                                        <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-black font-mono shadow-2xs inline-flex items-center gap-1 ${getAgentPillStyle(assignment.agent).bg}`}>
-                                          <span className={`w-1 h-1 rounded-full ${getAgentPillStyle(assignment.agent).dot}`} />
-                                          <span className="truncate max-w-[65px]">{assignment.agent}</span>
-                                        </span>
-                                      ) : null}
-                                    </div>
-                                    {noteBadge && (
-                                      <span
-                                        className={`w-2.5 h-2.5 rounded-full ml-auto shrink-0 ${noteBadge.dotClass}`}
-                                        title={noteBadge.cleanText}
-                                        aria-label={noteBadge.cleanText}
-                                      />
+                                    {assignment.agent && (
+                                      <span className={`px-2 py-0.5 rounded-full text-[8.5px] font-black font-mono shadow-2xs inline-flex items-center justify-center gap-1 whitespace-nowrap leading-tight ${getAgentPillStyle(assignment.agent).bg}`}>
+                                        <span className={`w-1 h-1 rounded-full shrink-0 ${getAgentPillStyle(assignment.agent).dot}`} />
+                                        <span className="truncate max-w-[60px]">{assignment.agent}</span>
+                                      </span>
                                     )}
                                   </div>
                                 </div>
