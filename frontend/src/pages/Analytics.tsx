@@ -21,8 +21,13 @@ import {
   X,
   TrendingUp,
   ArrowUpDown,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Scale,
+  ShieldCheck
 } from 'lucide-react';
+import { AbsenceRequestsTab, computeAbsenceRequestsData } from '../components/analytics/AbsenceRequestsTab';
+import { FairnessFatigueTab, computeFairnessFatigueData } from '../components/analytics/FairnessFatigueTab';
+import { CoverageCompetencyTab, computeCoverageCompetencyData } from '../components/analytics/CoverageCompetencyTab';
 import {
   getShiftBadgeStyle,
   getJobdeskBadgeStyle,
@@ -615,13 +620,13 @@ const EmployeeComboChart: React.FC<EmployeeComboChartProps> = ({
 };
 
 export const Analytics: React.FC = () => {
-  const { employees, schedules, shifts, jobdesks, currentUser } = useAuth();
+  const { employees, schedules, shifts, jobdesks, requests, leaves, currentUser } = useAuth();
 
   // Role Gate: Only Admin & SPV can access Analytics
   const canAccess = currentUser?.role === 'Admin' || currentUser?.role === 'SPV';
 
-  // Active Tab: 'employee' | 'shifting'
-  const [activeTab, setActiveTab] = useState<'employee' | 'shifting'>('employee');
+  // Active Tab: 'employee' | 'shifting' | 'absence' | 'fairness' | 'coverage'
+  const [activeTab, setActiveTab] = useState<'employee' | 'shifting' | 'absence' | 'fairness' | 'coverage'>('employee');
 
   // Month Anchor (Default to current month)
   const [currentDateStr, setCurrentDateStr] = useState<string>(() => getTodayIso());
@@ -929,7 +934,7 @@ export const Analytics: React.FC = () => {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-    } else {
+    } else if (activeTab === 'shifting') {
       const headers = [
         'Tanggal',
         'Hari',
@@ -961,6 +966,134 @@ export const Analytics: React.FC = () => {
       const link = document.createElement('a');
       link.setAttribute('href', encodedUri);
       link.setAttribute('download', `Analisis_Shifting_Harian_${currentYear}_${currentMonth + 1}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } else if (activeTab === 'absence') {
+      const { rows: absenceRows } = computeAbsenceRequestsData({
+        employees,
+        schedules,
+        monthSchedules,
+        shifts,
+        requests,
+        leaves,
+        currentYear,
+        currentMonth,
+        locationFilter,
+        searchQuery
+      });
+      const headers = [
+        'Nama Karyawan',
+        'NIK',
+        'Lokasi',
+        'Hari Masuk',
+        'Cuti',
+        'Sakit',
+        'Ijin',
+        'Sisa Kuota Cuti',
+        'Kehadiran (%)',
+        'Ajukan Request',
+        'Jadi Backup'
+      ];
+      const rows = absenceRows.map((r) => [
+        `"${r.employee.name}"`,
+        r.employee.employeeNo,
+        r.employee.defaultLocation,
+        r.workingDays,
+        r.cutiDays,
+        r.sakitDays,
+        r.ijinDays,
+        r.remainingCutiQuota,
+        r.attendanceRate.toFixed(1),
+        r.requestsSubmitted,
+        r.replacementCount
+      ]);
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const link = document.createElement('a');
+      link.setAttribute('href', encodeURI(csvContent));
+      link.setAttribute('download', `Analisis_Absensi_Requests_${currentYear}_${currentMonth + 1}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } else if (activeTab === 'fairness') {
+      const { rows: fairnessRows } = computeFairnessFatigueData({
+        employees,
+        monthSchedules,
+        shifts,
+        holidays,
+        locationFilter,
+        searchQuery
+      });
+      const headers = [
+        'Nama Karyawan',
+        'NIK',
+        'Hari Kerja',
+        'Total Jam Kerja',
+        'Shift Malam',
+        'Shift Pagi Awal',
+        'Minggu/Libur',
+        'Streak Terpanjang (Hari)',
+        'Transisi Mepet (<11 Jam)',
+        'Status Keseimbangan'
+      ];
+      const rows = fairnessRows.map((r) => [
+        `"${r.employee.name}"`,
+        r.employee.employeeNo,
+        r.workingDays,
+        r.totalHours.toFixed(1),
+        r.nightCount,
+        r.earlyCount,
+        r.holidayWeekendCount,
+        r.maxStreak,
+        r.quickTurnarounds.length,
+        r.fairnessStatus
+      ]);
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const link = document.createElement('a');
+      link.setAttribute('href', encodeURI(csvContent));
+      link.setAttribute('download', `Analisis_Fairness_Fatigue_${currentYear}_${currentMonth + 1}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } else {
+      const { dailyRows } = computeCoverageCompetencyData({
+        employees,
+        monthSchedules,
+        shifts,
+        jobdesks,
+        daysInMonth,
+        locationFilter,
+        minBadungTarget: 5,
+        minDenpasarTarget: 1
+      });
+      const headers = [
+        'Tanggal',
+        'Hari',
+        'Badung',
+        'Denpasar',
+        'Senior/Lead',
+        'Junior/Staff',
+        'Training/Intern',
+        'Jobdesk Kosong',
+        'Shift Training-Only',
+        'Status'
+      ];
+      const rows = dailyRows.map((d) => [
+        d.iso,
+        d.fullDayName,
+        d.badungCount,
+        d.denpasarCount,
+        d.seniorCount,
+        d.regularCount,
+        d.traineeCount,
+        `"${d.missingJobdesks.join(' ') || '-'}"`,
+        `"${d.traineeOnlyShifts.join(' ') || '-'}"`,
+        d.status
+      ]);
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const link = document.createElement('a');
+      link.setAttribute('href', encodeURI(csvContent));
+      link.setAttribute('download', `Analisis_Coverage_Kompetensi_${currentYear}_${currentMonth + 1}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -1143,36 +1276,36 @@ export const Analytics: React.FC = () => {
       </div>
 
       {/* Main Tabs Switcher */}
-      <div className="bg-white dark:bg-[#18181A] p-2 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('employee')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === 'employee'
-                ? 'bg-[#111111] text-[#F9C900] dark:bg-white dark:text-[#111111] shadow-xs'
-                : 'text-slate-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-white/5'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>1. Analisis Karyawan (Per Employee)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('shifting')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === 'shifting'
-                ? 'bg-[#111111] text-[#F9C900] dark:bg-white dark:text-[#111111] shadow-xs'
-                : 'text-slate-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-white/5'
-            }`}
-          >
-            <Clock className="w-4 h-4" />
-            <span>2. Analisis Shifting Harian (Per Hari)</span>
-          </button>
+      <div className="bg-white dark:bg-[#18181A] p-2 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: 'employee' as const, label: '1. Karyawan', icon: Users },
+            { id: 'shifting' as const, label: '2. Shifting Harian', icon: Clock },
+            { id: 'absence' as const, label: '3. Absensi & Requests', icon: CalendarOff },
+            { id: 'fairness' as const, label: '4. Fairness & Fatigue', icon: Scale },
+            { id: 'coverage' as const, label: '5. Coverage & Kompetensi', icon: ShieldCheck }
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  isActive
+                    ? 'bg-[#111111] text-[#F9C900] dark:bg-[#F9C900] dark:text-[#111111] shadow-xs'
+                    : 'text-slate-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-white/5'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {activeTab === 'employee' && (
+        {(activeTab === 'employee' || activeTab === 'absence' || activeTab === 'fairness') && (
           <div className="relative flex items-center">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
             <input
@@ -1180,7 +1313,7 @@ export const Analytics: React.FC = () => {
               placeholder="Cari karyawan, NIK..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 pr-2.5 h-8 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-white placeholder-slate-400 w-44 sm:w-56 focus:outline-none focus:ring-1 focus:ring-slate-400"
+              className="pl-8 pr-2.5 h-8 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-white placeholder-slate-400 w-44 sm:w-56 focus:outline-none focus:ring-1 focus:ring-[#F9C900]"
             />
           </div>
         )}
@@ -1553,6 +1686,55 @@ export const Analytics: React.FC = () => {
             </table>
           </div>
         </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* TAB 3: ABSENSI & REQUESTS                                */}
+      {/* ======================================================== */}
+      {activeTab === 'absence' && (
+        <AbsenceRequestsTab
+          employees={employees}
+          schedules={schedules}
+          monthSchedules={monthSchedules}
+          shifts={shifts}
+          requests={requests}
+          leaves={leaves}
+          currentYear={currentYear}
+          currentMonth={currentMonth}
+          monthName={monthName}
+          locationFilter={locationFilter}
+          searchQuery={searchQuery}
+        />
+      )}
+
+      {/* ======================================================== */}
+      {/* TAB 4: FAIRNESS & FATIGUE                                */}
+      {/* ======================================================== */}
+      {activeTab === 'fairness' && (
+        <FairnessFatigueTab
+          employees={employees}
+          monthSchedules={monthSchedules}
+          shifts={shifts}
+          holidays={holidays}
+          monthName={monthName}
+          locationFilter={locationFilter}
+          searchQuery={searchQuery}
+        />
+      )}
+
+      {/* ======================================================== */}
+      {/* TAB 5: COVERAGE & KOMPETENSI                             */}
+      {/* ======================================================== */}
+      {activeTab === 'coverage' && (
+        <CoverageCompetencyTab
+          employees={employees}
+          monthSchedules={monthSchedules}
+          shifts={shifts}
+          jobdesks={jobdesks}
+          daysInMonth={daysInMonth}
+          monthName={monthName}
+          locationFilter={locationFilter}
+        />
       )}
 
       {/* ======================================================== */}

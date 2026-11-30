@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
+import { EmployeeMultiSelectFilter, SelectedEmployeeChips } from '../components/common/EmployeeMultiSelectFilter';
 import {
   Layers,
   Calendar as CalendarIcon,
@@ -11,9 +12,7 @@ import {
   MapPin,
   Clock,
   Filter,
-  Search,
   Download,
-  Users,
   CheckCircle2,
   AlertCircle,
   Plus,
@@ -52,9 +51,18 @@ export const JobdeskView: React.FC = () => {
   };
 
   const [currentDateStr, setCurrentDateStr] = useState<string>(() => getTodayIso());
-  const [filterLocation, setFilterLocation] = useState<'All' | WorkLocation>('All');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[]>([]);
   const [sortMode, setSortMode] = useState<EmployeeSortMode>('default');
+
+  const toggleEmployeeSelection = (empId: string) => {
+    setSelectedEmployeeIds((prev) =>
+      prev.includes(empId) ? prev.filter((id) => id !== empId) : [...prev, empId]
+    );
+  };
+
+  const clearEmployeeSelection = () => {
+    setSelectedEmployeeIds([]);
+  };
 
   // Holiday (Hari Besar) State
   const [holidays, setHolidays] = useState<HolidayRecord>(() => getStoredHolidays());
@@ -294,17 +302,14 @@ export const JobdeskView: React.FC = () => {
     setIsEditingJobdeskMaster(false);
   };
 
-  // Filtered employees (sorted by custom CTSO order or alphabetical)
+  // Filtered employees (multi-select employee filter, sorted by custom CTSO order or alphabetical)
   const filteredEmployees = useMemo(() => {
-    const list = employees.filter((emp) => {
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return emp.name.toLowerCase().includes(q) || emp.employeeNo.toLowerCase().includes(q);
-      }
-      return true;
-    });
+    const list =
+      selectedEmployeeIds.length > 0
+        ? employees.filter((emp) => selectedEmployeeIds.includes(emp.id))
+        : employees;
     return sortByEmployeeOrder(list, (emp) => emp.name, sortMode);
-  }, [employees, searchQuery, sortMode]);
+  }, [employees, selectedEmployeeIds, sortMode]);
 
   // Date Navigation
   const handleNavigateDate = (direction: 'prev' | 'next') => {
@@ -574,28 +579,12 @@ export const JobdeskView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filter Lokasi"
-            value={filterLocation}
-            onChange={(e) => setFilterLocation(e.target.value as any)}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A]"
-          >
-            <option value="All">Semua Lokasi</option>
-            <option value="Badung">Badung</option>
-            <option value="Denpasar">Denpasar</option>
-          </select>
-
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-            <input
-              type="text"
-              aria-label="Cari nama karyawan"
-              placeholder="Cari nama karyawan..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/5 text-xs text-[#0F172A] dark:text-white placeholder-slate-500 w-44"
-            />
-          </div>
+          <EmployeeMultiSelectFilter
+            employees={employees}
+            selectedIds={selectedEmployeeIds}
+            onChange={setSelectedEmployeeIds}
+            sortMode={sortMode}
+          />
 
           <select
             aria-label="Urutan Karyawan"
@@ -609,6 +598,13 @@ export const JobdeskView: React.FC = () => {
           </select>
         </div>
       </div>
+
+      <SelectedEmployeeChips
+        employees={employees}
+        selectedIds={selectedEmployeeIds}
+        onToggle={toggleEmployeeSelection}
+        onClear={clearEmployeeSelection}
+      />
 
       {/* PRD 6.1: Dynamic Jobdesk Cards (shown separately for Weekly/Monthly views) */}
       {viewMode !== 'daily' && (
@@ -666,7 +662,16 @@ export const JobdeskView: React.FC = () => {
               return 9999;
             };
             const baseItems = sortByEmployeeOrder(
-              visibleSchedules.filter((s) => s.date === currentDateStr && s.jobdeskCode === col.code),
+              visibleSchedules.filter((s) => {
+                if (s.date !== currentDateStr || s.jobdeskCode !== col.code) return false;
+                if (selectedEmployeeIds.length === 0) return true;
+                return filteredEmployees.some(
+                  (emp) =>
+                    s.employeeId === emp.id ||
+                    s.employeeId === emp.employeeNo ||
+                    s.employeeCode === emp.employeeNo
+                );
+              }),
               (s) => s.employeeName || '',
               sortMode
             );
@@ -789,12 +794,10 @@ export const JobdeskView: React.FC = () => {
                               if (!noteBadge) return null;
                               return (
                                 <span
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/20 text-white text-[9px] font-black uppercase tracking-wide ring-1 ring-white/25 shrink-0"
+                                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${noteBadge.dotClass}`}
                                   title={noteBadge.cleanText}
-                                >
-                                  <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                                  <span>{noteBadge.label}</span>
-                                </span>
+                                  aria-label={noteBadge.cleanText}
+                                />
                               );
                             })()}
                           </div>
@@ -926,19 +929,15 @@ export const JobdeskView: React.FC = () => {
                             (() => {
                               const noteBadge = getScheduleNoteBadge(assignment.note);
                               return isOffShiftCode(assignment.shiftCode, shifts) ? (
-                                <div className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
-                                  <div>{assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}</div>
+                                <div className={`relative py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
                                   {noteBadge && (
-                                    <div className="mt-1 flex items-center justify-center">
-                                      <span
-                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-black/30 text-current text-[8px] font-black uppercase tracking-wide ring-1 ring-current/25"
-                                        title={noteBadge.cleanText}
-                                      >
-                                        <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                                        <span>{noteBadge.label}</span>
-                                      </span>
-                                    </div>
+                                    <span
+                                      className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
+                                      title={noteBadge.cleanText}
+                                      aria-label={noteBadge.cleanText}
+                                    />
                                   )}
+                                  <div>{assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}</div>
                                 </div>
                               ) : assignment.jobdeskCode ? (
                                 <div
@@ -965,33 +964,29 @@ export const JobdeskView: React.FC = () => {
                                     </div>
                                     {noteBadge && (
                                       <span
-                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-black/30 text-current text-[8px] font-black uppercase tracking-wide ring-1 ring-current/25 ml-auto shrink-0"
+                                        className={`w-2.5 h-2.5 rounded-full ml-auto shrink-0 ${noteBadge.dotClass}`}
                                         title={noteBadge.cleanText}
-                                      >
-                                        <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                                        <span>{noteBadge.label}</span>
-                                      </span>
+                                        aria-label={noteBadge.cleanText}
+                                      />
                                     )}
                                   </div>
                                 </div>
                               ) : (
                                 <div
-                                  className={`py-2 px-2 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
+                                  className={`relative py-2 px-2 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
                                     getShiftBadgeStyle(assignment.shiftCode).card
                                   }`}
                                   title={`Shift: ${assignment.shiftCode}. Klik untuk alokasi Jobdesk`}
                                 >
-                                  <div className="font-mono font-black text-[10px] uppercase tracking-tight flex items-center justify-center gap-1 flex-wrap">
-                                    <span>{assignment.shiftCode}</span>
-                                    {noteBadge && (
-                                      <span
-                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-black/30 text-current text-[8px] font-black uppercase tracking-wide ring-1 ring-current/25"
-                                        title={noteBadge.cleanText}
-                                      >
-                                        <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                                        <span>{noteBadge.label}</span>
-                                      </span>
-                                    )}
+                                  {noteBadge && (
+                                    <span
+                                      className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
+                                      title={noteBadge.cleanText}
+                                      aria-label={noteBadge.cleanText}
+                                    />
+                                  )}
+                                  <div className="font-mono font-black text-[10px] uppercase tracking-tight">
+                                    {assignment.shiftCode}
                                   </div>
                                   <div className="mt-1 px-2 py-0.5 rounded-md bg-black/15 dark:bg-white/20 text-[9px] font-bold flex items-center gap-1 shadow-2xs">
                                     <Plus className="w-2.5 h-2.5" />
@@ -1132,19 +1127,15 @@ export const JobdeskView: React.FC = () => {
                             (() => {
                               const noteBadge = getScheduleNoteBadge(assignment.note);
                               return isOffShiftCode(assignment.shiftCode, shifts) ? (
-                                <div className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
-                                  <div>{assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}</div>
+                                <div className={`relative py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
                                   {noteBadge && (
-                                    <div className="mt-1 flex items-center justify-center">
-                                      <span
-                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-black/30 text-current text-[8px] font-black uppercase tracking-wide ring-1 ring-current/25"
-                                        title={noteBadge.cleanText}
-                                      >
-                                        <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                                        <span>{noteBadge.label}</span>
-                                      </span>
-                                    </div>
+                                    <span
+                                      className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
+                                      title={noteBadge.cleanText}
+                                      aria-label={noteBadge.cleanText}
+                                    />
                                   )}
+                                  <div>{assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}</div>
                                 </div>
                               ) : assignment.jobdeskCode ? (
                                 <div
@@ -1171,33 +1162,29 @@ export const JobdeskView: React.FC = () => {
                                     </div>
                                     {noteBadge && (
                                       <span
-                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-black/30 text-current text-[8px] font-black uppercase tracking-wide ring-1 ring-current/25 ml-auto shrink-0"
+                                        className={`w-2.5 h-2.5 rounded-full ml-auto shrink-0 ${noteBadge.dotClass}`}
                                         title={noteBadge.cleanText}
-                                      >
-                                        <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                                        <span>{noteBadge.label}</span>
-                                      </span>
+                                        aria-label={noteBadge.cleanText}
+                                      />
                                     )}
                                   </div>
                                 </div>
                               ) : (
                                 <div
-                                  className={`py-2 px-2 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
+                                  className={`relative py-2 px-2 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
                                     getShiftBadgeStyle(assignment.shiftCode).card
                                   }`}
                                   title={`Shift: ${assignment.shiftCode}. Klik untuk alokasi Jobdesk`}
                                 >
-                                  <div className="font-mono font-black text-[10px] uppercase tracking-tight flex items-center justify-center gap-1 flex-wrap">
-                                    <span>{assignment.shiftCode}</span>
-                                    {noteBadge && (
-                                      <span
-                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-black/30 text-current text-[8px] font-black uppercase tracking-wide ring-1 ring-current/25"
-                                        title={noteBadge.cleanText}
-                                      >
-                                        <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                                        <span>{noteBadge.label}</span>
-                                      </span>
-                                    )}
+                                  {noteBadge && (
+                                    <span
+                                      className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
+                                      title={noteBadge.cleanText}
+                                      aria-label={noteBadge.cleanText}
+                                    />
+                                  )}
+                                  <div className="font-mono font-black text-[10px] uppercase tracking-tight">
+                                    {assignment.shiftCode}
                                   </div>
                                   <div className="mt-1 px-2 py-0.5 rounded-md bg-black/15 dark:bg-white/20 text-[9px] font-bold flex items-center gap-1 shadow-2xs">
                                     <Plus className="w-2.5 h-2.5" />
