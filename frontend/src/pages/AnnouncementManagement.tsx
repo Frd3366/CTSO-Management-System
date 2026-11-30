@@ -9,16 +9,12 @@ import {
   Plus,
   Edit2,
   Trash2,
-  Calendar,
-  Send,
-  Eye,
-  Archive,
-  CheckCircle2,
-  ShieldAlert
+  Globe,
+  EyeOff
 } from 'lucide-react';
 
 export const AnnouncementManagement: React.FC = () => {
-  const { announcements, teams, currentUser, addAnnouncement, updateAnnouncement } = useAuth();
+  const { announcements, currentUser, addAnnouncement, updateAnnouncement, deleteAnnouncement } = useAuth();
   const { showToast } = useToast();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -28,7 +24,7 @@ export const AnnouncementManagement: React.FC = () => {
   const [formContent, setFormContent] = useState('');
   const [formPublishDate, setFormPublishDate] = useState('2026-11-15');
   const [formTargetType, setFormTargetType] = useState<'all' | 'team'>('all');
-  const [formStatus, setFormStatus] = useState<'Draft' | 'Published' | 'Archived'>('Published');
+  const [formStatus, setFormStatus] = useState<'Draft' | 'Published'>('Published');
 
   const canManage = currentUser?.role === 'Admin' || currentUser?.role === 'SPV';
 
@@ -48,7 +44,7 @@ export const AnnouncementManagement: React.FC = () => {
     setFormContent(ann.content);
     setFormPublishDate(ann.publishDate);
     setFormTargetType(ann.targetType);
-    setFormStatus(ann.status);
+    setFormStatus(ann.status === 'Published' ? 'Published' : 'Draft');
     setIsModalOpen(true);
   };
 
@@ -72,14 +68,27 @@ export const AnnouncementManagement: React.FC = () => {
         targetTeamIds: [],
         status: formStatus
       });
-      showToast('Pengumuman operasional berhasil disiarkan.', 'success');
+      showToast(
+        formStatus === 'Published' ? 'Pengumuman operasional berhasil dipublish.' : 'Pengumuman disimpan sebagai unpublished.',
+        'success'
+      );
     }
     setIsModalOpen(false);
   };
 
-  const handleArchive = (id: string) => {
-    updateAnnouncement(id, { status: 'Archived' });
-    showToast('Pengumuman telah diarsipkan.', 'info');
+  const handleTogglePublish = (ann: AnnouncementItem) => {
+    const nextStatus = ann.status === 'Published' ? 'Draft' : 'Published';
+    updateAnnouncement(ann.id, { status: nextStatus });
+    showToast(
+      nextStatus === 'Published' ? 'Pengumuman berhasil di-publish.' : 'Pengumuman di-unpublish.',
+      'success'
+    );
+  };
+
+  const handleDelete = (ann: AnnouncementItem) => {
+    if (!window.confirm(`Hapus pengumuman "${ann.title}" secara permanen?`)) return;
+    deleteAnnouncement(ann.id);
+    showToast('Pengumuman berhasil dihapus.', 'info');
   };
 
   return (
@@ -112,74 +121,101 @@ export const AnnouncementManagement: React.FC = () => {
 
       {/* Announcements Feed */}
       <div className="space-y-3.5">
-        {announcements.map((ann) => (
-          <div
-            key={ann.id}
-            className={`p-4 sm:p-5 rounded-2xl border bg-white dark:bg-[#18181A] border-slate-200/90 dark:border-white/10 shadow-xs space-y-3 transition-all ${
-              ann.status === 'Archived' ? 'opacity-75' : ''
-            }`}
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-white/10 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/10">
-                  <Megaphone className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{ann.title}</h3>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
-                    <span>Oleh: <strong className="text-slate-700 dark:text-slate-300">{ann.authorName}</strong></span>
-                    <span>&bull;</span>
-                    <span>Tanggal: {ann.publishDate}</span>
+        {announcements.length === 0 ? (
+          <div className="p-10 text-center rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#18181A] text-slate-500 dark:text-slate-400">
+            <Megaphone className="w-8 h-8 mx-auto mb-2 opacity-30" />
+            <p className="text-xs font-semibold">Belum ada pengumuman operasional.</p>
+          </div>
+        ) : (
+          announcements.map((ann) => {
+            const isPublished = ann.status === 'Published';
+            return (
+              <div
+                key={ann.id}
+                className={`p-4 sm:p-5 rounded-2xl border bg-white dark:bg-[#18181A] border-slate-200/90 dark:border-white/10 shadow-xs space-y-3 transition-all ${
+                  !isPublished ? 'opacity-80' : ''
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-white/10 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/10">
+                      <Megaphone className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{ann.title}</h3>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
+                        <span>Oleh: <strong className="text-slate-700 dark:text-slate-300">{ann.authorName}</strong></span>
+                        <span>&bull;</span>
+                        <span>Tanggal: {ann.publishDate || (ann.createdAt ? String(ann.createdAt).slice(0, 10) : '-')}</span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
 
-              <div className="flex items-center gap-2">
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                    ann.status === 'Published'
-                      ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/60'
-                      : ann.status === 'Draft'
-                      ? 'bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700/60'
-                      : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-white/10'
-                  }`}
-                >
-                  {ann.status === 'Published' && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  )}
-                  {ann.status}
-                </span>
-
-                {canManage && (
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEdit(ann)}
-                      className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg transition-colors"
-                      title="Edit pengumuman"
+                  <div className="flex items-center flex-wrap gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        isPublished
+                          ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/40'
+                          : 'bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/40'
+                      }`}
                     >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    {ann.status === 'Published' && (
-                      <button
-                        type="button"
-                        onClick={() => handleArchive(ann.id)}
-                        className="p-1.5 text-slate-400 hover:text-amber-700 dark:hover:text-amber-400 rounded-lg transition-colors"
-                        title="Arsipkan"
-                      >
-                        <Archive className="w-3.5 h-3.5" />
-                      </button>
+                      {isPublished && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      )}
+                      {isPublished ? 'Published' : 'Unpublished'}
+                    </span>
+
+                    {canManage && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePublish(ann)}
+                          aria-label={isPublished ? 'Unpublish pengumuman' : 'Publish pengumuman'}
+                          title={isPublished ? 'Unpublish pengumuman' : 'Publish pengumuman'}
+                          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                            isPublished
+                              ? 'text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-500/15'
+                              : 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/15'
+                          }`}
+                        >
+                          {isPublished ? (
+                            <EyeOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Globe className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(ann)}
+                          aria-label="Edit pengumuman"
+                          title="Edit pengumuman"
+                          className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(ann)}
+                          aria-label="Hapus pengumuman"
+                          title="Hapus pengumuman"
+                          className="p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     )}
                   </div>
-                )}
-              </div>
-            </div>
+                </div>
 
-            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-              {ann.content}
-            </p>
-          </div>
-        ))}
+                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                  {ann.content}
+                </p>
+              </div>
+            );
+          })
+        )}
       </div>
 
       {/* Modal */}
@@ -226,12 +262,11 @@ export const AnnouncementManagement: React.FC = () => {
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Status Publikasi</label>
               <select
                 value={formStatus}
-                onChange={(e) => setFormStatus(e.target.value as any)}
+                onChange={(e) => setFormStatus(e.target.value as 'Published' | 'Draft')}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white font-semibold"
               >
                 <option value="Published">Published (Disiarkan Sekarang)</option>
-                <option value="Draft">Draft (Simpan sebagai Konsep)</option>
-                <option value="Archived">Archived (Arsip)</option>
+                <option value="Draft">Unpublished (Simpan sebagai Draft)</option>
               </select>
             </div>
           </div>

@@ -143,11 +143,18 @@ class LeaveCreate(BaseModel):
 
 # Announcement
 class AnnouncementCreate(BaseModel):
+    id: Optional[str] = None
     title: str
     content: str
     priority: str = "Normal"
     status: str = "Published"
     author_name: str
+
+class AnnouncementUpdate(BaseModel):
+    title: Optional[str] = None
+    content: Optional[str] = None
+    priority: Optional[str] = None
+    status: Optional[str] = None
 
 # Activity Log
 class ActivityLogCreate(BaseModel):

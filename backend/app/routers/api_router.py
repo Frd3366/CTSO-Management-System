@@ -14,7 +14,7 @@ from ..schemas import (
     JobdeskCreate, JobdeskUpdate,
     ScheduleCreate, ScheduleUpdate, BulkScheduleCreate,
     RosterRequestCreate, LeaveCreate,
-    AnnouncementCreate, ActivityLogCreate, HolidayCreate
+    AnnouncementCreate, AnnouncementUpdate, ActivityLogCreate, HolidayCreate
 )
 
 import re
@@ -460,6 +460,9 @@ def get_announcements(db: Session = Depends(get_db)):
             "priority": a.priority,
             "status": a.status,
             "authorName": a.author_name,
+            "publishDate": a.created_at.strftime("%Y-%m-%d") if a.created_at else "",
+            "targetType": "all",
+            "targetTeamIds": [],
             "createdAt": a.created_at.isoformat() if a.created_at else None
         }
         for a in items
@@ -467,11 +470,54 @@ def get_announcements(db: Session = Depends(get_db)):
 
 @router.post("/announcements")
 def create_announcement(req: AnnouncementCreate, db: Session = Depends(get_db)):
-    a = AnnouncementModel(**req.dict())
+    payload = req.dict(exclude_none=True)
+    if payload.get("id"):
+        exist = db.query(AnnouncementModel).filter(AnnouncementModel.id == payload["id"]).first()
+        if exist:
+            exist.title = payload.get("title", exist.title)
+            exist.content = payload.get("content", exist.content)
+            exist.priority = payload.get("priority", exist.priority)
+            exist.status = payload.get("status", exist.status)
+            exist.author_name = payload.get("author_name", exist.author_name)
+            db.commit()
+            db.refresh(exist)
+            return {"success": True, "data": exist}
+    a = AnnouncementModel(**payload)
     db.add(a)
     db.commit()
     db.refresh(a)
     return {"success": True, "data": a}
+
+@router.put("/announcements/{ann_id}")
+def update_announcement(ann_id: str, req: AnnouncementUpdate, db: Session = Depends(get_db)):
+    a = db.query(AnnouncementModel).filter(AnnouncementModel.id == ann_id).first()
+    if not a:
+        raise HTTPException(status_code=404, detail="Pengumuman tidak ditemukan.")
+    if req.title is not None:
+        a.title = req.title
+    if req.content is not None:
+        a.content = req.content
+    if req.priority is not None:
+        a.priority = req.priority
+    if req.status is not None:
+        a.status = req.status
+    db.commit()
+    db.refresh(a)
+    return {
+        "success": True,
+        "data": {
+            "id": a.id,
+            "title": a.title,
+            "content": a.content,
+            "priority": a.priority,
+            "status": a.status,
+            "authorName": a.author_name,
+            "publishDate": a.created_at.strftime("%Y-%m-%d") if a.created_at else "",
+            "targetType": "all",
+            "targetTeamIds": [],
+            "createdAt": a.created_at.isoformat() if a.created_at else None
+        }
+    }
 
 @router.delete("/announcements/{ann_id}")
 def delete_announcement(ann_id: str, db: Session = Depends(get_db)):
@@ -641,9 +687,12 @@ def pull_all_data(db: Session = Depends(get_db)):
             "priority": a.priority,
             "status": a.status,
             "authorName": a.author_name,
+            "publishDate": a.created_at.strftime("%Y-%m-%d") if a.created_at else "",
+            "targetType": "all",
+            "targetTeamIds": [],
             "createdAt": a.created_at.isoformat() if a.created_at else None
         }
-        for a in db.query(AnnouncementModel).all()
+        for a in db.query(AnnouncementModel).order_by(AnnouncementModel.created_at.desc()).all()
     ]
     holidays = {h.date: h.name for h in db.query(HolidayModel).all()}
     requests_list = [
@@ -877,13 +926,16 @@ def push_all_data(payload: dict, db: Session = Depends(get_db), current_user: Us
             if exist:
                 exist.title = a_data.get("title", exist.title)
                 exist.content = a_data.get("content", exist.content)
+                exist.priority = a_data.get("priority", exist.priority)
+                exist.status = a_data.get("status", exist.status)
             else:
                 new_a = AnnouncementModel(
                     id=a_data.get("id"),
                     title=a_data.get("title", ""),
                     content=a_data.get("content", ""),
+                    priority=a_data.get("priority", "Normal"),
                     author_name=a_data.get("authorName", "Administrator"),
-                    status="Published"
+                    status=a_data.get("status", "Published")
                 )
                 db.add(new_a)
 
@@ -897,21 +949,36 @@ def push_all_data(payload: dict, db: Session = Depends(get_db), current_user: Us
 def get_telegram_config(db: Session = Depends(get_db), current_user: UserModel = Depends(get_current_user)):
     import json
     p = db.query(PermissionModel).filter(PermissionModel.role == "telegram_config").first()
-    if p:
-        try:
-            return json.loads(p.permissions_json)
-        except Exception:
-            pass
-    return {
+    cfg = {
         "enabled": False,
         "botToken": "",
         "chatId": "",
         "chatName": ""
     }
+    if p:
+        try:
+            loaded = json.loads(p.permissions_json)
+            if isinstance(loaded, dict):
+                cfg.update(loaded)
+        except Exception:
+            pass
+    if current_user.role not in ("Admin", "SPV", "Administrator"):
+        return {
+            "enabled": bool(cfg.get("enabled", False)),
+            "botToken": "",
+            "chatId": "",
+            "chatName": cfg.get("chatName", "")
+        }
+    return cfg
 
 @router.post("/telegram/config")
-def save_telegram_config(data: dict, db: Session = Depends(get_db), admin: UserModel = Depends(require_admin)):
+def save_telegram_config(data: dict, db: Session = Depends(get_db), current_user: UserModel = Depends(get_current_user)):
     import json
+    if current_user.role not in ("Admin", "SPV", "Administrator"):
+        raise HTTPException(
+            status_code=403,
+            detail="Akses ditolak: Pengaturan Telegram hanya untuk Admin atau SPV."
+        )
     p = db.query(PermissionModel).filter(PermissionModel.role == "telegram_config").first()
     if p:
         p.permissions_json = json.dumps(data)
@@ -922,21 +989,38 @@ def save_telegram_config(data: dict, db: Session = Depends(get_db), admin: UserM
     return {"success": True}
 
 @router.post("/telegram/send")
-def send_telegram(payload: dict, current_user: UserModel = Depends(get_current_user)):
+def send_telegram(payload: dict, db: Session = Depends(get_db), current_user: UserModel = Depends(get_current_user)):
     import urllib.request
     import json
-    
-    bot_token = payload.get("botToken", "").strip()
-    chat_id = payload.get("chatId", "").strip()
-    text = payload.get("text", "").strip()
 
-    if not bot_token or not chat_id or not text:
-        raise HTTPException(status_code=400, detail="botToken, chatId, dan text wajib diisi.")
+    bot_token = (payload.get("botToken") or "").strip()
+    chat_id = (payload.get("chatId") or "").strip()
+    text = (payload.get("text") or "").strip()
+
+    if not text:
+        raise HTTPException(status_code=400, detail="Teks notifikasi wajib diisi.")
+
+    # Load shared server-side Telegram config so ALL employee accounts can trigger alerts cleanly
+    if not bot_token or not chat_id:
+        p = db.query(PermissionModel).filter(PermissionModel.role == "telegram_config").first()
+        cfg = {}
+        if p:
+            try:
+                cfg = json.loads(p.permissions_json) or {}
+            except Exception:
+                cfg = {}
+        if not cfg.get("enabled"):
+            return {"success": False, "error": "Notifikasi Telegram tidak aktif."}
+        bot_token = (cfg.get("botToken") or "").strip()
+        chat_id = (cfg.get("chatId") or "").strip()
+
+    if not bot_token or not chat_id:
+        return {"success": False, "error": "Bot Token atau Chat ID Telegram belum dikonfigurasi."}
 
     url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
     body = json.dumps({"chat_id": chat_id, "text": text, "parse_mode": "HTML"}).encode("utf-8")
     req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
-    
+
     try:
         with urllib.request.urlopen(req, timeout=8) as response:
             res_data = json.loads(response.read().decode())

@@ -118,6 +118,7 @@ interface AuthContextType {
   clearNotifications: () => void;
   addAnnouncement: (ann: Omit<AnnouncementItem, 'id' | 'createdAt' | 'authorName'>) => void;
   updateAnnouncement: (id: string, ann: Partial<AnnouncementItem>) => void;
+  deleteAnnouncement: (id: string) => void;
   updateSpvPermissions: (perms: Partial<SpvPermissionConfig>) => void;
   updateEmployeePermissions: (perms: Partial<EmployeePermissionConfig>) => void;
 
@@ -407,9 +408,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setJobdesks(sortedJds);
             saveState('jobdesks', sortedJds);
           }
-          if (res.announcements && res.announcements.length > 0) {
-            setAnnouncements(res.announcements);
-            saveState('announcements', res.announcements);
+          if (Array.isArray(res.announcements)) {
+            const normalizedAnns: AnnouncementItem[] = res.announcements.map((a: any) => ({
+              ...a,
+              publishDate:
+                a.publishDate ||
+                (a.createdAt ? String(a.createdAt).slice(0, 10) : new Date().toISOString().slice(0, 10)),
+              targetType: a.targetType || 'all',
+              targetTeamIds: a.targetTeamIds || []
+            }));
+            setAnnouncements(normalizedAnns);
+            saveState('announcements', normalizedAnns);
           }
           if (Array.isArray(res.requests)) {
             setRequests(res.requests);
@@ -2379,6 +2388,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         createdAt: getNowWITAString()
       };
       setAnnouncements((prev) => [newAnn, ...prev]);
+
+      apiClient.isBackendAvailable().then((isUp) => {
+        if (isUp) {
+          apiClient.post('/announcements', {
+            id: newAnn.id,
+            title: newAnn.title,
+            content: newAnn.content,
+            priority: 'Normal',
+            status: newAnn.status,
+            author_name: newAnn.authorName
+          });
+        }
+      });
+
       addActivityLog('CREATE_ANNOUNCEMENT', 'announcement', `Membuat pengumuman: ${ann.title}`);
 
       if (ann.status === 'Published') {
@@ -2391,7 +2414,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateAnnouncement = useCallback(
     (id: string, ann: Partial<AnnouncementItem>) => {
       setAnnouncements((prev) => prev.map((a) => (a.id === id ? { ...a, ...ann } : a)));
-      addActivityLog('UPDATE_ANNOUNCEMENT', 'announcement', `Memperbarui status pengumuman #${id}`);
+
+      apiClient.isBackendAvailable().then((isUp) => {
+        if (isUp) {
+          apiClient.put(`/announcements/${id}`, {
+            ...(ann.title !== undefined ? { title: ann.title } : {}),
+            ...(ann.content !== undefined ? { content: ann.content } : {}),
+            ...(ann.status !== undefined ? { status: ann.status } : {})
+          });
+        }
+      });
+
+      addActivityLog('UPDATE_ANNOUNCEMENT', 'announcement', `Memperbarui pengumuman #${id}`);
+    },
+    [addActivityLog]
+  );
+
+  const deleteAnnouncement = useCallback(
+    (id: string) => {
+      setAnnouncements((prev) => prev.filter((a) => a.id !== id));
+
+      apiClient.isBackendAvailable().then((isUp) => {
+        if (isUp) {
+          apiClient.delete(`/announcements/${id}`);
+        }
+      });
+
+      addActivityLog('DELETE_ANNOUNCEMENT', 'announcement', `Menghapus pengumuman #${id}`);
     },
     [addActivityLog]
   );
@@ -2467,6 +2516,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearNotifications,
         addAnnouncement,
         updateAnnouncement,
+        deleteAnnouncement,
         updateSpvPermissions,
         updateEmployeePermissions,
         users,

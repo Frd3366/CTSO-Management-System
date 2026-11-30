@@ -129,14 +129,29 @@ export const Landing: React.FC = () => {
           ? `SHIFT AKTIF SEKARANG (${wita.timeLabel.slice(0, 5)} WITA)`
           : 'JADWAL SHIFT HARI INI';
 
-      const badung = todayAssignments.filter(
-        (a) => (a.location || findEmp(a)?.defaultLocation) !== 'Denpasar'
+      const dedupeAssignments = (list: typeof todayAssignments) => {
+        const seen = new Set<string>();
+        return list.filter((a) => {
+          const emp = findEmp(a);
+          const key =
+            emp?.id ||
+            a.employeeId ||
+            a.employeeCode ||
+            (a.employeeName || '').trim().toLowerCase();
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      };
+
+      const badung = dedupeAssignments(
+        todayAssignments.filter((a) => (a.location || findEmp(a)?.defaultLocation) !== 'Denpasar')
       );
-      const denpasar = todayAssignments.filter(
-        (a) => (a.location || findEmp(a)?.defaultLocation) === 'Denpasar'
+      const denpasar = dedupeAssignments(
+        todayAssignments.filter((a) => (a.location || findEmp(a)?.defaultLocation) === 'Denpasar')
       );
 
-      mainList = badung.slice(0, 14).map((a) => {
+      mainList = badung.map((a) => {
         const emp = findEmp(a);
         const jdCode = a.jobdeskCode || emp?.defaultJobdesk || 'OPS';
         const fullName = a.employeeName || emp?.name || 'Staff CTSO';
@@ -182,7 +197,7 @@ export const Landing: React.FC = () => {
     } else if (employees.length > 0) {
       modeLabel = 'DATA KARYAWAN CMS AKTIF';
       const activeEmps = employees.filter((e) => e.status === 'active');
-      const badungEmps = activeEmps.filter((e) => e.defaultLocation !== 'Denpasar').slice(0, 14);
+      const badungEmps = activeEmps.filter((e) => e.defaultLocation !== 'Denpasar');
       const denpasarEmps = activeEmps.filter((e) => e.defaultLocation === 'Denpasar').slice(0, 4);
 
       mainList = badungEmps.map((e) => ({

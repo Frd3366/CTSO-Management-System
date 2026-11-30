@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { API_BASE } from '../api/client';
+import { apiClient } from '../api/client';
 import { RosterChangeRequest, LeaveRecord, RequestType, LeaveType } from '../types';
 import { getShiftBadgeStyle, getJobdeskBadgeStyle } from '../utils/codeStyles';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
@@ -33,7 +33,8 @@ import {
   Calendar,
   Send,
   Key,
-  Hash
+  Hash,
+  Eye
 } from 'lucide-react';
 
 export const RequestsAndLeaves: React.FC = () => {
@@ -72,6 +73,8 @@ export const RequestsAndLeaves: React.FC = () => {
   // Modals
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
+  const [selectedShiftReview, setSelectedShiftReview] = useState<RosterChangeRequest | null>(null);
+  const [selectedLeaveReview, setSelectedLeaveReview] = useState<LeaveRecord | null>(null);
 
   // Shift Request Form State (Location change removed as requested)
   const [newShiftReqType, setNewShiftReqType] = useState<RequestType>('Shift Exchange');
@@ -92,31 +95,43 @@ export const RequestsAndLeaves: React.FC = () => {
   const [telegramConfig, setTelegramConfig] = useState<TelegramConfig>(getTelegramConfig);
   const [isTestingTelegram, setIsTestingTelegram] = useState(false);
 
-  // Sync Telegram config with backend on load
+  // Sync Telegram config with backend on load (using authenticated apiClient)
   useEffect(() => {
-    fetch(`${API_BASE}/telegram/config`)
-      .then((res) => (res.ok ? res.json() : null))
+    apiClient
+      .get<TelegramConfig | null>('/telegram/config', null)
       .then((data) => {
-        if (data && (data.botToken || data.chatId)) {
-          setTelegramConfig(data);
-          saveTelegramConfig(data);
+        if (data && typeof data.enabled === 'boolean') {
+          setTelegramConfig((prev) => {
+            const merged: TelegramConfig = {
+              ...prev,
+              ...data,
+              botToken: data.botToken || prev.botToken,
+              chatId: data.chatId || prev.chatId
+            };
+            if (data.botToken || data.chatId) {
+              saveTelegramConfig(merged);
+            }
+            return merged;
+          });
         }
       })
       .catch(() => {});
   }, []);
 
   useEffect(() => {
-    if (!isShiftModalOpen && !isLeaveModalOpen && !isTelegramModalOpen) return;
+    if (!isShiftModalOpen && !isLeaveModalOpen && !isTelegramModalOpen && !selectedShiftReview && !selectedLeaveReview) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsShiftModalOpen(false);
         setIsLeaveModalOpen(false);
         setIsTelegramModalOpen(false);
+        setSelectedShiftReview(null);
+        setSelectedLeaveReview(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isShiftModalOpen, isLeaveModalOpen, isTelegramModalOpen]);
+  }, [isShiftModalOpen, isLeaveModalOpen, isTelegramModalOpen, selectedShiftReview, selectedLeaveReview]);
 
   const formatDateDMY = (isoDate: string) => {
     if (!isoDate) return '-';
@@ -132,6 +147,33 @@ export const RequestsAndLeaves: React.FC = () => {
     if (type === 'Izin Sakit' || type === 'Sakit (Sick)') return 'Sakit (Sick)';
     if (type === 'Izin Khusus' || type === 'Ijin (Personal)') return 'Ijin (Personal)';
     return type;
+  };
+
+  const formatRequestTypeLabel = (type: string) => {
+    if (type === 'Change Shift') return 'Request Shift';
+    return type.replace('_', ' ');
+  };
+
+  const getStatusBadgeClass = (status: string) => {
+    if (status === 'Approved') {
+      return 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40';
+    }
+    if (status === 'Rejected') {
+      return 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40';
+    }
+    if (status === 'Cancelled') {
+      return 'bg-slate-100 text-slate-600 border border-slate-200 dark:bg-white/10 dark:text-slate-300 dark:border-white/20';
+    }
+    return 'bg-[#FFFBEA] text-[#8C6700] border border-[#FFEE85] dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40';
+  };
+
+  const countLeaveDays = (startIso: string, endIso: string) => {
+    if (!startIso || !endIso) return 1;
+    const s = new Date(startIso);
+    const e = new Date(endIso);
+    if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return 1;
+    const diff = Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+    return Math.max(1, diff);
   };
 
   const formatDateWithDay = (isoDate: string) => {
@@ -169,12 +211,15 @@ export const RequestsAndLeaves: React.FC = () => {
     e.preventDefault();
     saveTelegramConfig(telegramConfig);
     try {
-      await fetch(`${API_BASE}/telegram/config`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(telegramConfig)
-      });
-    } catch {}
+      const res = await apiClient.post('/telegram/config', telegramConfig);
+      if (!res.success) {
+        showToast(res.error || 'Gagal menyimpan pengaturan Telegram ke server.', 'error');
+        return;
+      }
+    } catch {
+      showToast('Gagal menghubungi server untuk menyimpan pengaturan Telegram.', 'error');
+      return;
+    }
     showToast('Pengaturan notifikasi Telegram berhasil disimpan.', 'success');
     setIsTelegramModalOpen(false);
   };
@@ -313,7 +358,7 @@ export const RequestsAndLeaves: React.FC = () => {
         newShiftReqType === 'Shift Exchange'
           ? 'Tukar Shift (Swap)'
           : newShiftReqType === 'Change Shift'
-          ? 'Ganti Shift'
+          ? 'Request Shift'
           : 'Ganti Alokasi Jobdesk',
       hub: currentUser.hubLocation || 'CTSO Bali Central Hub',
       date: formatDateWithDay(shiftDate),
@@ -491,14 +536,14 @@ export const RequestsAndLeaves: React.FC = () => {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-white/10 bg-[#E7F0FE]/50 dark:bg-white/5 text-xs font-semibold text-[#111111] dark:text-white focus:outline-none"
+            className="px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-white/15 bg-[#E7F0FE]/50 dark:bg-[#18181A] text-xs font-semibold text-[#111111] dark:text-white focus:outline-none focus:border-[#F9C900]"
           >
-            <option value="all">All Status</option>
-            <option value="Pending Approval">Pending Approval</option>
-            <option value="Pending Replacement">Pending Replacement</option>
-            <option value="Approved">Approved</option>
-            <option value="Rejected">Rejected</option>
-            <option value="Cancelled">Cancelled</option>
+            <option value="all" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">All Status</option>
+            <option value="Pending Approval" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Pending Approval</option>
+            <option value="Pending Replacement" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Pending Replacement</option>
+            <option value="Approved" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Approved</option>
+            <option value="Rejected" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Rejected</option>
+            <option value="Cancelled" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Cancelled</option>
           </select>
         </div>
       </div>
@@ -511,15 +556,15 @@ export const RequestsAndLeaves: React.FC = () => {
             {[
               { id: 'all', label: 'All Requests' },
               { id: 'Shift Exchange', label: 'Shift Exchange' },
-              { id: 'Change Shift', label: 'Change Shift' }
+              { id: 'Change Shift', label: 'Request Shift' }
             ].map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setShiftFilter(tab.id as any)}
-                className={`px-3.5 py-1.5 rounded-xl font-bold transition-all ${
+                className={`px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
                   shiftFilter === tab.id
-                    ? 'bg-[#111111] text-[#F9C900] shadow-2xs dark:bg-white dark:text-[#111111]'
-                    : 'bg-white dark:bg-[#18181A] text-[#647084] dark:text-gray-400 border border-slate-200 dark:border-white/10 hover:border-[#111111]'
+                    ? 'bg-[#111111] text-[#F9C900] shadow-2xs dark:bg-[#F9C900] dark:text-[#111111]'
+                    : 'bg-white dark:bg-[#18181A] text-[#647084] dark:text-slate-300 border border-slate-200 dark:border-white/15 hover:border-[#111111] dark:hover:border-white/40'
                 }`}
               >
                 {tab.label}
@@ -529,7 +574,7 @@ export const RequestsAndLeaves: React.FC = () => {
 
           {/* List View */}
           {filteredShiftRequests.length === 0 ? (
-            <div className="bg-white dark:bg-[#18181A] p-12 text-center rounded-2xl border border-slate-200 dark:border-white/10 text-[#647084]">
+            <div className="bg-white dark:bg-[#18181A] p-12 text-center rounded-2xl border border-slate-200 dark:border-white/10 text-[#647084] dark:text-slate-400">
               <ArrowLeftRight className="w-8 h-8 mx-auto mb-2 opacity-30 text-[#111111] dark:text-white" />
               <p className="text-xs font-semibold">No shift requests found matching current filter.</p>
             </div>
@@ -542,31 +587,35 @@ export const RequestsAndLeaves: React.FC = () => {
                 return (
                   <div
                     key={req.id}
-                    className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                    className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                   >
                     {/* Left & Center Info */}
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 min-w-0 flex-1">
+                    <div
+                      onClick={() => setSelectedShiftReview(req)}
+                      className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 min-w-0 flex-1 cursor-pointer"
+                      title="Klik untuk melihat detail pengajuan"
+                    >
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[10px] font-bold uppercase tracking-wider border border-slate-200 dark:border-white/10">
-                          {req.requestType.replace('_', ' ')}
+                        <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[10px] font-bold uppercase tracking-wider border border-slate-200 dark:border-white/15">
+                          {formatRequestTypeLabel(req.requestType)}
                         </span>
-                        <span className="text-[11px] font-mono font-semibold text-slate-500 dark:text-gray-400">
+                        <span className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400">
                           {formatDateDMY(req.workDate)}
                         </span>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs min-w-0">
                         <div>
-                          <span className="text-[11px] text-[#647084] dark:text-gray-400">Dari: </span>
+                          <span className="text-[11px] text-[#647084] dark:text-slate-400">Dari: </span>
                           <strong className="text-slate-900 dark:text-white">{req.requesterName}</strong>
                           {req.replacementName && (
-                            <span> &rarr; <strong className="text-slate-900 dark:text-white">{req.replacementName}</strong></span>
+                            <span className="text-slate-700 dark:text-slate-300"> &rarr; <strong className="text-slate-900 dark:text-white">{req.replacementName}</strong></span>
                           )}
                         </div>
 
                         {req.requestedShift && (
                           <span className="flex items-center gap-1 text-[11px]">
-                            <span className="text-[#647084] dark:text-gray-400">Shift:</span>
+                            <span className="text-[#647084] dark:text-slate-400">Shift:</span>
                             <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold font-mono ${getShiftBadgeStyle(req.requestedShift).badge}`}>
                               {req.requestedShift}
                             </span>
@@ -574,34 +623,37 @@ export const RequestsAndLeaves: React.FC = () => {
                         )}
                         {req.requestedJobdesk && (
                           <span className="flex items-center gap-1 text-[11px]">
-                            <span className="text-[#647084] dark:text-gray-400">Jobdesk:</span>
+                            <span className="text-[#647084] dark:text-slate-400">Jobdesk:</span>
                             <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold font-mono ${getJobdeskBadgeStyle(req.requestedJobdesk).badge}`}>
                               {req.requestedJobdesk}
                             </span>
                           </span>
                         )}
 
-                        <span className="text-[11px] text-[#647084] dark:text-gray-400 truncate max-w-xs" title={req.reason}>
+                        <span className="text-[11px] text-[#647084] dark:text-slate-400 truncate max-w-xs" title={req.reason}>
                           <em>"{req.reason}"</em>
                         </span>
                       </div>
                     </div>
 
                     {/* Right Side: Status & Action Controls */}
-                    <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0">
+                    <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0 flex-wrap">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                          req.status === 'Approved'
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50'
-                            : req.status === 'Rejected'
-                            ? 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50'
-                            : 'bg-[#FFFBEA] text-[#8C6700] dark:bg-amber-950 dark:text-amber-300 border border-[#FFEE85] dark:border-amber-800/50'
-                        }`}
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${getStatusBadgeClass(req.status)}`}
                       >
                         {req.status}
                       </span>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedShiftReview(req)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-[11px] font-bold cursor-pointer transition-colors"
+                        >
+                          <Eye className="w-3 h-3" />
+                          <span>Detail</span>
+                        </button>
+
                         {/* Peer consent action */}
                         {isReplacement && req.status === 'Pending Replacement' && (
                           <>
@@ -611,7 +663,7 @@ export const RequestsAndLeaves: React.FC = () => {
                                 respondReplacementConsent(req.id, 'Rejected');
                                 showToast('Exchange request rejected.', 'info');
                               }}
-                              className="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold"
+                              className="px-2.5 py-1 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-[11px] font-bold cursor-pointer transition-colors"
                             >
                               Decline
                             </button>
@@ -621,7 +673,7 @@ export const RequestsAndLeaves: React.FC = () => {
                                 respondReplacementConsent(req.id, 'Accepted');
                                 showToast('Exchange consent approved. Forwarded to SPV.', 'success');
                               }}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-[#111111] text-[11px] font-bold cursor-pointer transition-colors"
                             >
                               Accept
                             </button>
@@ -640,7 +692,7 @@ export const RequestsAndLeaves: React.FC = () => {
                                   rejectRequest(req.id, 'Rejected by supervisor');
                                   showToast('Request rejected.', 'info');
                                 }}
-                                className="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold"
+                                className="px-2.5 py-1 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-[11px] font-bold cursor-pointer transition-colors"
                               >
                                 Reject
                               </button>
@@ -649,13 +701,13 @@ export const RequestsAndLeaves: React.FC = () => {
                                 onClick={() => {
                                   const res = approveRequest(req.id);
                                   showToast(
-                                    res.message || 'Request disetujui & langsung di-deploy ke Schedule dan Jobdesk.',
+                                    res.message || 'Request disetujui & schedule otomatis diperbarui.',
                                     'success'
                                   );
                                 }}
-                                className="px-2.5 py-1 rounded-lg bg-[#111111] text-[#F9C900] hover:bg-black text-[11px] font-bold"
+                                className="px-2.5 py-1 rounded-lg bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-[11px] font-bold cursor-pointer transition-colors"
                               >
-                                Approve & Deploy
+                                Approve
                               </button>
                             </>
                           )}
@@ -668,7 +720,7 @@ export const RequestsAndLeaves: React.FC = () => {
                               cancelRequest(req.id);
                               showToast('Request cancelled.', 'info');
                             }}
-                            className="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold text-[#647084]"
+                            className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/15 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
                           >
                             Cancel Request
                           </button>
@@ -697,10 +749,10 @@ export const RequestsAndLeaves: React.FC = () => {
               <button
                 key={tab.id}
                 onClick={() => setLeaveFilter(tab.id as any)}
-                className={`px-3.5 py-1.5 rounded-xl font-bold transition-all ${
+                className={`px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
                   leaveFilter === tab.id
-                    ? 'bg-[#111111] text-[#F9C900] shadow-2xs dark:bg-white dark:text-[#111111]'
-                    : 'bg-white dark:bg-[#18181A] text-[#647084] dark:text-gray-400 border border-slate-200 dark:border-white/10 hover:border-[#111111]'
+                    ? 'bg-[#111111] text-[#F9C900] shadow-2xs dark:bg-[#F9C900] dark:text-[#111111]'
+                    : 'bg-white dark:bg-[#18181A] text-[#647084] dark:text-slate-300 border border-slate-200 dark:border-white/15 hover:border-[#111111] dark:hover:border-white/40'
                 }`}
               >
                 {tab.label}
@@ -710,7 +762,7 @@ export const RequestsAndLeaves: React.FC = () => {
 
           {/* Leaves List */}
           {filteredLeaves.length === 0 ? (
-            <div className="bg-white dark:bg-[#18181A] p-12 text-center rounded-2xl border border-slate-200 dark:border-white/10 text-[#647084]">
+            <div className="bg-white dark:bg-[#18181A] p-12 text-center rounded-2xl border border-slate-200 dark:border-white/10 text-[#647084] dark:text-slate-400">
               <CalendarOff className="w-8 h-8 mx-auto mb-2 opacity-30 text-[#111111] dark:text-white" />
               <p className="text-xs font-semibold">No leave applications found matching filter.</p>
             </div>
@@ -720,26 +772,30 @@ export const RequestsAndLeaves: React.FC = () => {
                 return (
                   <div
                     key={leave.id}
-                    className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                    className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                   >
                     {/* Left & Center Info */}
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 min-w-0 flex-1">
+                    <div
+                      onClick={() => setSelectedLeaveReview(leave)}
+                      className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 min-w-0 flex-1 cursor-pointer"
+                      title="Klik untuk melihat detail pengajuan cuti/izin"
+                    >
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[10px] font-bold border border-slate-200 dark:border-white/10">
+                        <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[10px] font-bold border border-slate-200 dark:border-white/15">
                           {formatLeaveTypeLabel(leave.type)}
                         </span>
-                        <span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-gray-400">
+                        <span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                           {formatDateDMY(leave.startDate)} &rarr; {formatDateDMY(leave.endDate)}
                         </span>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs min-w-0">
                         <div>
-                          <span className="text-[11px] text-[#647084] dark:text-gray-400">Pemohon: </span>
+                          <span className="text-[11px] text-[#647084] dark:text-slate-400">Pemohon: </span>
                           <strong className="text-slate-900 dark:text-white">{leave.employeeName}</strong>
                         </div>
 
-                        <span className="text-[11px] text-[#647084] dark:text-gray-400 truncate max-w-xs" title={leave.reason}>
+                        <span className="text-[11px] text-[#647084] dark:text-slate-400 truncate max-w-xs" title={leave.reason}>
                           Alasan: <em>"{leave.reason}"</em>
                         </span>
 
@@ -753,43 +809,48 @@ export const RequestsAndLeaves: React.FC = () => {
                     </div>
 
                     {/* Right Side: Status & Actions */}
-                    <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0">
+                    <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0 flex-wrap">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                          leave.status === 'Approved'
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50'
-                            : leave.status === 'Rejected'
-                            ? 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50'
-                            : 'bg-[#FFFBEA] text-[#8C6700] dark:bg-amber-950 dark:text-amber-300 border border-[#FFEE85] dark:border-amber-800/50'
-                        }`}
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${getStatusBadgeClass(leave.status)}`}
                       >
                         {leave.status}
                       </span>
 
-                      {isAdminOrSpv && leave.status === 'Pending' && (
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              rejectLeave(leave.id);
-                              showToast('Leave request rejected.', 'info');
-                            }}
-                            className="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold"
-                          >
-                            Reject
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              approveLeave(leave.id);
-                              showToast('Disetujui & langsung di-deploy ke Schedule.', 'success');
-                            }}
-                            className="px-2.5 py-1 rounded-lg bg-[#111111] text-[#F9C900] hover:bg-black text-[11px] font-bold"
-                          >
-                            Approve & Deploy
-                          </button>
-                        </div>
-                      )}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedLeaveReview(leave)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-[11px] font-bold cursor-pointer transition-colors"
+                        >
+                          <Eye className="w-3 h-3" />
+                          <span>Detail</span>
+                        </button>
+
+                        {isAdminOrSpv && leave.status === 'Pending' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                rejectLeave(leave.id);
+                                showToast('Leave request rejected.', 'info');
+                              }}
+                              className="px-2.5 py-1 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-[11px] font-bold cursor-pointer transition-colors"
+                            >
+                              Reject
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                approveLeave(leave.id);
+                                showToast('Pengajuan cuti/izin disetujui & schedule diperbarui.', 'success');
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-[11px] font-bold cursor-pointer transition-colors"
+                            >
+                              Approve
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -831,16 +892,16 @@ export const RequestsAndLeaves: React.FC = () => {
                 <div className="grid grid-cols-2 gap-1.5 text-xs">
                   {[
                     { id: 'Shift Exchange' as RequestType, label: 'Shift Exchange' },
-                    { id: 'Change Shift' as RequestType, label: 'Change Shift' }
+                    { id: 'Change Shift' as RequestType, label: 'Request Shift' }
                   ].map((t) => (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => setNewShiftReqType(t.id)}
-                      className={`py-2 px-2 rounded-xl text-center font-bold transition-all ${
+                      className={`py-2 px-2 rounded-xl text-center font-bold transition-all cursor-pointer ${
                         newShiftReqType === t.id
-                          ? 'bg-[#111111] text-[#F9C900] shadow-xs dark:bg-white dark:text-[#111111]'
-                          : 'bg-[#F5F6F8] dark:bg-white/5 text-[#647084] border border-slate-200 dark:border-white/10'
+                          ? 'bg-[#111111] text-[#F9C900] shadow-xs dark:bg-[#F9C900] dark:text-[#111111]'
+                          : 'bg-[#F5F6F8] dark:bg-white/5 text-[#647084] dark:text-slate-300 border border-slate-200 dark:border-white/15'
                       }`}
                     >
                       {t.label}
@@ -864,16 +925,16 @@ export const RequestsAndLeaves: React.FC = () => {
                   <select
                     value={targetEmployeeId}
                     onChange={(e) => setTargetEmployeeId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-white/10 bg-[#E7F0FE]/50 dark:bg-white/5 text-xs text-[#111111] dark:text-white focus:outline-none focus:border-[#F9C900]"
+                    className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-white/15 bg-[#E7F0FE]/50 dark:bg-[#18181A] text-xs text-[#111111] dark:text-white focus:outline-none focus:border-[#F9C900]"
                     required
                   >
-                    <option value="">Select replacement employee...</option>
+                    <option value="" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Select replacement employee...</option>
                     {sortByEmployeeOrder(
                       employees.filter((e) => e.id !== currentUser?.employeeId && e.status === 'active'),
                       (e) => e.name,
                       'default'
                     ).map((emp) => (
-                      <option key={emp.id} value={emp.id}>
+                      <option key={emp.id} value={emp.id} className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">
                         {emp.name}
                       </option>
                     ))}
@@ -889,10 +950,10 @@ export const RequestsAndLeaves: React.FC = () => {
                   <select
                     value={requestedShift}
                     onChange={(e) => setRequestedShift(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-white/10 bg-[#E7F0FE]/50 dark:bg-white/5 text-xs text-[#111111] dark:text-white focus:outline-none focus:border-[#F9C900]"
+                    className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-white/15 bg-[#E7F0FE]/50 dark:bg-[#18181A] text-xs text-[#111111] dark:text-white focus:outline-none focus:border-[#F9C900]"
                   >
                     {shifts.map((sh) => (
-                      <option key={sh.id} value={sh.code}>
+                      <option key={sh.id} value={sh.code} className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">
                         {sh.name} ({sh.startTime} - {sh.endTime})
                       </option>
                     ))}
@@ -935,13 +996,13 @@ export const RequestsAndLeaves: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsShiftModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-[#647084]"
+                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] text-xs font-bold border border-[#E5B800]"
+                  className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] text-xs font-bold border border-[#E5B800] cursor-pointer"
                 >
                   Submit Request
                 </button>
@@ -991,10 +1052,10 @@ export const RequestsAndLeaves: React.FC = () => {
                       key={cat.id}
                       type="button"
                       onClick={() => setNewLeaveType(cat.id as LeaveType)}
-                      className={`py-2 px-2 rounded-xl text-center font-bold transition-all ${
+                      className={`py-2 px-2 rounded-xl text-center font-bold transition-all cursor-pointer ${
                         newLeaveType === cat.id
-                          ? 'bg-[#111111] text-[#F9C900] shadow-xs dark:bg-white dark:text-[#111111]'
-                          : 'bg-[#F5F6F8] dark:bg-white/5 text-[#647084] border border-slate-200 dark:border-white/10'
+                          ? 'bg-[#111111] text-[#F9C900] shadow-xs dark:bg-[#F9C900] dark:text-[#111111]'
+                          : 'bg-[#F5F6F8] dark:bg-white/5 text-[#647084] dark:text-slate-300 border border-slate-200 dark:border-white/15'
                       }`}
                     >
                       {cat.label}
@@ -1036,13 +1097,13 @@ export const RequestsAndLeaves: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsLeaveModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-[#647084]"
+                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] text-xs font-bold border border-[#E5B800]"
+                  className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] text-xs font-bold border border-[#E5B800] cursor-pointer"
                 >
                   Submit Application
                 </button>
@@ -1171,7 +1232,7 @@ export const RequestsAndLeaves: React.FC = () => {
                     <p>Tanggal : <code>Rabu, 18/11/2026</code></p>
                   </div>
                   <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-white/5 text-[10px] text-slate-500 dark:text-slate-400">
-                    🔄 Tukar Shift · 🕒 Ganti Shift · 🏖️ Cuti · 🤒 Sakit · 📝 Izin
+                    🔄 Tukar Shift · 🕒 Request Shift · 🏖️ Cuti · 🤒 Sakit · 📝 Izin
                   </div>
                 </div>
               </div>
@@ -1192,7 +1253,7 @@ export const RequestsAndLeaves: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsTelegramModalOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-[#647084]"
+                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
                   >
                     Batal
                   </button>
@@ -1205,6 +1266,316 @@ export const RequestsAndLeaves: React.FC = () => {
                 </div>
               </div>
             </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL 4: REVIEW DETAIL SHIFT REQUEST */}
+      {selectedShiftReview && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Detail Pengajuan Shift"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
+          onClick={() => setSelectedShiftReview(null)}
+        >
+          <div
+            className="bg-white dark:bg-[#18181A] rounded-2xl max-w-lg w-full p-6 border border-slate-200 dark:border-white/15 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-white/10 pb-3">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200 text-[10px] font-bold uppercase tracking-wider border border-slate-200 dark:border-white/15">
+                    {formatRequestTypeLabel(selectedShiftReview.requestType)}
+                  </span>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${getStatusBadgeClass(selectedShiftReview.status)}`}>
+                    {selectedShiftReview.status}
+                  </span>
+                </div>
+                <h3 className="text-base font-black text-[#111111] dark:text-white mt-2">
+                  Detail Pengajuan Shift
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup detail"
+                onClick={() => setSelectedShiftReview(null)}
+                className="p-1.5 text-[#647084] dark:text-slate-300 hover:text-[#111111] dark:hover:text-white rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                  Pemohon
+                </span>
+                <p className="font-bold text-slate-900 dark:text-white mt-0.5">{selectedShiftReview.requesterName}</p>
+                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">{selectedShiftReview.requesterEmployeeId}</span>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                  Tanggal Shift
+                </span>
+                <p className="font-bold text-slate-900 dark:text-white mt-0.5">
+                  {formatDateWithDay(selectedShiftReview.workDate)}
+                </p>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Diajukan: {selectedShiftReview.createdAt || '-'}
+                </span>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 sm:col-span-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
+                  Detail Perubahan
+                </span>
+                {selectedShiftReview.requestType === 'Shift Exchange' ? (
+                  <div className="space-y-1 text-slate-700 dark:text-slate-200">
+                    <p>
+                      Rekan Pengganti: <strong className="text-slate-900 dark:text-white">{selectedShiftReview.replacementName || '-'}</strong>
+                      {selectedShiftReview.replacementEmployeeId ? ` (${selectedShiftReview.replacementEmployeeId})` : ''}
+                    </p>
+                    <p>
+                      Shift Saat Ini: <strong>{selectedShiftReview.currentShift || '-'}</strong> &rarr; Shift Pengganti: <strong>{selectedShiftReview.replacementCurrentShift || '-'}</strong>
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-1 text-slate-700 dark:text-slate-200">
+                    <p>
+                      Shift Saat Ini: <strong>{selectedShiftReview.currentShift || '-'}</strong> &rarr; Shift Diminta:{' '}
+                      <strong className="text-[#8C6700] dark:text-[#F9C900]">{selectedShiftReview.requestedShift || '-'}</strong>
+                    </p>
+                    {selectedShiftReview.requestedJobdesk && (
+                      <p>Jobdesk Diminta: <strong>{selectedShiftReview.requestedJobdesk}</strong></p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 sm:col-span-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
+                  Alasan / Keterangan
+                </span>
+                <p className="text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">
+                  {selectedShiftReview.reason || '-'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/10 flex-wrap">
+              {selectedShiftReview.replacementEmployeeId === currentUser?.employeeId &&
+                selectedShiftReview.status === 'Pending Replacement' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        respondReplacementConsent(selectedShiftReview.id, 'Rejected');
+                        showToast('Exchange request rejected.', 'info');
+                        setSelectedShiftReview(null);
+                      }}
+                      className="px-3.5 py-2 rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-xs font-bold cursor-pointer transition-colors"
+                    >
+                      Decline
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        respondReplacementConsent(selectedShiftReview.id, 'Accepted');
+                        showToast('Exchange consent approved. Forwarded to SPV.', 'success');
+                        setSelectedShiftReview(null);
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-[#111111] text-xs font-bold cursor-pointer transition-colors"
+                    >
+                      Accept
+                    </button>
+                  </>
+                )}
+
+              {isAdminOrSpv &&
+                (selectedShiftReview.status === 'Pending Approval' ||
+                  selectedShiftReview.status === 'Pending Replacement' ||
+                  (selectedShiftReview.status as string) === 'Pending') && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        rejectRequest(selectedShiftReview.id, 'Rejected by supervisor');
+                        showToast('Request rejected.', 'info');
+                        setSelectedShiftReview(null);
+                      }}
+                      className="px-3.5 py-2 rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-xs font-bold cursor-pointer transition-colors"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = approveRequest(selectedShiftReview.id);
+                        showToast(res.message || 'Request disetujui & schedule otomatis diperbarui.', 'success');
+                        setSelectedShiftReview(null);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
+                    >
+                      Approve
+                    </button>
+                  </>
+                )}
+
+              {selectedShiftReview.requesterEmployeeId === currentUser?.employeeId &&
+                (selectedShiftReview.status === 'Pending Replacement' ||
+                  selectedShiftReview.status === 'Pending Approval') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      cancelRequest(selectedShiftReview.id);
+                      showToast('Request cancelled.', 'info');
+                      setSelectedShiftReview(null);
+                    }}
+                    className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
+                  >
+                    Cancel Request
+                  </button>
+                )}
+
+              <button
+                type="button"
+                onClick={() => setSelectedShiftReview(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL 5: REVIEW DETAIL LEAVE APPLICATION */}
+      {selectedLeaveReview && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Detail Pengajuan Cuti / Izin"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
+          onClick={() => setSelectedLeaveReview(null)}
+        >
+          <div
+            className="bg-white dark:bg-[#18181A] rounded-2xl max-w-lg w-full p-6 border border-slate-200 dark:border-white/15 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-white/10 pb-3">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200 text-[10px] font-bold border border-slate-200 dark:border-white/15">
+                    {formatLeaveTypeLabel(selectedLeaveReview.type)}
+                  </span>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${getStatusBadgeClass(selectedLeaveReview.status)}`}>
+                    {selectedLeaveReview.status}
+                  </span>
+                </div>
+                <h3 className="text-base font-black text-[#111111] dark:text-white mt-2">
+                  Detail Pengajuan Cuti & Izin
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup detail"
+                onClick={() => setSelectedLeaveReview(null)}
+                className="p-1.5 text-[#647084] dark:text-slate-300 hover:text-[#111111] dark:hover:text-white rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                  Pemohon
+                </span>
+                <p className="font-bold text-slate-900 dark:text-white mt-0.5">{selectedLeaveReview.employeeName}</p>
+                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">{selectedLeaveReview.employeeId}</span>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                  Durasi ({countLeaveDays(selectedLeaveReview.startDate, selectedLeaveReview.endDate)} Hari)
+                </span>
+                <p className="font-bold text-slate-900 dark:text-white mt-0.5">
+                  {formatDateDMY(selectedLeaveReview.startDate)} &rarr; {formatDateDMY(selectedLeaveReview.endDate)}
+                </p>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Diajukan: {selectedLeaveReview.createdAt || '-'}
+                </span>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 sm:col-span-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
+                  Jadwal Tanggal
+                </span>
+                <p className="text-slate-800 dark:text-slate-200 font-semibold">
+                  {selectedLeaveReview.startDate === selectedLeaveReview.endDate
+                    ? formatDateWithDay(selectedLeaveReview.startDate)
+                    : `${formatDateWithDay(selectedLeaveReview.startDate)} s/d ${formatDateWithDay(selectedLeaveReview.endDate)}`}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 sm:col-span-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
+                  Alasan / Catatan
+                </span>
+                <p className="text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">
+                  {selectedLeaveReview.reason || '-'}
+                </p>
+              </div>
+            </div>
+
+            {selectedLeaveReview.status === 'Approved' && (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>Pengajuan disetujui dan jadwal pada Shift & Jobdesk sudah diperbarui otomatis.</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/10 flex-wrap">
+              {isAdminOrSpv && selectedLeaveReview.status === 'Pending' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      rejectLeave(selectedLeaveReview.id);
+                      showToast('Leave request rejected.', 'info');
+                      setSelectedLeaveReview(null);
+                    }}
+                    className="px-3.5 py-2 rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      approveLeave(selectedLeaveReview.id);
+                      showToast('Pengajuan cuti/izin disetujui & schedule diperbarui.', 'success');
+                      setSelectedLeaveReview(null);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    Approve
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setSelectedLeaveReview(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
+              >
+                Tutup
+              </button>
+            </div>
           </div>
         </div>,
         document.body

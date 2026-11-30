@@ -153,9 +153,6 @@ function assignMainDeskSlots(roster: OfficeAvatarData[]): Array<OfficeAvatarData
     return r.includes('inter') || r.includes('train');
   };
 
-  const regularStaff = roster.filter((s) => !isInternOrTraining(s));
-  const internOrTrainingStaff = roster.filter((s) => isInternOrTraining(s));
-
   const findPicDesk = (staff: OfficeAvatarData, exactNicknameOnly: boolean): number => {
     const nick = (staff.nickname || '').trim().toLowerCase();
     if (nick) {
@@ -183,30 +180,34 @@ function assignMainDeskSlots(roster: OfficeAvatarData[]): Array<OfficeAvatarData
     return idx !== undefined ? idx : -1;
   };
 
-  // 1. Non-Internship/Training staff ALWAYS get priority on the 11 PC desks (never sit on round stools)
+  // Pass 1 & 2: Strict PIC lock across ENTIRE on-duty roster regardless of shift or level
+  // A designated PIC on duty during this hour ALWAYS claims and locks their own PC desk.
   const afterPass1: OfficeAvatarData[] = [];
-  for (const staff of regularStaff) {
+  for (const staff of roster) {
     const deskIdx = findPicDesk(staff, true);
     if (deskIdx >= 0) slots[deskIdx] = staff;
     else afterPass1.push(staff);
   }
 
-  const unassignedRegular: OfficeAvatarData[] = [];
+  const nonPicRoster: OfficeAvatarData[] = [];
   for (const staff of afterPass1) {
     const deskIdx = findPicDesk(staff, false);
     if (deskIdx >= 0) slots[deskIdx] = staff;
-    else unassignedRegular.push(staff);
+    else nonPicRoster.push(staff);
   }
 
-  for (const staff of unassignedRegular) {
+  // Pass 3: Remaining non-PIC regular staff fill unoccupied PC desks (never overwrite locked PIC desks)
+  const remainingRegular = nonPicRoster.filter((s) => !isInternOrTraining(s));
+  for (const staff of remainingRegular) {
     const freePc = pcIndices.find((i) => slots[i] === null);
     if (freePc !== undefined) {
       slots[freePc] = staff;
     }
   }
 
-  // 2. Internship & Training staff: can use any empty PC desk if available; if all 11 PCs are full, sit on round stools beside dispenser
-  for (const staff of internOrTrainingStaff) {
+  // Pass 4: Remaining non-PIC Internship & Training staff fill unoccupied PC desks, then round stools beside dispenser
+  const remainingInternOrTraining = nonPicRoster.filter((s) => isInternOrTraining(s));
+  for (const staff of remainingInternOrTraining) {
     const freePc = pcIndices.find((i) => slots[i] === null);
     if (freePc !== undefined) {
       slots[freePc] = staff;
@@ -1312,12 +1313,53 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
     // 1x per 60 seconds toilet trip per room (first trip after 18s so visible quickly, then every 60s)
     let mainToiletTimer = 18;
     let studioToiletTimer = 32;
+    const prevMainIds: Array<string | null> = new Array(MAIN_DESKS.length).fill(null);
+    const prevStudioIds: Array<string | null> = new Array(STUDIO_DESKS.length).fill(null);
+
+    const resetAgentToDesk = (agentsList: PixelAgent[], idx: number) => {
+      const a = agentsList[idx];
+      if (!a) return;
+      if (a.chatPartnerIdx !== null) {
+        const partner = agentsList[a.chatPartnerIdx];
+        if (partner && partner.chatPartnerIdx === idx) {
+          partner.chatPartnerIdx = null;
+          partner.isChatHost = false;
+        }
+      }
+      a.x = a.desk.sitX;
+      a.y = a.desk.sitY;
+      a.facing = a.desk.facing;
+      a.state = 'WORKING';
+      a.stateTimer = 0;
+      a.currentPOI = null;
+      a.waypoints = [];
+      a.wpIndex = 0;
+      a.hasDrink = null;
+      a.chatPartnerIdx = null;
+      a.isChatHost = false;
+    };
 
     const loop = (now: number) => {
       rafId = window.requestAnimationFrame(loop);
       const dt = Math.min((now - lastTs) / 1000, 0.05);
       lastTs = now;
       elapsed += dt;
+
+      MAIN_DESKS.forEach((_, idx) => {
+        const currentId = mainSlotsRef.current[idx]?.id || null;
+        if (currentId !== prevMainIds[idx]) {
+          prevMainIds[idx] = currentId;
+          resetAgentToDesk(mainAgents, idx);
+        }
+      });
+
+      STUDIO_DESKS.forEach((_, idx) => {
+        const currentId = studioRosterRef.current[idx]?.id || null;
+        if (currentId !== prevStudioIds[idx]) {
+          prevStudioIds[idx] = currentId;
+          resetAgentToDesk(studioAgents, idx);
+        }
+      });
 
       const activeMain = mainAgents.filter((_, idx) => Boolean(mainSlotsRef.current[idx]));
       const activeStudio = studioAgents.slice(0, studioRosterRef.current.length);
