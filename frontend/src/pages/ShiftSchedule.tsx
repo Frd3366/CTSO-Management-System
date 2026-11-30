@@ -766,11 +766,11 @@ export const ShiftSchedule: React.FC = () => {
       {/* VIEW 2: WEEKLY TABLE VIEW (PRD Section 5.3) */}
       {viewMode === 'weekly' && (
         <div className="bg-white dark:bg-[#18181A] rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.03)] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-300 font-bold">
+          <div className="overflow-auto max-h-[calc(100vh-230px)] min-h-[360px]">
+            <table className="w-full text-left border-separate border-spacing-0 text-xs">
+              <thead className="text-slate-700 dark:text-gray-300 font-bold">
                 <tr>
-                  <th className="py-3 px-4 min-w-[200px] sticky left-0 bg-slate-50 dark:bg-[#18181A] z-10 border-r border-slate-200 dark:border-white/10 text-slate-900 dark:text-white">
+                  <th className="py-3 px-4 min-w-[200px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
                     Karyawan CTSO ({filteredEmployees.length})
                   </th>
                   {weeklyDays.map((d) => {
@@ -785,16 +785,16 @@ export const ShiftSchedule: React.FC = () => {
                             handleOpenHolidayModal(d.iso);
                           }
                         }}
-                        className={`py-3 px-3 text-center min-w-[120px] transition-colors ${
+                        className={`py-3 px-3 text-center min-w-[120px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
                           canManageSchedule ? 'cursor-pointer hover:opacity-95' : ''
                         } ${
                           d.isToday
-                            ? 'bg-orange-50/70 dark:bg-amber-500/10 text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
+                            ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
                             : holidayName
-                            ? 'bg-rose-100/90 dark:bg-rose-950/50 text-rose-950 dark:text-rose-100 border border-rose-200 dark:border-rose-900/40 shadow-xs'
+                            ? 'bg-rose-100 dark:bg-[#3A1620] text-rose-950 dark:text-rose-100 border-x border-rose-200 dark:border-rose-900/50'
                             : isSunday
-                            ? 'bg-rose-50/90 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300 border-x border-rose-200/80 dark:border-rose-900/40'
-                            : ''
+                            ? 'bg-rose-50 dark:bg-[#2A161D] text-rose-800 dark:text-rose-300 border-x border-rose-200/80 dark:border-rose-900/40'
+                            : 'bg-slate-50 dark:bg-[#1E1E22] hover:bg-slate-100 dark:hover:bg-[#26262B]'
                         }`}
                         title={canManageSchedule ? 'Klik untuk atur / ubah Catatan Hari Besar' : undefined}
                       >
@@ -829,11 +829,11 @@ export const ShiftSchedule: React.FC = () => {
                   })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+              <tbody>
                 {filteredEmployees.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
+                  <tr key={emp.id} className="group hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
                     {/* Sticky Employee Name Column (No Job Area under name) */}
-                    <td className="py-2.5 px-4 sticky left-0 bg-white dark:bg-[#18181A] z-10 border-r border-slate-200 dark:border-white/10 shadow-2xs">
+                    <td className="py-2.5 px-4 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors">
                       <div className="font-bold text-slate-900 dark:text-white">{emp.name}</div>
                       <div className="text-[10px] text-slate-400 dark:text-gray-400 font-mono">
                         {emp.employeeNo}
@@ -862,7 +862,7 @@ export const ShiftSchedule: React.FC = () => {
                               handleOpenAdd(emp.id, day.iso);
                             }
                           }}
-                          className={`py-2 px-2 text-center align-middle cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
+                          className={`py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             day.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
                               : holidayName
@@ -958,11 +958,11 @@ export const ShiftSchedule: React.FC = () => {
       {/* VIEW 3: MONTHLY TABLE VIEW (PRD Section 5.4) */}
       {viewMode === 'monthly' && (
         <div className="bg-white dark:bg-[#18181A] rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.03)] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-300 font-bold">
+          <div className="overflow-auto max-h-[calc(100vh-230px)] min-h-[360px]">
+            <table className="w-full text-left border-separate border-spacing-0 text-xs">
+              <thead className="text-slate-700 dark:text-gray-300 font-bold">
                 <tr>
-                  <th className="py-3 px-4 min-w-[200px] sticky left-0 bg-slate-50 dark:bg-[#18181A] z-10 border-r border-slate-200 dark:border-white/10 text-slate-900 dark:text-white font-bold">
+                  <th className="py-3 px-4 min-w-[200px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white font-bold shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
                     Karyawan CTSO ({filteredEmployees.length})
                   </th>
                   {monthlyDays.map((d) => {
@@ -976,16 +976,16 @@ export const ShiftSchedule: React.FC = () => {
                             handleOpenHolidayModal(d.iso);
                           }
                         }}
-                        className={`py-3 px-3 text-center min-w-[120px] transition-colors ${
+                        className={`py-3 px-3 text-center min-w-[120px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
                           canManageSchedule ? 'cursor-pointer hover:opacity-95' : ''
                         } ${
                           d.isToday
-                            ? 'bg-orange-50/70 dark:bg-amber-500/10 text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
+                            ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
                             : holidayName
-                            ? 'bg-rose-100/90 dark:bg-rose-950/50 text-rose-950 dark:text-rose-100 border border-rose-200 dark:border-rose-900/40 shadow-xs'
+                            ? 'bg-rose-100 dark:bg-[#3A1620] text-rose-950 dark:text-rose-100 border-x border-rose-200 dark:border-rose-900/50'
                             : isSunday
-                            ? 'bg-rose-50/90 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300 border-x border-rose-200/80 dark:border-rose-900/40'
-                            : ''
+                            ? 'bg-rose-50 dark:bg-[#2A161D] text-rose-800 dark:text-rose-300 border-x border-rose-200/80 dark:border-rose-900/40'
+                            : 'bg-slate-50 dark:bg-[#1E1E22] hover:bg-slate-100 dark:hover:bg-[#26262B]'
                         }`}
                         title={canManageSchedule ? 'Klik untuk atur / ubah Catatan Hari Besar' : undefined}
                       >
@@ -1017,10 +1017,10 @@ export const ShiftSchedule: React.FC = () => {
                   })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+              <tbody>
                 {filteredEmployees.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
-                    <td className="py-3 px-4 sticky left-0 bg-white dark:bg-[#18181A] z-10 border-r border-slate-200 dark:border-white/10 font-bold text-slate-900 dark:text-white shadow-2xs">
+                  <tr key={emp.id} className="group hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
+                    <td className="py-3 px-4 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 font-bold text-slate-900 dark:text-white shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors">
                       <div>{emp.name}</div>
                       <div className="text-[10px] text-slate-400 font-mono font-normal">{emp.employeeNo}</div>
                     </td>
@@ -1042,7 +1042,7 @@ export const ShiftSchedule: React.FC = () => {
                             if (assignment) handleOpenEdit(assignment);
                             else if (canManageSchedule) handleOpenAdd(emp.id, d.iso);
                           }}
-                          className={`py-2 px-2 text-center align-middle cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
+                          className={`py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             d.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
                               : hasHoliday

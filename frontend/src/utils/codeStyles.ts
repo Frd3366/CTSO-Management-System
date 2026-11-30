@@ -220,11 +220,11 @@ export const syncDynamicStyles = (shifts?: ShiftMasterItem[], jobdesks?: Jobdesk
     const slug = toCssSlug(j.code);
     const color = j.color || '#0284C7';
     const customText = j.textColor && j.textColor.startsWith('#') ? j.textColor : undefined;
-    const badgeText = customText || getContrastTextColor(color);
+    const badgeText = customText || '#FFFFFF';
 
     const cardBgLight = blendSolidColor(color, 0.48, '#CBD5E1');
     const cardBgDark = blendSolidColor(color, 0.44, '#1E293B');
-    const textLight = customText || getContrastTextColor(cardBgLight);
+    const textLight = customText || '#FFFFFF';
     const textDark = customText || '#F8FAFC';
 
     css += `
@@ -305,7 +305,7 @@ export const getJobdeskBadgeStyle = (code?: string, jobdesksList?: JobdeskItem[]
   const activeColor = jd?.color || (c === 'OFF' ? '#E11D48' : '#0284C7');
   const customText = jd?.textColor && jd.textColor.startsWith('#') ? jd.textColor : undefined;
   const darkPastelBg = blendSolidColor(activeColor, 0.48, '#CBD5E1');
-  const activeText = customText || getContrastTextColor(darkPastelBg);
+  const activeText = customText || '#FFFFFF';
   const slug = toCssSlug(jd?.code || code || '');
 
   return {

@@ -24,7 +24,7 @@ import {
   X
 } from 'lucide-react';
 import { ScheduleAssignment, WorkLocation } from '../types';
-import { getShiftBadgeStyle, getJobdeskBadgeStyle, getContrastTextColor, toCssSlug, parseJobdeskTasks, getAgentPillStyle, isOffShiftCode } from '../utils/codeStyles';
+import { getShiftBadgeStyle, getJobdeskBadgeStyle, toCssSlug, parseJobdeskTasks, getAgentPillStyle, isOffShiftCode } from '../utils/codeStyles';
 import { getStoredHolidays, saveStoredHolidays, HolidayRecord } from '../utils/holidayUtils';
 import { parseLocalDate, formatLocalDateIso, getTodayIso } from '../utils/dateUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
@@ -618,7 +618,7 @@ export const JobdeskView: React.FC = () => {
                 <span
                   style={{
                     backgroundColor: card.color,
-                    color: card.textColor || getContrastTextColor(card.color)
+                    color: card.textColor || '#FFFFFF'
                   }}
                   className="text-xs font-black font-mono px-3.5 py-1.5 rounded-xl shadow-xs"
                 >
@@ -705,7 +705,7 @@ export const JobdeskView: React.FC = () => {
                     <span
                       style={{
                         backgroundColor: col.color,
-                        color: col.textColor || getContrastTextColor(col.color)
+                        color: col.textColor || '#FFFFFF'
                       }}
                       className="text-xs font-black font-mono px-3.5 py-1.5 rounded-xl shadow-xs"
                     >
@@ -826,11 +826,11 @@ export const JobdeskView: React.FC = () => {
       {/* VIEW 2: WEEKLY TABLE (PRD Section 6.2) */}
       {viewMode === 'weekly' && (
         <div className="bg-white dark:bg-[#18181A] rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.03)] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-300 font-bold">
+          <div className="overflow-auto max-h-[calc(100vh-230px)] min-h-[360px]">
+            <table className="w-full text-left border-separate border-spacing-0 text-xs">
+              <thead className="text-slate-700 dark:text-gray-300 font-bold">
                 <tr>
-                  <th className="py-3 px-4 min-w-[200px] sticky left-0 bg-slate-50 dark:bg-[#18181A] z-10 border-r border-slate-200 dark:border-white/10 text-slate-900 dark:text-white">
+                  <th className="py-3 px-4 min-w-[200px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
                     Karyawan CTSO ({filteredEmployees.length})
                   </th>
                   {weeklyDays.map((d) => {
@@ -841,14 +841,14 @@ export const JobdeskView: React.FC = () => {
                         key={d.iso}
                         onClick={() => handleOpenHolidayModal(d.iso)}
                         title={hasHoliday ? `${holidays[d.iso]} (Klik untuk ubah)` : 'Klik untuk tambah catatan hari besar'}
-                        className={`py-3 px-3 text-center min-w-[120px] cursor-pointer transition-colors ${
+                        className={`py-3 px-3 text-center min-w-[120px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 cursor-pointer transition-colors ${
                           d.isToday
-                            ? 'bg-orange-50/70 dark:bg-amber-500/10 text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
+                            ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
                             : hasHoliday
-                            ? 'bg-rose-100/70 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-x border-rose-300 dark:border-rose-900/50'
+                            ? 'bg-rose-100 dark:bg-[#3A1620] text-rose-800 dark:text-rose-300 border-x border-rose-300 dark:border-rose-900/50'
                             : isSunday
-                            ? 'bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-x border-rose-200 dark:border-rose-900/40'
-                            : 'hover:bg-slate-100 dark:hover:bg-white/5'
+                            ? 'bg-rose-50 dark:bg-[#2A161D] text-rose-700 dark:text-rose-400 border-x border-rose-200 dark:border-rose-900/40'
+                            : 'bg-slate-50 dark:bg-[#1E1E22] hover:bg-slate-100 dark:hover:bg-[#26262B]'
                         }`}
                       >
                         <div className={`text-[10px] uppercase font-bold ${isSunday || hasHoliday ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400 dark:text-gray-400'}`}>
@@ -867,10 +867,10 @@ export const JobdeskView: React.FC = () => {
                   })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+              <tbody>
                 {filteredEmployees.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
-                    <td className="py-2.5 px-4 sticky left-0 bg-white dark:bg-[#18181A] z-10 border-r border-slate-200 dark:border-white/10 shadow-2xs">
+                  <tr key={emp.id} className="group hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
+                    <td className="py-2.5 px-4 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors">
                       <div className="font-bold text-slate-900 dark:text-white">{emp.name}</div>
                       <div className="text-[10px] text-slate-400 dark:text-gray-400 font-mono">
                         {emp.employeeNo}
@@ -915,7 +915,7 @@ export const JobdeskView: React.FC = () => {
                               setSelectedAssignmentForView(assignment);
                             }
                           }}
-                          className={`py-2 px-2 text-center align-middle cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
+                          className={`py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             day.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
                               : hasHoliday
@@ -1022,11 +1022,11 @@ export const JobdeskView: React.FC = () => {
       {/* VIEW 3: MONTHLY TABLE (PRD Section 6.2) */}
       {viewMode === 'monthly' && (
         <div className="bg-white dark:bg-[#18181A] rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.03)] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-300 font-bold">
+          <div className="overflow-auto max-h-[calc(100vh-230px)] min-h-[360px]">
+            <table className="w-full text-left border-separate border-spacing-0 text-xs">
+              <thead className="text-slate-700 dark:text-gray-300 font-bold">
                 <tr>
-                  <th className="py-3 px-4 min-w-[200px] sticky left-0 bg-slate-50 dark:bg-[#18181A] z-10 border-r border-slate-200 dark:border-white/10 text-slate-900 dark:text-white font-bold">
+                  <th className="py-3 px-4 min-w-[200px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white font-bold shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
                     Karyawan CTSO ({filteredEmployees.length})
                   </th>
                   {monthlyDays.map((d) => {
@@ -1037,14 +1037,14 @@ export const JobdeskView: React.FC = () => {
                         key={d.iso}
                         onClick={() => handleOpenHolidayModal(d.iso)}
                         title={hasHoliday ? `${holidays[d.iso]} (Klik untuk ubah)` : 'Klik untuk tambah catatan hari besar'}
-                        className={`py-3 px-3 text-center min-w-[120px] cursor-pointer transition-colors ${
+                        className={`py-3 px-3 text-center min-w-[120px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 cursor-pointer transition-colors ${
                           d.isToday
-                            ? 'bg-orange-50/70 dark:bg-amber-500/10 text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
+                            ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
                             : hasHoliday
-                            ? 'bg-rose-100/70 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-x border-rose-300 dark:border-rose-900/50'
+                            ? 'bg-rose-100 dark:bg-[#3A1620] text-rose-800 dark:text-rose-300 border-x border-rose-300 dark:border-rose-900/50'
                             : isSunday
-                            ? 'bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-x border-rose-200 dark:border-rose-900/40'
-                            : 'hover:bg-slate-100 dark:hover:bg-white/5'
+                            ? 'bg-rose-50 dark:bg-[#2A161D] text-rose-700 dark:text-rose-400 border-x border-rose-200 dark:border-rose-900/40'
+                            : 'bg-slate-50 dark:bg-[#1E1E22] hover:bg-slate-100 dark:hover:bg-[#26262B]'
                         }`}
                       >
                         <div className={`text-[10px] uppercase font-bold ${isSunday || hasHoliday ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400 dark:text-gray-400'}`}>
@@ -1063,10 +1063,10 @@ export const JobdeskView: React.FC = () => {
                   })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+              <tbody>
                 {filteredEmployees.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
-                    <td className="py-2.5 px-4 sticky left-0 bg-white dark:bg-[#18181A] z-10 border-r border-slate-200 dark:border-white/10 shadow-2xs">
+                  <tr key={emp.id} className="group hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
+                    <td className="py-2.5 px-4 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors">
                       <div className="font-bold text-slate-900 dark:text-white">{emp.name}</div>
                       <div className="text-[10px] text-slate-400 dark:text-gray-400 font-mono">
                         {emp.employeeNo}
@@ -1111,7 +1111,7 @@ export const JobdeskView: React.FC = () => {
                               setSelectedAssignmentForView(assignment);
                             }
                           }}
-                          className={`py-2 px-2 text-center align-middle cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
+                          className={`py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             day.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
                               : hasHoliday
@@ -1858,7 +1858,7 @@ export const JobdeskView: React.FC = () => {
                 <span
                   style={{
                     backgroundColor: selectedJobdeskDetail.color,
-                    color: selectedJobdeskDetail.textColor || getContrastTextColor(selectedJobdeskDetail.color)
+                    color: selectedJobdeskDetail.textColor || '#FFFFFF'
                   }}
                   className="text-sm font-black font-mono px-3.5 py-1.5 rounded-xl shadow-md ring-2 ring-black/10 dark:ring-white/20"
                 >
