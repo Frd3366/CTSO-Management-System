@@ -1096,11 +1096,6 @@ export const ShiftSchedule: React.FC = () => {
                                   <div className="font-mono font-black text-[10px] text-center w-full uppercase tracking-tight leading-tight">
                                     {assignment.shiftCode}
                                   </div>
-                                  {assignment.jobdeskCode && (
-                                    <span className="mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold font-mono bg-black/10 dark:bg-white/15 text-current">
-                                      {assignment.jobdeskCode}
-                                    </span>
-                                  )}
                                   <div className="text-[8.5px] font-mono font-bold text-center mt-0.5 opacity-90 leading-tight">
                                     {getShiftHours(assignment.shiftCode)}
                                   </div>
