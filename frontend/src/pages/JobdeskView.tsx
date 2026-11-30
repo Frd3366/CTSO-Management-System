@@ -29,6 +29,7 @@ import { getShiftBadgeStyle, getJobdeskBadgeStyle, getContrastTextColor, toCssSl
 import { getStoredHolidays, saveStoredHolidays, HolidayRecord } from '../utils/holidayUtils';
 import { parseLocalDate, formatLocalDateIso, getTodayIso } from '../utils/dateUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
+import { getScheduleNoteBadge } from '../utils/scheduleNote';
 
 export const JobdeskView: React.FC = () => {
   const { schedules, jobdesks, shifts, employees, currentUser, addSchedule, updateSchedule, deleteSchedule, updateJobdesk } =
@@ -783,14 +784,19 @@ export const JobdeskView: React.FC = () => {
                                   '-'}
                               </span>
                             </span>
-                            {item.note && (
-                              <span
-                                className="p-0.5 rounded bg-black/15 text-white shrink-0"
-                                title={`Ada catatan: ${item.note}`}
-                              >
-                                <StickyNote className="w-3 h-3" aria-hidden="true" />
-                              </span>
-                            )}
+                            {(() => {
+                              const noteBadge = getScheduleNoteBadge(item.note);
+                              if (!noteBadge) return null;
+                              return (
+                                <span
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/20 text-white text-[9px] font-black uppercase tracking-wide ring-1 ring-white/25 shrink-0"
+                                  title={noteBadge.cleanText}
+                                >
+                                  <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                  <span>{noteBadge.label}</span>
+                                </span>
+                              );
+                            })()}
                           </div>
                         </div>
                       </button>
@@ -917,71 +923,83 @@ export const JobdeskView: React.FC = () => {
                           }`}
                         >
                           {assignment ? (
-                            isOffShiftCode(assignment.shiftCode, shifts) ? (
-                              <div className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
-                                <div>{assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}</div>
-                                {assignment.note && (
-                                  <div className="mt-1 flex items-center justify-center">
-                                    <span className="p-0.5 rounded bg-black/10 dark:bg-white/20 text-current" title={`Ada catatan: ${assignment.note}`}>
-                                      <StickyNote className="w-3 h-3" aria-hidden="true" />
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
-                            ) : assignment.jobdeskCode ? (
-                              <div
-                                className={`py-1.5 px-2 rounded-xl border-0 flex flex-col justify-between text-left transition-all ${
-                                  getJobdeskBadgeStyle(assignment.jobdeskCode).card
-                                }`}
-                              >
-                                <div className="flex items-center justify-between">
-                                  <span className="font-mono font-black text-xs uppercase tracking-tight">
-                                    {assignment.jobdeskCode}
-                                  </span>
-                                  <span className="px-1.5 py-0.5 rounded text-[8.5px] font-bold font-mono bg-black/10 dark:bg-white/15 text-current">
-                                    {assignment.shiftCode}
-                                  </span>
-                                </div>
-                                <div className="flex items-center justify-between mt-1 min-h-[16px]">
-                                  <div>
-                                    {assignment.agent ? (
-                                      <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-black font-mono shadow-2xs inline-flex items-center gap-1 ${getAgentPillStyle(assignment.agent).bg}`}>
-                                        <span className={`w-1 h-1 rounded-full ${getAgentPillStyle(assignment.agent).dot}`} />
-                                        <span className="truncate max-w-[65px]">{assignment.agent}</span>
+                            (() => {
+                              const noteBadge = getScheduleNoteBadge(assignment.note);
+                              return isOffShiftCode(assignment.shiftCode, shifts) ? (
+                                <div className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
+                                  <div>{assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}</div>
+                                  {noteBadge && (
+                                    <div className="mt-1 flex items-center justify-center">
+                                      <span
+                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-black/30 text-current text-[8px] font-black uppercase tracking-wide ring-1 ring-current/25"
+                                        title={noteBadge.cleanText}
+                                      >
+                                        <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                        <span>{noteBadge.label}</span>
                                       </span>
-                                    ) : null}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : assignment.jobdeskCode ? (
+                                <div
+                                  className={`py-1.5 px-2 rounded-xl border-0 flex flex-col justify-between text-left transition-all ${
+                                    getJobdeskBadgeStyle(assignment.jobdeskCode).card
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <span className="font-mono font-black text-xs uppercase tracking-tight">
+                                      {assignment.jobdeskCode}
+                                    </span>
+                                    <span className="px-1.5 py-0.5 rounded text-[8.5px] font-bold font-mono bg-black/10 dark:bg-white/15 text-current">
+                                      {assignment.shiftCode}
+                                    </span>
                                   </div>
-                                  {assignment.note && (
-                                    <span
-                                      className="p-0.5 rounded bg-black/10 dark:bg-white/20 text-current ml-auto"
-                                      title={`Ada catatan: ${assignment.note}`}
-                                    >
-                                      <StickyNote className="w-3 h-3" aria-hidden="true" />
-                                    </span>
-                                  )}
+                                  <div className="flex items-center justify-between mt-1 min-h-[16px] gap-1">
+                                    <div>
+                                      {assignment.agent ? (
+                                        <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-black font-mono shadow-2xs inline-flex items-center gap-1 ${getAgentPillStyle(assignment.agent).bg}`}>
+                                          <span className={`w-1 h-1 rounded-full ${getAgentPillStyle(assignment.agent).dot}`} />
+                                          <span className="truncate max-w-[65px]">{assignment.agent}</span>
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    {noteBadge && (
+                                      <span
+                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-black/30 text-current text-[8px] font-black uppercase tracking-wide ring-1 ring-current/25 ml-auto shrink-0"
+                                        title={noteBadge.cleanText}
+                                      >
+                                        <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                        <span>{noteBadge.label}</span>
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
-                              </div>
-                            ) : (
-                              <div
-                                className={`py-2 px-2 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
-                                  getShiftBadgeStyle(assignment.shiftCode).card
-                                }`}
-                                title={`Shift: ${assignment.shiftCode}. Klik untuk alokasi Jobdesk`}
-                              >
-                                <div className="font-mono font-black text-[10px] uppercase tracking-tight flex items-center justify-center gap-1">
-                                  <span>{assignment.shiftCode}</span>
-                                  {assignment.note && (
-                                    <span className="p-0.5 rounded bg-black/10 dark:bg-white/20 text-current" title={`Ada catatan: ${assignment.note}`}>
-                                      <StickyNote className="w-3 h-3" aria-hidden="true" />
-                                    </span>
-                                  )}
+                              ) : (
+                                <div
+                                  className={`py-2 px-2 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
+                                    getShiftBadgeStyle(assignment.shiftCode).card
+                                  }`}
+                                  title={`Shift: ${assignment.shiftCode}. Klik untuk alokasi Jobdesk`}
+                                >
+                                  <div className="font-mono font-black text-[10px] uppercase tracking-tight flex items-center justify-center gap-1 flex-wrap">
+                                    <span>{assignment.shiftCode}</span>
+                                    {noteBadge && (
+                                      <span
+                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-black/30 text-current text-[8px] font-black uppercase tracking-wide ring-1 ring-current/25"
+                                        title={noteBadge.cleanText}
+                                      >
+                                        <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                        <span>{noteBadge.label}</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="mt-1 px-2 py-0.5 rounded-md bg-black/15 dark:bg-white/20 text-[9px] font-bold flex items-center gap-1 shadow-2xs">
+                                    <Plus className="w-2.5 h-2.5" />
+                                    <span>Isi Jobdesk</span>
+                                  </div>
                                 </div>
-                                <div className="mt-1 px-2 py-0.5 rounded-md bg-black/15 dark:bg-white/20 text-[9px] font-bold flex items-center gap-1 shadow-2xs">
-                                  <Plus className="w-2.5 h-2.5" />
-                                  <span>Isi Jobdesk</span>
-                                </div>
-                              </div>
-                            )
+                              );
+                            })()
                           ) : isSunday || hasHoliday ? (
                             <div
                               className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center opacity-90 ${getShiftBadgeStyle('OFF').card}`}
@@ -1111,71 +1129,83 @@ export const JobdeskView: React.FC = () => {
                           }`}
                         >
                           {assignment ? (
-                            isOffShiftCode(assignment.shiftCode, shifts) ? (
-                              <div className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
-                                <div>{assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}</div>
-                                {assignment.note && (
-                                  <div className="mt-1 flex items-center justify-center">
-                                    <span className="p-0.5 rounded bg-black/10 dark:bg-white/20 text-current" title={`Ada catatan: ${assignment.note}`}>
-                                      <StickyNote className="w-3 h-3" aria-hidden="true" />
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
-                            ) : assignment.jobdeskCode ? (
-                              <div
-                                className={`py-1.5 px-2 rounded-xl border-0 flex flex-col justify-between text-left transition-all ${
-                                  getJobdeskBadgeStyle(assignment.jobdeskCode).card
-                                }`}
-                              >
-                                <div className="flex items-center justify-between">
-                                  <span className="font-mono font-black text-xs uppercase tracking-tight">
-                                    {assignment.jobdeskCode}
-                                  </span>
-                                  <span className="px-1.5 py-0.5 rounded text-[8.5px] font-bold font-mono bg-black/10 dark:bg-white/15 text-current">
-                                    {assignment.shiftCode}
-                                  </span>
-                                </div>
-                                <div className="flex items-center justify-between mt-1 min-h-[16px]">
-                                  <div>
-                                    {assignment.agent ? (
-                                      <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-black font-mono shadow-2xs inline-flex items-center gap-1 ${getAgentPillStyle(assignment.agent).bg}`}>
-                                        <span className={`w-1 h-1 rounded-full ${getAgentPillStyle(assignment.agent).dot}`} />
-                                        <span className="truncate max-w-[65px]">{assignment.agent}</span>
+                            (() => {
+                              const noteBadge = getScheduleNoteBadge(assignment.note);
+                              return isOffShiftCode(assignment.shiftCode, shifts) ? (
+                                <div className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
+                                  <div>{assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}</div>
+                                  {noteBadge && (
+                                    <div className="mt-1 flex items-center justify-center">
+                                      <span
+                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-black/30 text-current text-[8px] font-black uppercase tracking-wide ring-1 ring-current/25"
+                                        title={noteBadge.cleanText}
+                                      >
+                                        <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                        <span>{noteBadge.label}</span>
                                       </span>
-                                    ) : null}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : assignment.jobdeskCode ? (
+                                <div
+                                  className={`py-1.5 px-2 rounded-xl border-0 flex flex-col justify-between text-left transition-all ${
+                                    getJobdeskBadgeStyle(assignment.jobdeskCode).card
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <span className="font-mono font-black text-xs uppercase tracking-tight">
+                                      {assignment.jobdeskCode}
+                                    </span>
+                                    <span className="px-1.5 py-0.5 rounded text-[8.5px] font-bold font-mono bg-black/10 dark:bg-white/15 text-current">
+                                      {assignment.shiftCode}
+                                    </span>
                                   </div>
-                                  {assignment.note && (
-                                    <span
-                                      className="p-0.5 rounded bg-black/10 dark:bg-white/20 text-current ml-auto"
-                                      title={`Ada catatan: ${assignment.note}`}
-                                    >
-                                      <StickyNote className="w-3 h-3" aria-hidden="true" />
-                                    </span>
-                                  )}
+                                  <div className="flex items-center justify-between mt-1 min-h-[16px] gap-1">
+                                    <div>
+                                      {assignment.agent ? (
+                                        <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-black font-mono shadow-2xs inline-flex items-center gap-1 ${getAgentPillStyle(assignment.agent).bg}`}>
+                                          <span className={`w-1 h-1 rounded-full ${getAgentPillStyle(assignment.agent).dot}`} />
+                                          <span className="truncate max-w-[65px]">{assignment.agent}</span>
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    {noteBadge && (
+                                      <span
+                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-black/30 text-current text-[8px] font-black uppercase tracking-wide ring-1 ring-current/25 ml-auto shrink-0"
+                                        title={noteBadge.cleanText}
+                                      >
+                                        <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                        <span>{noteBadge.label}</span>
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
-                              </div>
-                            ) : (
-                              <div
-                                className={`py-2 px-2 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
-                                  getShiftBadgeStyle(assignment.shiftCode).card
-                                }`}
-                                title={`Shift: ${assignment.shiftCode}. Klik untuk alokasi Jobdesk`}
-                              >
-                                <div className="font-mono font-black text-[10px] uppercase tracking-tight flex items-center justify-center gap-1">
-                                  <span>{assignment.shiftCode}</span>
-                                  {assignment.note && (
-                                    <span className="p-0.5 rounded bg-black/10 dark:bg-white/20 text-current" title={`Ada catatan: ${assignment.note}`}>
-                                      <StickyNote className="w-3 h-3" aria-hidden="true" />
-                                    </span>
-                                  )}
+                              ) : (
+                                <div
+                                  className={`py-2 px-2 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
+                                    getShiftBadgeStyle(assignment.shiftCode).card
+                                  }`}
+                                  title={`Shift: ${assignment.shiftCode}. Klik untuk alokasi Jobdesk`}
+                                >
+                                  <div className="font-mono font-black text-[10px] uppercase tracking-tight flex items-center justify-center gap-1 flex-wrap">
+                                    <span>{assignment.shiftCode}</span>
+                                    {noteBadge && (
+                                      <span
+                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-black/30 text-current text-[8px] font-black uppercase tracking-wide ring-1 ring-current/25"
+                                        title={noteBadge.cleanText}
+                                      >
+                                        <StickyNote className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                        <span>{noteBadge.label}</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="mt-1 px-2 py-0.5 rounded-md bg-black/15 dark:bg-white/20 text-[9px] font-bold flex items-center gap-1 shadow-2xs">
+                                    <Plus className="w-2.5 h-2.5" />
+                                    <span>Isi Jobdesk</span>
+                                  </div>
                                 </div>
-                                <div className="mt-1 px-2 py-0.5 rounded-md bg-black/15 dark:bg-white/20 text-[9px] font-bold flex items-center gap-1 shadow-2xs">
-                                  <Plus className="w-2.5 h-2.5" />
-                                  <span>Isi Jobdesk</span>
-                                </div>
-                              </div>
-                            )
+                              );
+                            })()
                           ) : isSunday || hasHoliday ? (
                             <div
                               className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center opacity-90 ${getShiftBadgeStyle('OFF').card}`}

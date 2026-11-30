@@ -1099,6 +1099,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       setSchedules((prev) => [...prev, newRecord]);
 
+      apiClient.isBackendAvailable().then((isUp) => {
+        if (isUp) {
+          apiClient.post('/schedules', {
+            id: newRecord.id,
+            employee_id: newRecord.employeeId,
+            employee_name: newRecord.employeeName,
+            employee_code: newRecord.employeeCode,
+            date: newRecord.date,
+            shift_code: newRecord.shiftCode,
+            jobdesk_code: newRecord.jobdeskCode || null,
+            location: newRecord.location || null,
+            agent: newRecord.agent || null,
+            publication_status: newRecord.publicationStatus || 'Published',
+            note: newRecord.note || null
+          }).catch((e) => console.warn('Failed to persist new schedule to backend', e));
+        }
+      });
+
       // Schedule History snapshot (PRD 11.2)
       const histItem: ScheduleHistoryItem = {
         id: `hist_${Date.now()}`,
@@ -1601,6 +1619,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [requests, addActivityLog, pushNotification]
   );
 
+  // Helper to immediately upsert schedule record to PostgreSQL on critical mutations (approve request/leave, manual create)
+  const persistScheduleToBackend = useCallback((record: ScheduleAssignment) => {
+    apiClient.isBackendAvailable().then((isUp) => {
+      if (!isUp) return;
+      apiClient.post('/schedules', {
+        id: record.id,
+        employee_id: record.employeeId,
+        employee_name: record.employeeName,
+        employee_code: record.employeeCode,
+        date: record.date,
+        shift_code: record.shiftCode,
+        jobdesk_code: record.jobdeskCode || null,
+        location: record.location || null,
+        agent: record.agent || null,
+        publication_status: record.publicationStatus || 'Published',
+        note: record.note || null
+      }).catch((e) => console.warn('Failed to persist schedule to backend', e));
+    });
+  }, []);
+
   // Approve Request with ATOMIC SWAP for Shift Exchange (PRD Section 8.2 & 18.3)
   const approveRequest = useCallback(
     (requestId: string) => {
@@ -1609,19 +1647,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const nowStr = getNowWITAString();
 
+      const findEmployee = (idOrCode?: string, name?: string) =>
+        employees.find(
+          (e) =>
+            (idOrCode && (e.id === idOrCode || e.employeeNo === idOrCode)) ||
+            (name && e.name.trim().toLowerCase() === name.trim().toLowerCase())
+        );
+
+      const matchesEmployeeSchedule = (
+        s: ScheduleAssignment,
+        emp: EmployeeItem | undefined,
+        idOrCode?: string
+      ) =>
+        (idOrCode && (s.employeeId === idOrCode || s.employeeCode === idOrCode)) ||
+        Boolean(emp && (s.employeeId === emp.id || s.employeeId === emp.employeeNo || s.employeeCode === emp.employeeNo));
+
       if (req.requestType === 'Shift Exchange') {
-        const empA = employees.find((e) => e.id === req.requesterEmployeeId);
-        const empB = employees.find((e) => e.id === req.replacementEmployeeId);
-        let assignA = schedules.find((s) => s.employeeId === req.requesterEmployeeId && s.date === req.workDate);
-        let assignB = schedules.find((s) => s.employeeId === req.replacementEmployeeId && s.date === req.workDate);
+        const empA = findEmployee(req.requesterEmployeeId, req.requesterName);
+        const empB = findEmployee(req.replacementEmployeeId, req.replacementName);
+        let assignA = schedules.find(
+          (s) => s.date === req.workDate && matchesEmployeeSchedule(s, empA, req.requesterEmployeeId)
+        );
+        let assignB = schedules.find(
+          (s) => s.date === req.workDate && matchesEmployeeSchedule(s, empB, req.replacementEmployeeId)
+        );
 
         let currentSchedules = [...schedules];
 
         if (!assignA) {
           assignA = {
             id: `sched_swap_${Date.now()}_a`,
-            employeeId: req.requesterEmployeeId,
-            employeeName: req.requesterName,
+            employeeId: empA?.id || req.requesterEmployeeId,
+            employeeName: empA?.name || req.requesterName,
             employeeCode: empA?.employeeNo || 'CTSO-0000',
             date: req.workDate,
             shiftCode: req.currentShift || 'Pagi 7',
@@ -1638,11 +1695,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!assignB) {
           assignB = {
             id: `sched_swap_${Date.now()}_b`,
-            employeeId: req.replacementEmployeeId,
+            employeeId: empB?.id || req.replacementEmployeeId || '',
             employeeName: req.replacementName || empB?.name || 'Staff',
             employeeCode: empB?.employeeNo || 'CTSO-0000',
             date: req.workDate,
-            shiftCode: req.requestedShift || 'Pagi 8',
+            shiftCode: req.replacementCurrentShift || req.requestedShift || 'Pagi 8',
             jobdeskCode: empB?.defaultJobdesk || 'CT2',
             location: empB?.defaultLocation || 'Badung',
             publicationStatus: 'Published',
@@ -1658,45 +1715,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const shiftB = assignB.shiftCode;
         const jobA = assignA.jobdeskCode;
         const jobB = assignB.jobdeskCode;
+        const reasonSuffix = req.reason ? ` • ${req.reason}` : '';
+        const noteA = `[Shift Exchange] Tukar shift dengan ${assignB.employeeName} (${shiftA} → ${shiftB})${reasonSuffix}`;
+        const noteB = `[Shift Exchange] Tukar shift dengan ${assignA.employeeName} (${shiftB} → ${shiftA})${reasonSuffix}`;
+
+        const updatedA: ScheduleAssignment = {
+          ...assignA,
+          shiftCode: shiftB,
+          jobdeskCode: jobB || assignA.jobdeskCode,
+          publicationStatus: 'Published',
+          note: noteA,
+          updatedAt: nowStr,
+          updatedBy: currentUser?.name
+        };
+
+        const updatedB: ScheduleAssignment = {
+          ...assignB,
+          shiftCode: shiftA,
+          jobdeskCode: jobA || assignB.jobdeskCode,
+          publicationStatus: 'Published',
+          note: noteB,
+          updatedAt: nowStr,
+          updatedBy: currentUser?.name
+        };
 
         setSchedules(
           currentSchedules.map((s) => {
-            if (s.id === assignA!.id) {
-              return {
-                ...s,
-                shiftCode: shiftB,
-                jobdeskCode: jobB || s.jobdeskCode,
-                publicationStatus: 'Published',
-                updatedAt: nowStr,
-                updatedBy: currentUser?.name
-              };
-            }
-            if (s.id === assignB!.id) {
-              return {
-                ...s,
-                shiftCode: shiftA,
-                jobdeskCode: jobA || s.jobdeskCode,
-                publicationStatus: 'Published',
-                updatedAt: nowStr,
-                updatedBy: currentUser?.name
-              };
-            }
+            if (s.id === updatedA.id) return updatedA;
+            if (s.id === updatedB.id) return updatedB;
             return s;
           })
         );
+
+        persistScheduleToBackend(updatedA);
+        persistScheduleToBackend(updatedB);
 
         // Record history snapshot for both
         const histNow = Date.now();
         setScheduleHistories((prev) => [
           {
             id: `hist_swap_${histNow}_1`,
-            assignmentId: assignA!.id,
-            employeeId: assignA!.employeeId,
-            employeeName: assignA!.employeeName,
+            assignmentId: updatedA.id,
+            employeeId: updatedA.employeeId,
+            employeeName: updatedA.employeeName,
             workDate: req.workDate,
             action: 'SWAP',
             beforeData: { shiftCode: shiftA, jobdeskCode: assignA!.jobdeskCode, location: assignA!.location },
-            afterData: { shiftCode: shiftB, jobdeskCode: jobB || assignA!.jobdeskCode, location: assignA!.location },
+            afterData: { shiftCode: shiftB, jobdeskCode: updatedA.jobdeskCode, location: updatedA.location },
             changedByUserId: currentUser?.id || 'sys',
             changedByName: currentUser?.name || 'Approver',
             changedAt: nowStr,
@@ -1704,13 +1769,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
           {
             id: `hist_swap_${histNow}_2`,
-            assignmentId: assignB!.id,
-            employeeId: assignB!.employeeId,
-            employeeName: assignB!.employeeName,
+            assignmentId: updatedB.id,
+            employeeId: updatedB.employeeId,
+            employeeName: updatedB.employeeName,
             workDate: req.workDate,
             action: 'SWAP',
             beforeData: { shiftCode: shiftB, jobdeskCode: assignB!.jobdeskCode, location: assignB!.location },
-            afterData: { shiftCode: shiftA, jobdeskCode: jobA || assignB!.jobdeskCode, location: assignB!.location },
+            afterData: { shiftCode: shiftA, jobdeskCode: updatedB.jobdeskCode, location: updatedB.location },
             changedByUserId: currentUser?.id || 'sys',
             changedByName: currentUser?.name || 'Approver',
             changedAt: nowStr,
@@ -1719,44 +1784,59 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...prev
         ]);
       } else if (req.requestType === 'Change Shift' && req.requestedShift) {
-        const assign = schedules.find((s) => s.employeeId === req.requesterEmployeeId && s.date === req.workDate);
+        const emp = findEmployee(req.requesterEmployeeId, req.requesterName);
+        const assign = schedules.find(
+          (s) => s.date === req.workDate && matchesEmployeeSchedule(s, emp, req.requesterEmployeeId)
+        );
+        const reasonSuffix = req.reason ? ` • ${req.reason}` : '';
+        const prevShiftLabel = assign?.shiftCode || req.currentShift;
+        const reqNote = `[Request Shift] Perubahan shift ${prevShiftLabel ? `${prevShiftLabel} → ` : ''}${req.requestedShift}${reasonSuffix}`;
+
         if (assign) {
           updateSchedule(assign.id, {
             shiftCode: req.requestedShift,
             jobdeskCode: req.requestedJobdesk || assign.jobdeskCode,
-            publicationStatus: 'Published'
+            publicationStatus: 'Published',
+            note: reqNote
           });
         } else {
-          const emp = employees.find((e) => e.id === req.requesterEmployeeId);
           addSchedule({
-            employeeId: req.requesterEmployeeId,
-            employeeName: req.requesterName,
+            employeeId: emp?.id || req.requesterEmployeeId,
+            employeeName: emp?.name || req.requesterName,
             employeeCode: emp?.employeeNo || 'CTSO-0000',
             date: req.workDate,
             shiftCode: req.requestedShift,
             jobdeskCode: req.requestedJobdesk || emp?.defaultJobdesk || 'CT1',
             location: emp?.defaultLocation || 'Badung',
-            publicationStatus: 'Published'
+            publicationStatus: 'Published',
+            note: reqNote
           });
         }
       } else if (req.requestType === 'Jobdesk Change' && req.requestedJobdesk) {
-        const assign = schedules.find((s) => s.employeeId === req.requesterEmployeeId && s.date === req.workDate);
+        const emp = findEmployee(req.requesterEmployeeId, req.requesterName);
+        const assign = schedules.find(
+          (s) => s.date === req.workDate && matchesEmployeeSchedule(s, emp, req.requesterEmployeeId)
+        );
+        const reasonSuffix = req.reason ? ` • ${req.reason}` : '';
+        const jdNote = `[Jobdesk Change] Perubahan jobdesk ke ${req.requestedJobdesk}${reasonSuffix}`;
+
         if (assign) {
           updateSchedule(assign.id, {
             jobdeskCode: req.requestedJobdesk,
-            publicationStatus: 'Published'
+            publicationStatus: 'Published',
+            note: jdNote
           });
         } else {
-          const emp = employees.find((e) => e.id === req.requesterEmployeeId);
           addSchedule({
-            employeeId: req.requesterEmployeeId,
-            employeeName: req.requesterName,
+            employeeId: emp?.id || req.requesterEmployeeId,
+            employeeName: emp?.name || req.requesterName,
             employeeCode: emp?.employeeNo || 'CTSO-0000',
             date: req.workDate,
             shiftCode: req.currentShift || 'Pagi 7',
             jobdeskCode: req.requestedJobdesk,
             location: emp?.defaultLocation || 'Badung',
-            publicationStatus: 'Published'
+            publicationStatus: 'Published',
+            note: jdNote
           });
         }
       }
@@ -1794,7 +1874,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       return { success: true, message: 'Request berhasil disetujui dan langsung diterapkan pada halaman schedule & jobdesk.' };
     },
-    [requests, schedules, employees, getNowWITAString, currentUser, updateSchedule, addSchedule, addActivityLog, pushNotification]
+    [requests, schedules, employees, getNowWITAString, currentUser, updateSchedule, addSchedule, persistScheduleToBackend, addActivityLog, pushNotification]
   );
 
   const rejectRequest = useCallback(
@@ -1932,7 +2012,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         curr.setDate(curr.getDate() + 1);
       }
 
-      const emp = employees.find((e) => e.id === target.employeeId || e.employeeNo === target.employeeId);
+      const emp = employees.find(
+        (e) =>
+          e.id === target.employeeId ||
+          e.employeeNo === target.employeeId ||
+          (target.employeeName && e.name.trim().toLowerCase() === target.employeeName.trim().toLowerCase())
+      );
 
       // Determine shift code based on leave type: Cuti, Sakit, or Ijin
       const getLeaveShiftCode = (typeStr: string): string => {
@@ -1942,55 +2027,63 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return 'Cuti';
       };
       const targetShiftCode = getLeaveShiftCode(target.type);
+      const dateRangeLabel =
+        target.startDate === target.endDate ? target.startDate : `${target.startDate} s/d ${target.endDate}`;
+      const reasonSuffix = target.reason ? ` • ${target.reason}` : '';
+      const leaveNote = `[${targetShiftCode}] ${target.type} (${dateRangeLabel})${reasonSuffix}`;
 
-      // Auto update active work shift on roster to Cuti/Sakit/Ijin during approved leave dates and deploy to published schedule & jobdesk!
-      setSchedules((prev) => {
-        const matchesEmp = (s: ScheduleAssignment) =>
-          s.employeeId === target.employeeId ||
-          (emp && s.employeeId === emp.id) ||
-          (emp && s.employeeId === emp.employeeNo) ||
-          (emp && s.employeeCode === emp.employeeNo);
+      // Auto update active work shift on roster to Cuti/Sakit/Ijin during approved leave dates and deploy immediately to PostgreSQL!
+      const matchesEmp = (s: ScheduleAssignment) =>
+        s.employeeId === target.employeeId ||
+        s.employeeCode === target.employeeId ||
+        (emp && s.employeeId === emp.id) ||
+        (emp && s.employeeId === emp.employeeNo) ||
+        (emp && s.employeeCode === emp.employeeNo);
 
-        const updated = prev.map((s) => {
-          if (matchesEmp(s) && leaveDates.includes(s.date)) {
-            return {
-              ...s,
-              shiftCode: targetShiftCode,
-              jobdeskCode: undefined,
-              location: undefined,
-              publicationStatus: 'Published' as const,
-              note: `Cuti/Izin Disetujui: ${target.type}`,
-              updatedAt: nowStr,
-              updatedBy: currentUser?.name
-            };
-          }
-          return s;
-        });
-
-        // For any leave date that doesn't have an assignment row yet, create it so schedule & jobdesk reflect it immediately!
-        leaveDates.forEach((dateStr) => {
-          const exists = updated.some((s) => matchesEmp(s) && s.date === dateStr);
-          if (!exists) {
-            updated.push({
-              id: `sched_leave_${Date.now()}_${dateStr}`,
-              employeeId: emp?.id || target.employeeId,
-              employeeName: emp?.name || target.employeeName,
-              employeeCode: emp?.employeeNo || 'CTSO-0000',
-              date: dateStr,
-              shiftCode: targetShiftCode,
-              jobdeskCode: undefined,
-              location: undefined,
-              publicationStatus: 'Published' as const,
-              note: `Cuti/Izin Disetujui: ${target.type}`,
-              createdAt: nowStr,
-              createdBy: currentUser?.name || 'Approver',
-              updatedAt: nowStr
-            });
-          }
-        });
-
-        return updated;
+      const affectedRecords: ScheduleAssignment[] = [];
+      const updatedSchedules = schedules.map((s) => {
+        if (matchesEmp(s) && leaveDates.includes(s.date)) {
+          const rec: ScheduleAssignment = {
+            ...s,
+            shiftCode: targetShiftCode,
+            jobdeskCode: undefined,
+            location: undefined,
+            publicationStatus: 'Published' as const,
+            note: leaveNote,
+            updatedAt: nowStr,
+            updatedBy: currentUser?.name
+          };
+          affectedRecords.push(rec);
+          return rec;
+        }
+        return s;
       });
+
+      leaveDates.forEach((dateStr) => {
+        const exists = updatedSchedules.some((s) => matchesEmp(s) && s.date === dateStr);
+        if (!exists) {
+          const newRec: ScheduleAssignment = {
+            id: `sched_leave_${Date.now()}_${dateStr}`,
+            employeeId: emp?.id || target.employeeId,
+            employeeName: emp?.name || target.employeeName,
+            employeeCode: emp?.employeeNo || 'CTSO-0000',
+            date: dateStr,
+            shiftCode: targetShiftCode,
+            jobdeskCode: undefined,
+            location: undefined,
+            publicationStatus: 'Published' as const,
+            note: leaveNote,
+            createdAt: nowStr,
+            createdBy: currentUser?.name || 'Approver',
+            updatedAt: nowStr
+          };
+          affectedRecords.push(newRec);
+          updatedSchedules.push(newRec);
+        }
+      });
+
+      setSchedules(updatedSchedules);
+      affectedRecords.forEach((rec) => persistScheduleToBackend(rec));
 
       addActivityLog(
         'APPROVE_LEAVE',
@@ -2008,7 +2101,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         '/schedule'
       );
     },
-    [leaves, employees, getNowWITAString, currentUser, addActivityLog, pushNotification]
+    [leaves, schedules, employees, getNowWITAString, currentUser, persistScheduleToBackend, addActivityLog, pushNotification]
   );
 
   const rejectLeave = useCallback(

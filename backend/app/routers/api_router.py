@@ -275,10 +275,41 @@ def _is_off_shift_code(shift_code: str, db: Session) -> bool:
 
 @router.post("/schedules")
 def create_schedule(req: ScheduleCreate, db: Session = Depends(get_db)):
-    payload = req.dict()
+    payload = req.dict(exclude_none=True)
     if _is_off_shift_code(payload.get("shift_code", ""), db):
         payload["location"] = None
         payload["jobdesk_code"] = None
+
+    exist = None
+    if payload.get("id"):
+        exist = db.query(ScheduleModel).filter(ScheduleModel.id == payload["id"]).first()
+    if not exist:
+        exist = db.query(ScheduleModel).filter(
+            ScheduleModel.employee_id == req.employee_id,
+            ScheduleModel.date == req.date
+        ).first()
+    if not exist and req.employee_code:
+        exist = db.query(ScheduleModel).filter(
+            ScheduleModel.employee_code == req.employee_code,
+            ScheduleModel.date == req.date
+        ).first()
+
+    if exist:
+        exist.employee_id = req.employee_id or exist.employee_id
+        exist.employee_name = req.employee_name or exist.employee_name
+        exist.employee_code = req.employee_code or exist.employee_code
+        exist.shift_code = req.shift_code
+        exist.jobdesk_code = None if _is_off_shift_code(req.shift_code, db) else (req.jobdesk_code or None)
+        exist.location = None if _is_off_shift_code(req.shift_code, db) else (req.location or None)
+        exist.agent = req.agent or None
+        exist.publication_status = req.publication_status or exist.publication_status
+        if req.note is not None:
+            exist.note = req.note
+        exist.updated_at = datetime.utcnow()
+        db.commit()
+        db.refresh(exist)
+        return {"success": True, "data": exist}
+
     sched = ScheduleModel(**payload)
     db.add(sched)
     db.commit()

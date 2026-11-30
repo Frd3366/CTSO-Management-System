@@ -85,6 +85,7 @@ class JobdeskUpdate(BaseModel):
 
 # Schedule
 class ScheduleCreate(BaseModel):
+    id: Optional[str] = None
     employee_id: str
     employee_name: str
     employee_code: str
