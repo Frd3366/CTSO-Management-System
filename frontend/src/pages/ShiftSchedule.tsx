@@ -314,7 +314,8 @@ export const ShiftSchedule: React.FC = () => {
         employeeCode: emp.employeeNo,
         date: formDate,
         shiftCode: formShiftCode,
-        jobdeskCode: isOff ? undefined : (formJobdeskCode || undefined),
+        jobdeskCode: isOff ? undefined : existing?.jobdeskCode,
+        agent: isOff ? undefined : existing?.agent,
         location: isOff ? undefined : formLocation,
         publicationStatus: 'Published',
         note: formNote.trim() || undefined
@@ -324,7 +325,7 @@ export const ShiftSchedule: React.FC = () => {
         showToast(res.error || 'Gagal menyimpan perubahan.', 'error');
         return;
       }
-      showToast('Perubahan jadwal dan peran tugas berhasil disimpan (Published).', 'success');
+      showToast('Perubahan jadwal berhasil disimpan.', 'success');
     } else {
       const res = addSchedule({
         employeeId: emp.id,
@@ -332,7 +333,6 @@ export const ShiftSchedule: React.FC = () => {
         employeeCode: emp.employeeNo,
         date: formDate,
         shiftCode: formShiftCode,
-        jobdeskCode: isOff ? undefined : (formJobdeskCode || undefined),
         location: isOff ? undefined : formLocation,
         publicationStatus: 'Published',
         note: formNote.trim() || undefined
@@ -342,7 +342,7 @@ export const ShiftSchedule: React.FC = () => {
         showToast(res.error || 'Validasi jadwal gagal.', 'error');
         return;
       }
-      showToast('Assignment jadwal baru berhasil ditambahkan (Published).', 'success');
+      showToast('Assignment jadwal baru berhasil ditambahkan.', 'success');
     }
 
     setIsManualModalOpen(false);
@@ -852,6 +852,8 @@ export const ShiftSchedule: React.FC = () => {
                       const isSunday = day.dayName === 'Min';
                       const holidayName = holidays[day.iso];
 
+                      const noteBadge = assignment ? getScheduleNoteBadge(assignment.note) : null;
+
                       return (
                         <td
                           key={day.iso}
@@ -862,7 +864,7 @@ export const ShiftSchedule: React.FC = () => {
                               handleOpenAdd(emp.id, day.iso);
                             }
                           }}
-                          className={`py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
+                          className={`relative py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             day.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
                               : holidayName
@@ -872,59 +874,49 @@ export const ShiftSchedule: React.FC = () => {
                               : ''
                           }`}
                         >
+                          {noteBadge && (
+                            <span
+                              className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full z-[1] ${noteBadge.dotClass}`}
+                              title={noteBadge.cleanText}
+                              aria-label={noteBadge.cleanText}
+                            />
+                          )}
                           {assignment ? (
-                            (() => {
-                              const noteBadge = getScheduleNoteBadge(assignment.note);
-                              return isOffShiftCode(assignment.shiftCode, shifts) ? (
-                                <div
-                                  className={`relative py-2 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center font-black text-[10px] tracking-wider uppercase transition-all ${
-                                    getShiftBadgeStyle(assignment.shiftCode).card
-                                  } ${
-                                    assignment.publicationStatus === 'Draft'
-                                      ? 'ring-2 ring-amber-400/90 ring-offset-1'
-                                      : ''
-                                  }`}
-                                >
-                                  {noteBadge && (
-                                    <span
-                                      className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
-                                      title={noteBadge.cleanText}
-                                      aria-label={noteBadge.cleanText}
-                                    />
-                                  )}
-                                  <div className="font-mono font-black text-[9px] text-center w-full leading-tight">
-                                    {assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}
-                                  </div>
+                            isOffShiftCode(assignment.shiftCode, shifts) ? (
+                              <div
+                                className={`py-2 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center font-black text-[10px] tracking-wider uppercase transition-all ${
+                                  getShiftBadgeStyle(assignment.shiftCode).card
+                                } ${
+                                  assignment.publicationStatus === 'Draft'
+                                    ? 'ring-2 ring-amber-400/90 ring-offset-1'
+                                    : ''
+                                }`}
+                              >
+                                <div className="font-mono font-black text-[9px] text-center w-full leading-tight">
+                                  {assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}
                                 </div>
-                              ) : (
-                                <div
-                                  className={`relative py-1.5 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
-                                    getShiftBadgeStyle(assignment.shiftCode).card
-                                  } ${
-                                    assignment.publicationStatus === 'Draft'
-                                      ? 'ring-2 ring-amber-400/90 ring-offset-1'
-                                      : ''
-                                  }`}
-                                >
-                                  {noteBadge && (
-                                    <span
-                                      className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
-                                      title={noteBadge.cleanText}
-                                      aria-label={noteBadge.cleanText}
-                                    />
-                                  )}
-                                  <div className="font-mono font-black text-[10px] text-center w-full uppercase tracking-tight leading-tight">
-                                    {assignment.shiftCode}
-                                  </div>
-                                  <div className="text-[8.5px] font-mono font-bold text-center mt-0.5 opacity-90 leading-tight">
-                                    {getShiftHours(assignment.shiftCode)}
-                                  </div>
-                                  <div className="text-[8px] font-semibold text-center mt-0.5 opacity-75 truncate max-w-full leading-tight">
-                                    {assignment.location || 'Badung'}
-                                  </div>
+                              </div>
+                            ) : (
+                              <div
+                                className={`py-1.5 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
+                                  getShiftBadgeStyle(assignment.shiftCode).card
+                                } ${
+                                  assignment.publicationStatus === 'Draft'
+                                    ? 'ring-2 ring-amber-400/90 ring-offset-1'
+                                    : ''
+                                }`}
+                              >
+                                <div className="font-mono font-black text-[10px] text-center w-full uppercase tracking-tight leading-tight">
+                                  {assignment.shiftCode}
                                 </div>
-                              );
-                            })()
+                                <div className="text-[8.5px] font-mono font-bold text-center mt-0.5 opacity-90 leading-tight">
+                                  {getShiftHours(assignment.shiftCode)}
+                                </div>
+                                <div className="text-[8px] font-semibold text-center mt-0.5 opacity-75 truncate max-w-full leading-tight">
+                                  {assignment.location || 'Badung'}
+                                </div>
+                              </div>
+                            )
                           ) : isSunday || holidayName ? (
                             <div
                               className={`py-2 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center font-black text-[10px] tracking-wider uppercase transition-all opacity-90 ${
@@ -1035,6 +1027,8 @@ export const ShiftSchedule: React.FC = () => {
                       const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
                       const hasHoliday = !!holidays[d.iso];
 
+                      const noteBadge = assignment ? getScheduleNoteBadge(assignment.note) : null;
+
                       return (
                         <td
                           key={d.iso}
@@ -1042,7 +1036,7 @@ export const ShiftSchedule: React.FC = () => {
                             if (assignment) handleOpenEdit(assignment);
                             else if (canManageSchedule) handleOpenAdd(emp.id, d.iso);
                           }}
-                          className={`py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
+                          className={`relative py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             d.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
                               : hasHoliday
@@ -1052,59 +1046,49 @@ export const ShiftSchedule: React.FC = () => {
                               : ''
                           }`}
                         >
+                          {noteBadge && (
+                            <span
+                              className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full z-[1] ${noteBadge.dotClass}`}
+                              title={noteBadge.cleanText}
+                              aria-label={noteBadge.cleanText}
+                            />
+                          )}
                           {assignment ? (
-                            (() => {
-                              const noteBadge = getScheduleNoteBadge(assignment.note);
-                              return isOffShiftCode(assignment.shiftCode, shifts) ? (
-                                <div
-                                  className={`relative py-2 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center font-black text-[10px] tracking-wider uppercase transition-all ${
-                                    getShiftBadgeStyle(assignment.shiftCode).card
-                                  } ${
-                                    assignment.publicationStatus === 'Draft'
-                                      ? 'ring-2 ring-amber-400/90 ring-offset-1'
-                                      : ''
-                                  }`}
-                                >
-                                  {noteBadge && (
-                                    <span
-                                      className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
-                                      title={noteBadge.cleanText}
-                                      aria-label={noteBadge.cleanText}
-                                    />
-                                  )}
-                                  <div className="font-mono font-black text-[9px] text-center w-full leading-tight">
-                                    {assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}
-                                  </div>
+                            isOffShiftCode(assignment.shiftCode, shifts) ? (
+                              <div
+                                className={`py-2 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center font-black text-[10px] tracking-wider uppercase transition-all ${
+                                  getShiftBadgeStyle(assignment.shiftCode).card
+                                } ${
+                                  assignment.publicationStatus === 'Draft'
+                                    ? 'ring-2 ring-amber-400/90 ring-offset-1'
+                                    : ''
+                                }`}
+                              >
+                                <div className="font-mono font-black text-[9px] text-center w-full leading-tight">
+                                  {assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}
                                 </div>
-                              ) : (
-                                <div
-                                  className={`relative py-1.5 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
-                                    getShiftBadgeStyle(assignment.shiftCode).card
-                                  } ${
-                                    assignment.publicationStatus === 'Draft'
-                                      ? 'ring-2 ring-amber-400/90 ring-offset-1'
-                                      : ''
-                                  }`}
-                                >
-                                  {noteBadge && (
-                                    <span
-                                      className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
-                                      title={noteBadge.cleanText}
-                                      aria-label={noteBadge.cleanText}
-                                    />
-                                  )}
-                                  <div className="font-mono font-black text-[10px] text-center w-full uppercase tracking-tight leading-tight">
-                                    {assignment.shiftCode}
-                                  </div>
-                                  <div className="text-[8.5px] font-mono font-bold text-center mt-0.5 opacity-90 leading-tight">
-                                    {getShiftHours(assignment.shiftCode)}
-                                  </div>
-                                  <div className="text-[8px] font-semibold text-center mt-0.5 opacity-75 truncate max-w-full leading-tight">
-                                    {assignment.location || 'Badung'}
-                                  </div>
+                              </div>
+                            ) : (
+                              <div
+                                className={`py-1.5 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
+                                  getShiftBadgeStyle(assignment.shiftCode).card
+                                } ${
+                                  assignment.publicationStatus === 'Draft'
+                                    ? 'ring-2 ring-amber-400/90 ring-offset-1'
+                                    : ''
+                                }`}
+                              >
+                                <div className="font-mono font-black text-[10px] text-center w-full uppercase tracking-tight leading-tight">
+                                  {assignment.shiftCode}
                                 </div>
-                              );
-                            })()
+                                <div className="text-[8.5px] font-mono font-bold text-center mt-0.5 opacity-90 leading-tight">
+                                  {getShiftHours(assignment.shiftCode)}
+                                </div>
+                                <div className="text-[8px] font-semibold text-center mt-0.5 opacity-75 truncate max-w-full leading-tight">
+                                  {assignment.location || 'Badung'}
+                                </div>
+                              </div>
+                            )
                           ) : isSunday || hasHoliday ? (
                             <div
                               className={`py-2 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center font-black text-[10px] tracking-wider uppercase transition-all opacity-90 ${
@@ -1187,62 +1171,27 @@ export const ShiftSchedule: React.FC = () => {
           </div>
 
           {!isOffShiftCode(formShiftCode, shifts) && (
-            <div className="grid grid-cols-2 gap-3 p-3 bg-[#F4F4F4] dark:bg-white/5 rounded-xl border border-slate-200/60 dark:border-white/10">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">
-                  Peran / Jobdesk Roster
-                </label>
-                <select
-                  value={formJobdeskCode}
-                  onChange={(e) => setFormJobdeskCode(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-white bg-white dark:bg-[#202020] focus:outline-none focus:border-[#FFD416]"
-                >
-                  <option value="" className="bg-white dark:bg-[#202020] text-slate-500">
-                    -- Tanpa Jobdesk --
-                  </option>
-                  {jobdesks.map((j) => (
-                    <option key={j.id} value={j.code} className="bg-white dark:bg-[#202020] text-slate-800 dark:text-white">
-                      {j.code} - {j.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">
-                  Lokasi Kerja
-                </label>
-                <select
-                  value={formLocation}
-                  onChange={(e) => setFormLocation(e.target.value as WorkLocation)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-white bg-white dark:bg-[#202020] focus:outline-none focus:border-[#FFD416]"
-                >
-                  <option value="Badung">Badung</option>
-                  <option value="Bangli">Bangli</option>
-                  <option value="Buleleng">Buleleng</option>
-                  <option value="Denpasar">Denpasar</option>
-                  <option value="Gianyar">Gianyar</option>
-                  <option value="Jembrana">Jembrana</option>
-                  <option value="Karangasem">Karangasem</option>
-                  <option value="Klungkung">Klungkung</option>
-                  <option value="Tabanan">Tabanan</option>
-                </select>
-              </div>
+            <div className="p-3 bg-[#F4F4F4] dark:bg-white/5 rounded-xl border border-slate-200/60 dark:border-white/10">
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">
+                Lokasi Kerja
+              </label>
+              <select
+                value={formLocation}
+                onChange={(e) => setFormLocation(e.target.value as WorkLocation)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-white bg-white dark:bg-[#202020] focus:outline-none focus:border-[#FFD416]"
+              >
+                <option value="Badung">Badung</option>
+                <option value="Bangli">Bangli</option>
+                <option value="Buleleng">Buleleng</option>
+                <option value="Denpasar">Denpasar</option>
+                <option value="Gianyar">Gianyar</option>
+                <option value="Jembrana">Jembrana</option>
+                <option value="Karangasem">Karangasem</option>
+                <option value="Klungkung">Klungkung</option>
+                <option value="Tabanan">Tabanan</option>
+              </select>
             </div>
           )}
-
-          {/* Direct Published Indicator (No draft) */}
-          <div className="p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/30 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span className="text-xs font-bold text-emerald-950 dark:text-emerald-200">
-                Publikasi Langsung (Published)
-              </span>
-            </div>
-            <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 bg-white dark:bg-emerald-900/40 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-700/50">
-              Otomatis Resmi
-            </span>
-          </div>
 
           {/* Note Input (PRD Note on Block) */}
           <div>

@@ -1,0 +1,1178 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Download,
+  Eye,
+  MapPin,
+  Plus,
+  StickyNote,
+  Tag
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { Modal } from '../components/common/Modal';
+import {
+  EmployeeMultiSelectFilter,
+  SelectedEmployeeChips
+} from '../components/common/EmployeeMultiSelectFilter';
+import { AgentDashboardView } from '../components/jobdesk/AgentDashboardView';
+import { ScheduleAssignment } from '../types';
+import {
+  getAgentPillStyle,
+  getJobdeskBadgeStyle,
+  getShiftBadgeStyle,
+  isOffShiftCode
+} from '../utils/codeStyles';
+import {
+  CUSTOM_AGENTS_STORAGE_KEY,
+  CUSTOM_AGENTS_UPDATED_EVENT,
+  getStoredAgents,
+  saveStoredAgents
+} from '../utils/agentStorage';
+import {
+  formatDateDMY,
+  formatLocalDateIso,
+  getTodayIso,
+  parseLocalDate
+} from '../utils/dateUtils';
+import { EmployeeSortMode, sortByEmployeeOrder } from '../utils/employeeSort';
+import { getStoredHolidays, HolidayRecord } from '../utils/holidayUtils';
+import { getScheduleNoteBadge } from '../utils/scheduleNote';
+
+interface MatrixDay {
+  iso: string;
+  dayName: string;
+  dayNumber: number;
+  monthName: string;
+  isToday: boolean;
+}
+
+export const AgentDashboard: React.FC = () => {
+  const {
+    schedules,
+    employees,
+    shifts,
+    jobdesks,
+    currentUser,
+    updateSchedule
+  } = useAuth();
+  const { showToast } = useToast();
+
+  const [agentScope, setAgentScope] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+  const [currentDateStr, setCurrentDateStr] = useState<string>(() => getTodayIso());
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[]>([]);
+  const [sortMode, setSortMode] = useState<EmployeeSortMode>('default');
+  const [customAgents, setCustomAgents] = useState<string[]>(() => getStoredAgents());
+  const [holidays, setHolidays] = useState<HolidayRecord>(() => getStoredHolidays());
+  const [matrixNewAgentInput, setMatrixNewAgentInput] = useState<string>('');
+  const [isAddAgentModalOpen, setIsAddAgentModalOpen] = useState<boolean>(false);
+  const [newAgentModalInput, setNewAgentModalInput] = useState<string>('');
+
+  // Connected Edit / Detail Modal states
+  const [editingItem, setEditingItem] = useState<ScheduleAssignment | null>(null);
+  const [formAgent, setFormAgent] = useState<string>('');
+  const [formJobdeskCode, setFormJobdeskCode] = useState<string>('NONE');
+  const [formNote, setFormNote] = useState<string>('');
+  const [inlineAgentInput, setInlineAgentInput] = useState<string>('');
+  const [selectedAssignmentForView, setSelectedAssignmentForView] =
+    useState<ScheduleAssignment | null>(null);
+
+  const canManageAgent =
+    currentUser?.role === 'Admin' || currentUser?.role === 'SPV';
+
+  // Sync customAgents and holidays in real time
+  useEffect(() => {
+    const syncAgents = () => setCustomAgents(getStoredAgents());
+    const syncHolidays = () => setHolidays(getStoredHolidays());
+    const handleStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === CUSTOM_AGENTS_STORAGE_KEY) {
+        syncAgents();
+      }
+    };
+    window.addEventListener(CUSTOM_AGENTS_UPDATED_EVENT, syncAgents);
+    window.addEventListener('cms_holidays_updated', syncHolidays);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(CUSTOM_AGENTS_UPDATED_EVENT, syncAgents);
+      window.removeEventListener('cms_holidays_updated', syncHolidays);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  const handleAddAgent = (name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    const exists = customAgents.some((a) => a.toLowerCase() === trimmed.toLowerCase());
+    if (!exists) {
+      const next = [...customAgents, trimmed];
+      setCustomAgents(next);
+      saveStoredAgents(next);
+      showToast(`Agent "${trimmed}" berhasil ditambahkan.`, 'success');
+      return true;
+    } else {
+      showToast(`Agent "${trimmed}" sudah ada di daftar.`, 'info');
+      return false;
+    }
+  };
+
+  const handleOpenAddAgentModal = () => {
+    setNewAgentModalInput('');
+    setIsAddAgentModalOpen(true);
+  };
+
+  const handleSubmitAddAgentModal = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newAgentModalInput.trim();
+    if (!trimmed) {
+      showToast('Masukkan nama / kode Agent terlebih dahulu.', 'warning');
+      return;
+    }
+    const added = handleAddAgent(trimmed);
+    if (added) {
+      setNewAgentModalInput('');
+      setIsAddAgentModalOpen(false);
+    }
+  };
+
+  const handleDeleteAgent = (name: string) => {
+    const next = customAgents.filter((a) => a !== name);
+    setCustomAgents(next);
+    saveStoredAgents(next);
+    if (formAgent === name) {
+      setFormAgent('');
+    }
+    showToast(`Agent "${name}" berhasil dihapus dari opsi.`, 'info');
+  };
+
+  // Visibility rule parity with JobdeskView: Employees only see Published schedules
+  const visibleSchedules = useMemo(() => {
+    if (currentUser?.role === 'Employee') {
+      return schedules.filter((s) => s.publicationStatus === 'Published');
+    }
+    return schedules;
+  }, [schedules, currentUser]);
+
+  const currentAnchorDate = useMemo(
+    () => parseLocalDate(currentDateStr),
+    [currentDateStr]
+  );
+
+  // Weekly days generator (Monday - Sunday)
+  const weeklyDays = useMemo<MatrixDay[]>(() => {
+    const start = new Date(currentAnchorDate);
+    const dayOfWeek = start.getDay();
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    start.setDate(start.getDate() + diffToMonday);
+    const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    const todayIso = getTodayIso();
+
+    const days: MatrixDay[] = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(start);
+      d.setDate(d.getDate() + i);
+      const iso = formatLocalDateIso(d);
+      days.push({
+        iso,
+        dayName: dayNames[d.getDay()],
+        dayNumber: d.getDate(),
+        monthName: d.toLocaleString('id-ID', { month: 'short' }),
+        isToday: iso === todayIso
+      });
+    }
+    return days;
+  }, [currentAnchorDate]);
+
+  // Monthly days generator
+  const monthlyDays = useMemo<MatrixDay[]>(() => {
+    const year = currentAnchorDate.getFullYear();
+    const month = currentAnchorDate.getMonth();
+    const totalDays = new Date(year, month + 1, 0).getDate();
+    const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    const todayIso = getTodayIso();
+
+    const days: MatrixDay[] = [];
+    for (let i = 1; i <= totalDays; i++) {
+      const d = new Date(year, month, i);
+      const iso = formatLocalDateIso(d);
+      days.push({
+        iso,
+        dayName: dayNames[d.getDay()],
+        dayNumber: i,
+        monthName: d.toLocaleString('id-ID', { month: 'short' }),
+        isToday: iso === todayIso
+      });
+    }
+    return days;
+  }, [currentAnchorDate]);
+
+  const filteredEmployees = useMemo(() => {
+    const list =
+      selectedEmployeeIds.length > 0
+        ? employees.filter((emp) => selectedEmployeeIds.includes(emp.id))
+        : employees;
+    return sortByEmployeeOrder(list, (emp) => emp.name, sortMode);
+  }, [employees, selectedEmployeeIds, sortMode]);
+
+  const toggleEmployeeSelection = (empId: string) => {
+    setSelectedEmployeeIds((prev) =>
+      prev.includes(empId) ? prev.filter((id) => id !== empId) : [...prev, empId]
+    );
+  };
+
+  const clearEmployeeSelection = () => {
+    setSelectedEmployeeIds([]);
+  };
+
+  const handleNavigateDate = (direction: 'prev' | 'next') => {
+    const cur = new Date(currentAnchorDate);
+    if (agentScope === 'daily') {
+      cur.setDate(cur.getDate() + (direction === 'next' ? 1 : -1));
+    } else if (agentScope === 'weekly') {
+      cur.setDate(cur.getDate() + (direction === 'next' ? 7 : -7));
+    } else {
+      cur.setMonth(cur.getMonth() + (direction === 'next' ? 1 : -1));
+    }
+    setCurrentDateStr(formatLocalDateIso(cur));
+  };
+
+  const getShiftHours = (shiftCode: string) => {
+    const sh = shifts.find((s) => s.code === shiftCode);
+    if (!sh) return '-';
+    if (sh.isOff) return 'Off Day';
+    return `${sh.startTime} - ${sh.endTime}${sh.endDayOffset > 0 ? ' (+1)' : ''}`;
+  };
+
+  // Export CSV for selected period (Admin/SPV)
+  const handleExportCsv = () => {
+    const allowedDates =
+      agentScope === 'daily'
+        ? new Set([currentDateStr])
+        : agentScope === 'weekly'
+        ? new Set(weeklyDays.map((d) => d.iso))
+        : new Set(monthlyDays.map((d) => d.iso));
+
+    const rows = visibleSchedules
+      .filter((s) => {
+        if (!allowedDates.has(s.date)) return false;
+        if (isOffShiftCode(s.shiftCode, shifts)) return false;
+        if (selectedEmployeeIds.length > 0) {
+          return filteredEmployees.some(
+            (emp) =>
+              s.employeeId === emp.id ||
+              s.employeeId === emp.employeeNo ||
+              s.employeeCode === emp.employeeNo
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => a.date.localeCompare(b.date) || a.employeeName.localeCompare(b.employeeName))
+      .map((s) => [
+        s.date,
+        s.employeeCode,
+        `"${s.employeeName}"`,
+        `"${s.agent || '-'}"`,
+        s.jobdeskCode || '-',
+        s.shiftCode,
+        s.location || '-'
+      ]);
+
+    const headers = [
+      'Tanggal',
+      'Employee ID',
+      'Nama Karyawan',
+      'Agent',
+      'Kode Jobdesk',
+      'Shift',
+      'Lokasi'
+    ];
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `CTSO_Agent_Dashboard_${agentScope}_${currentDateStr}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast('Data alokasi Agent berhasil diekspor ke CSV.', 'success');
+  };
+
+  const handleOpenAssignment = (item: ScheduleAssignment) => {
+    if (canManageAgent) {
+      setEditingItem(item);
+      setFormAgent(item.agent || '');
+      setFormJobdeskCode(item.jobdeskCode || 'NONE');
+      setFormNote(item.note || '');
+      setInlineAgentInput('');
+    } else {
+      setSelectedAssignmentForView(item);
+    }
+  };
+
+  const handleSaveAssignment = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingItem) return;
+
+    const assignedAgent = formAgent.trim() || undefined;
+    const trimmedNote = formNote.trim() || undefined;
+
+    const res = updateSchedule(editingItem.id, {
+      agent: assignedAgent,
+      note: trimmedNote
+    });
+
+    if (!res.success) {
+      showToast(res.error || 'Gagal memperbarui alokasi Agent.', 'error');
+      return;
+    }
+
+    showToast(
+      assignedAgent
+        ? `${editingItem.employeeName} diperbarui ke ${assignedAgent}.`
+        : `Alokasi Agent untuk ${editingItem.employeeName} dikosongkan.`,
+      'success'
+    );
+    setEditingItem(null);
+  };
+
+  const handleClearAgentOnly = () => {
+    if (!editingItem) return;
+    const res = updateSchedule(editingItem.id, {
+      agent: undefined,
+      note: formNote.trim() || undefined
+    });
+    if (!res.success) {
+      showToast(res.error || 'Gagal mengosongkan Agent.', 'error');
+      return;
+    }
+    showToast(`Tag Agent untuk ${editingItem.employeeName} berhasil dikosongkan.`, 'info');
+    setEditingItem(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header Card */}
+      <div className="bg-white dark:bg-[#18181A] p-5 sm:p-6 rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-black text-[#0F172A] dark:text-white tracking-tight">
+              Agents
+            </h1>
+          </div>
+          <p className="text-xs text-[#64748B] dark:text-gray-400 mt-1">
+            Daftar Agent aktif dan alokasi personel yang terhubung langsung dengan Schedule & Jobdesk.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {canManageAgent && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-transparent hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-bold text-slate-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" aria-hidden="true" />
+              <span>Export CSV</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Control Strip */}
+      <div className="bg-white dark:bg-[#18181A] p-4 rounded-2xl border border-slate-200/80 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xs">
+        <div
+          className="flex items-center p-1 rounded-xl bg-slate-100/90 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-xs font-bold"
+          role="group"
+          aria-label="Mode tampilan periode agent"
+        >
+          <button
+            type="button"
+            aria-pressed={agentScope === 'daily'}
+            onClick={() => setAgentScope('daily')}
+            className={`px-4 py-1.5 rounded-lg transition-all cursor-pointer ${
+              agentScope === 'daily'
+                ? 'bg-[#0F172A] text-white shadow-xs dark:bg-white dark:text-[#0F172A]'
+                : 'text-slate-600 dark:text-gray-300 hover:text-[#0F172A] dark:hover:text-white'
+            }`}
+          >
+            Daily
+          </button>
+          <button
+            type="button"
+            aria-pressed={agentScope === 'weekly'}
+            onClick={() => setAgentScope('weekly')}
+            className={`px-4 py-1.5 rounded-lg transition-all cursor-pointer ${
+              agentScope === 'weekly'
+                ? 'bg-[#0F172A] text-white shadow-xs dark:bg-white dark:text-[#0F172A]'
+                : 'text-slate-600 dark:text-gray-300 hover:text-[#0F172A] dark:hover:text-white'
+            }`}
+          >
+            Weekly
+          </button>
+          <button
+            type="button"
+            aria-pressed={agentScope === 'monthly'}
+            onClick={() => setAgentScope('monthly')}
+            className={`px-4 py-1.5 rounded-lg transition-all cursor-pointer ${
+              agentScope === 'monthly'
+                ? 'bg-[#0F172A] text-white shadow-xs dark:bg-white dark:text-[#0F172A]'
+                : 'text-slate-600 dark:text-gray-300 hover:text-[#0F172A] dark:hover:text-white'
+            }`}
+          >
+            Monthly
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-label="Periode sebelumnya"
+            onClick={() => handleNavigateDate('prev')}
+            className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-600 dark:text-gray-300 cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+          </button>
+
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202020] text-xs font-bold text-[#202020] dark:text-white font-mono shadow-2xs">
+            <div className="w-6 h-6 rounded-lg bg-[#FFE160]/25 text-[#202020] dark:text-[#FFD416] flex items-center justify-center shrink-0">
+              <CalendarIcon
+                className="w-3.5 h-3.5 text-[#202020] dark:text-[#FFD416]"
+                aria-hidden="true"
+              />
+            </div>
+            <span>
+              {agentScope === 'daily' && formatDateDMY(currentDateStr)}
+              {agentScope === 'weekly' &&
+                `${formatDateDMY(weeklyDays[0]?.iso)} – ${formatDateDMY(weeklyDays[6]?.iso)}`}
+              {agentScope === 'monthly' &&
+                currentAnchorDate.toLocaleString('id-ID', {
+                  month: 'long',
+                  year: 'numeric'
+                })}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Periode berikutnya"
+            onClick={() => handleNavigateDate('next')}
+            className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-600 dark:text-gray-300 cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCurrentDateStr(getTodayIso())}
+            className="px-3 py-1.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
+          >
+            Today
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <EmployeeMultiSelectFilter
+            employees={employees}
+            selectedIds={selectedEmployeeIds}
+            onChange={setSelectedEmployeeIds}
+            sortMode={sortMode}
+          />
+
+          <select
+            aria-label="Urutan Karyawan"
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value as EmployeeSortMode)}
+            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A]"
+          >
+            <option value="default">Urutan Default</option>
+            <option value="az">Abjad (A → Z)</option>
+            <option value="za">Abjad (Z → A)</option>
+          </select>
+        </div>
+      </div>
+
+      <SelectedEmployeeChips
+        employees={employees}
+        selectedIds={selectedEmployeeIds}
+        onToggle={toggleEmployeeSelection}
+        onClear={clearEmployeeSelection}
+      />
+
+      {/* VIEW 1: DAILY AGENT KANBAN */}
+      {agentScope === 'daily' && (
+        <AgentDashboardView
+          visibleSchedules={visibleSchedules}
+          employees={employees}
+          filteredEmployees={filteredEmployees}
+          selectedEmployeeIds={selectedEmployeeIds}
+          shifts={shifts}
+          customAgents={customAgents}
+          agentScope={agentScope}
+          onChangeAgentScope={setAgentScope}
+          currentDateStr={currentDateStr}
+          weeklyDays={weeklyDays}
+          monthlyDays={monthlyDays}
+          sortMode={sortMode}
+          canManageJobdesk={canManageAgent}
+          hideScopeToggle={true}
+          onAddAgent={handleAddAgent}
+          onOpenAddAgentModal={handleOpenAddAgentModal}
+          onDeleteAgent={handleDeleteAgent}
+          onClickAssignment={handleOpenAssignment}
+        />
+      )}
+
+      {/* VIEW 2 & 3: WEEKLY & MONTHLY MATRIX TABLE (Sama seperti Jobdesk) */}
+      {(agentScope === 'weekly' || agentScope === 'monthly') && (() => {
+        const matrixDays = agentScope === 'weekly' ? weeklyDays : monthlyDays;
+        const allowedDateSet = new Set(matrixDays.map((d) => d.iso));
+        const periodAgents = Array.from(
+          new Set([
+            ...customAgents,
+            ...visibleSchedules
+              .filter((s) => allowedDateSet.has(s.date) && (s.agent || '').trim())
+              .map((s) => (s.agent || '').trim())
+          ])
+        ).sort((a, b) => a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' }));
+
+        return (
+          <div className="space-y-4">
+            {/* Compact Agent Legend + Quick Add Agent */}
+            <div className="bg-white dark:bg-[#18181A] p-4 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-bold text-slate-600 dark:text-gray-300 flex items-center gap-1.5 mr-1">
+                  <Tag className="w-3.5 h-3.5 text-[#F9C900]" />
+                  <span>Daftar Agent:</span>
+                </span>
+                {periodAgents.map((ag) => {
+                  const pill = getAgentPillStyle(ag);
+                  return (
+                    <span
+                      key={ag}
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-black font-mono inline-flex items-center gap-1.5 shadow-2xs ${pill.bg}`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`} />
+                      <span>{ag}</span>
+                    </span>
+                  );
+                })}
+              </div>
+
+              {canManageAgent && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const trimmed = matrixNewAgentInput.trim();
+                    if (!trimmed) {
+                      handleOpenAddAgentModal();
+                      return;
+                    }
+                    handleAddAgent(trimmed);
+                    setMatrixNewAgentInput('');
+                  }}
+                  className="flex items-center gap-2 shrink-0"
+                >
+                  <input
+                    type="text"
+                    value={matrixNewAgentInput}
+                    onChange={(e) => setMatrixNewAgentInput(e.target.value)}
+                    placeholder="Nama Agent baru (cth: Agent 5)"
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#F9C900] w-48 sm:w-56"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Agent</span>
+                  </button>
+                </form>
+              )}
+            </div>
+
+            {/* 2D Frozen Matrix Table */}
+            <div className="bg-white dark:bg-[#18181A] rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.03)] overflow-hidden">
+              <div className="overflow-auto max-h-[70vh]">
+                <table className="w-full text-left border-separate border-spacing-0 text-xs">
+                  <thead className="text-slate-700 dark:text-gray-300 font-bold">
+                    <tr>
+                      <th className="py-3 px-4 min-w-[200px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
+                        Karyawan CTSO ({filteredEmployees.length})
+                      </th>
+                      {matrixDays.map((d) => {
+                        const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
+                        const hasHoliday = !!holidays[d.iso];
+                        return (
+                          <th
+                            key={d.iso}
+                            title={hasHoliday ? holidays[d.iso] : undefined}
+                            className={`py-3 px-3 text-center min-w-[144px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
+                              d.isToday
+                                ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
+                                : hasHoliday
+                                ? 'bg-rose-100 dark:bg-[#3A1620] text-rose-800 dark:text-rose-300 border-x border-rose-300 dark:border-rose-900/50'
+                                : isSunday
+                                ? 'bg-rose-50 dark:bg-[#2A161D] text-rose-700 dark:text-rose-400 border-x border-rose-200 dark:border-rose-900/40'
+                                : 'bg-slate-50 dark:bg-[#1E1E22]'
+                            }`}
+                          >
+                            <div
+                              className={`text-[10px] uppercase font-bold ${
+                                isSunday || hasHoliday
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : 'text-slate-400 dark:text-gray-400'
+                              }`}
+                            >
+                              {d.dayName}
+                            </div>
+                            <div
+                              className={`text-sm font-extrabold font-mono ${
+                                isSunday || hasHoliday
+                                  ? 'text-rose-900 dark:text-rose-300'
+                                  : 'text-slate-900 dark:text-white'
+                              }`}
+                            >
+                              {d.dayNumber} {d.monthName}
+                            </div>
+                            {hasHoliday && (
+                              <div className="mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-600 text-white truncate max-w-[110px] mx-auto shadow-2xs">
+                                {holidays[d.iso]}
+                              </div>
+                            )}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredEmployees.map((emp) => (
+                      <tr
+                        key={emp.id}
+                        className="group hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors"
+                      >
+                        <td className="py-2.5 px-4 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors">
+                          <div className="font-bold text-slate-900 dark:text-white">
+                            {emp.name}
+                          </div>
+                          <div className="text-[10px] text-slate-400 dark:text-gray-400 font-mono">
+                            {emp.employeeNo}
+                          </div>
+                        </td>
+
+                        {matrixDays.map((day) => {
+                          const assignment = visibleSchedules.find(
+                            (s) =>
+                              (s.employeeId === emp.id ||
+                                s.employeeId === emp.employeeNo ||
+                                s.employeeCode === emp.employeeNo) &&
+                              s.date === day.iso
+                          );
+                          const isSunday = day.dayName === 'Min' || day.dayName === 'Minggu';
+                          const hasHoliday = !!holidays[day.iso];
+                          const noteBadge = assignment
+                            ? getScheduleNoteBadge(assignment.note)
+                            : null;
+
+                          return (
+                            <td
+                              key={day.iso}
+                              onClick={() => {
+                                if (assignment && isOffShiftCode(assignment.shiftCode, shifts)) {
+                                  if (!canManageAgent) {
+                                    setSelectedAssignmentForView(assignment);
+                                    return;
+                                  }
+                                  showToast(
+                                    `Karyawan sedang libur (${assignment.shiftCode}). Hari libur tidak dapat dialokasikan Agent.`,
+                                    'warning'
+                                  );
+                                  return;
+                                }
+                                if (!assignment && (isSunday || hasHoliday)) {
+                                  showToast(
+                                    hasHoliday
+                                      ? `Hari Libur (${holidays[day.iso]}) otomatis Weekly Day Off.`
+                                      : 'Hari Minggu otomatis Weekly Day Off.',
+                                    'warning'
+                                  );
+                                  return;
+                                }
+                                if (assignment) {
+                                  handleOpenAssignment(assignment);
+                                } else if (canManageAgent) {
+                                  showToast(
+                                    `${emp.name} belum memiliki jadwal shift pada ${formatDateDMY(day.iso)}. Tetapkan shift di halaman Schedule terlebih dahulu.`,
+                                    'info'
+                                  );
+                                }
+                              }}
+                              className={`relative py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
+                                day.isToday
+                                  ? 'bg-orange-50/20 dark:bg-amber-500/5'
+                                  : hasHoliday
+                                  ? 'bg-rose-50/35 dark:bg-rose-950/25'
+                                  : isSunday
+                                  ? 'bg-rose-50/25 dark:bg-rose-950/15'
+                                  : ''
+                              }`}
+                            >
+                              {noteBadge && (
+                                <span
+                                  className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full z-[1] ${noteBadge.dotClass}`}
+                                  title={noteBadge.cleanText}
+                                  aria-label={noteBadge.cleanText}
+                                />
+                              )}
+
+                              {assignment ? (
+                                isOffShiftCode(assignment.shiftCode, shifts) ? (
+                                  <div
+                                    className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${
+                                      getShiftBadgeStyle(assignment.shiftCode).card
+                                    }`}
+                                  >
+                                    <div>
+                                      {assignment.shiftCode === 'OFF'
+                                        ? 'WEEKLY DAY OFF'
+                                        : assignment.shiftCode}
+                                    </div>
+                                  </div>
+                                ) : assignment.agent ? (
+                                  <div
+                                    className={`px-2.5 py-2 rounded-xl border-0 flex items-center justify-between gap-2 transition-all shadow-2xs ${
+                                      getAgentPillStyle(assignment.agent).bg
+                                    }`}
+                                  >
+                                    <span className="font-mono font-black text-[11px] tracking-tight inline-flex items-center gap-1 min-w-0">
+                                      <span
+                                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                          getAgentPillStyle(assignment.agent).dot
+                                        }`}
+                                      />
+                                      <span className="truncate">{assignment.agent}</span>
+                                    </span>
+                                    <span
+                                      className={`px-2 py-0.5 rounded-full text-[9px] font-bold font-mono text-center whitespace-nowrap leading-tight shrink-0 shadow-2xs ${
+                                        getShiftBadgeStyle(assignment.shiftCode).badge
+                                      }`}
+                                    >
+                                      {assignment.shiftCode}
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <div
+                                    className="py-2 px-2 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50/80 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 flex flex-col items-center justify-center text-center transition-all"
+                                    title={`Jobdesk: ${assignment.jobdeskCode || '-'} (Shift: ${assignment.shiftCode}). Klik untuk alokasi Agent`}
+                                  >
+                                    <div className="font-mono font-black text-[10px] uppercase tracking-tight">
+                                      {assignment.jobdeskCode || '-'}
+                                    </div>
+                                    <div className="mt-1 px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[9px] font-bold flex items-center gap-1 shadow-2xs">
+                                      <Plus className="w-2.5 h-2.5" />
+                                      <span>Isi Agent</span>
+                                    </div>
+                                  </div>
+                                )
+                              ) : isSunday || hasHoliday ? (
+                                <div
+                                  className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center opacity-90 ${
+                                    getShiftBadgeStyle('OFF').card
+                                  }`}
+                                  title={
+                                    hasHoliday
+                                      ? `Libur Nasional: ${holidays[day.iso]}`
+                                      : 'Hari Minggu — Weekly Day Off otomatis'
+                                  }
+                                >
+                                  <div>WEEKLY DAY OFF</div>
+                                </div>
+                              ) : (
+                                <div
+                                  className="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-xs flex items-center justify-center mx-auto transition-all"
+                                  title="Belum ada jadwal shift"
+                                >
+                                  +
+                                </div>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Modal: Edit Agent (Admin / SPV — Shift & Jobdesk view-only) */}
+      <Modal
+        isOpen={Boolean(editingItem)}
+        onClose={() => setEditingItem(null)}
+        title="Alokasi Agent"
+        size="md"
+      >
+        {editingItem && (
+          <form onSubmit={handleSaveAssignment} className="space-y-4">
+            {/* Employee, Shift & Jobdesk Snapshot (View-Only) */}
+            <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.03] space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-sm font-black text-slate-900 dark:text-white">
+                    {editingItem.employeeName}
+                  </div>
+                  <div className="text-[11px] font-mono text-slate-500 dark:text-gray-400">
+                    {editingItem.employeeCode} &bull; {formatDateDMY(editingItem.date)}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black font-mono shadow-2xs ${
+                      getShiftBadgeStyle(editingItem.shiftCode).card
+                    }`}
+                  >
+                    SHIFT: {editingItem.shiftCode}
+                  </span>
+                  {editingItem.jobdeskCode && (
+                    <span
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-black font-mono shadow-2xs ${
+                        getJobdeskBadgeStyle(editingItem.jobdeskCode).badge
+                      }`}
+                    >
+                      {editingItem.jobdeskCode}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200/80 dark:border-white/10">
+                <div className="text-slate-700 dark:text-gray-300 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-[#F9C900]" />
+                  <span>Jam Kerja:</span>
+                  <strong className="font-mono text-slate-900 dark:text-white">
+                    {getShiftHours(editingItem.shiftCode)}
+                  </strong>
+                </div>
+                <div className="text-slate-700 dark:text-gray-300 flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                  <strong className="text-slate-900 dark:text-white">
+                    {editingItem.location || 'Badung'}
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Agent Selection + Quick Chips */}
+            <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.02] space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700 dark:text-gray-300 flex items-center gap-1.5">
+                  <Tag className="w-3.5 h-3.5 text-[#F9C900]" />
+                  <span>Pilih Agent</span>
+                </label>
+                {formAgent && (
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black font-mono inline-flex items-center gap-1.5 ${
+                      getAgentPillStyle(formAgent).bg
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        getAgentPillStyle(formAgent).dot
+                      }`}
+                    />
+                    <span>{formAgent}</span>
+                  </span>
+                )}
+              </div>
+
+              <select
+                value={formAgent}
+                onChange={(e) => setFormAgent(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:border-[#F9C900]"
+              >
+                <option value="">-- Tanpa Agent (Kosongkan) --</option>
+                {customAgents.map((ag) => (
+                  <option key={ag} value={ag}>
+                    {ag}
+                  </option>
+                ))}
+              </select>
+
+              {/* Quick Select Chips */}
+              {customAgents.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {customAgents.map((ag) => {
+                    const isSelected = formAgent === ag;
+                    const pill = getAgentPillStyle(ag);
+                    return (
+                      <button
+                        key={ag}
+                        type="button"
+                        onClick={() => setFormAgent(isSelected ? '' : ag)}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                          pill.bg
+                        } ${
+                          isSelected
+                            ? 'ring-2 ring-[#F9C900] scale-[1.02]'
+                            : 'opacity-80 hover:opacity-100'
+                        }`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`} />
+                        <span>{ag}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Catatan / Note (Sinkron dengan Schedule & Jobdesk) */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1 flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <StickyNote className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Catatan / Note Roster</span>
+                </span>
+                <span className="text-[10px] text-slate-400 font-normal">Sinkron dengan Schedule & Jobdesk</span>
+              </label>
+              <textarea
+                value={formNote}
+                onChange={(e) => setFormNote(e.target.value)}
+                rows={2}
+                placeholder="Catatan tugas khusus, instruksi shift, serah terima..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white focus:outline-none focus:border-[#F9C900] resize-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2">
+              {editingItem.agent ? (
+                <button
+                  type="button"
+                  onClick={handleClearAgentOnly}
+                  className="px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 text-xs font-bold cursor-pointer"
+                >
+                  Kosongkan Agent
+                </button>
+              ) : (
+                <span />
+              )}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingItem(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-black shadow-sm cursor-pointer"
+                >
+                  Simpan Perubahan
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Modal: Read-Only Detail (Employee) */}
+      <Modal
+        isOpen={Boolean(selectedAssignmentForView)}
+        onClose={() => setSelectedAssignmentForView(null)}
+        title="Detail Penugasan Agent"
+        size="md"
+      >
+        {selectedAssignmentForView && (
+          <div className="space-y-4">
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
+                  Karyawan
+                </span>
+                <span className="text-xs font-bold text-slate-900 dark:text-white">
+                  {selectedAssignmentForView.employeeName} (
+                  {selectedAssignmentForView.employeeCode})
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
+                  Tanggal
+                </span>
+                <span className="text-xs font-mono font-bold text-slate-900 dark:text-white">
+                  {formatDateDMY(selectedAssignmentForView.date)}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
+                  Agent
+                </span>
+                {selectedAssignmentForView.agent ? (
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-black font-mono inline-flex items-center gap-1.5 ${
+                      getAgentPillStyle(selectedAssignmentForView.agent).bg
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        getAgentPillStyle(selectedAssignmentForView.agent).dot
+                      }`}
+                    />
+                    <span>{selectedAssignmentForView.agent}</span>
+                  </span>
+                ) : (
+                  <span className="text-xs text-slate-500 dark:text-gray-400 italic">
+                    Belum ada Agent
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
+                  Jobdesk
+                </span>
+                {selectedAssignmentForView.jobdeskCode ? (
+                  <span
+                    className={`px-2.5 py-0.5 rounded-lg text-[11px] font-black font-mono ${
+                      getJobdeskBadgeStyle(selectedAssignmentForView.jobdeskCode).badge
+                    }`}
+                  >
+                    {selectedAssignmentForView.jobdeskCode}
+                  </span>
+                ) : (
+                  <span className="text-xs text-slate-500 dark:text-gray-400 italic">
+                    Belum ada Jobdesk
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
+                  Shift & Jam Kerja
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${
+                      getShiftBadgeStyle(selectedAssignmentForView.shiftCode).badge
+                    }`}
+                  >
+                    {selectedAssignmentForView.shiftCode}
+                  </span>
+                  <span className="text-xs font-mono text-slate-700 dark:text-gray-300">
+                    {getShiftHours(selectedAssignmentForView.shiftCode)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
+                  Lokasi
+                </span>
+                <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-slate-400" />
+                  <span>{selectedAssignmentForView.location || 'Badung'}</span>
+                </span>
+              </div>
+
+              {selectedAssignmentForView.note && (
+                <div className="pt-2 border-t border-slate-200 dark:border-white/10">
+                  <div className="text-[11px] font-bold text-slate-600 dark:text-gray-300 flex items-center gap-1 mb-1">
+                    <StickyNote className="w-3 h-3 text-amber-500" />
+                    <span>Catatan:</span>
+                  </div>
+                  <p className="text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-black/20 p-2.5 rounded-xl border border-slate-200/80 dark:border-white/10">
+                    {selectedAssignmentForView.note}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-gray-400">
+              <div className="flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5" />
+                <span>Mode lihat (khusus Employee)</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedAssignmentForView(null)}
+                className="px-4 py-1.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Modal: Add Agent Code (Admin / SPV) */}
+      <Modal
+        isOpen={isAddAgentModalOpen}
+        onClose={() => setIsAddAgentModalOpen(false)}
+        title="Add Agent"
+        size="sm"
+      >
+        <form onSubmit={handleSubmitAddAgentModal} className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1.5">
+              Nama / Kode Agent Baru
+            </label>
+            <input
+              type="text"
+              autoFocus
+              value={newAgentModalInput}
+              onChange={(e) => setNewAgentModalInput(e.target.value)}
+              placeholder="Contoh: Agent 5, Agent VIP, dll."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#202023] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#F9C900]"
+            />
+          </div>
+
+          {newAgentModalInput.trim() && (
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-gray-400">
+                Preview Label:
+              </span>
+              <span
+                className={`px-3 py-1 rounded-full text-xs font-black font-mono inline-flex items-center gap-1.5 shadow-2xs ${
+                  getAgentPillStyle(newAgentModalInput.trim()).bg
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    getAgentPillStyle(newAgentModalInput.trim()).dot
+                  }`}
+                />
+                <span>{newAgentModalInput.trim()}</span>
+              </span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
+            <button
+              type="button"
+              onClick={() => setIsAddAgentModalOpen(false)}
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-black shadow-sm flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Agent</span>
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+};

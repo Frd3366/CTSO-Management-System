@@ -26,6 +26,7 @@ import {
 import { ScheduleAssignment, WorkLocation } from '../types';
 import { getShiftBadgeStyle, getJobdeskBadgeStyle, toCssSlug, parseJobdeskTasks, getAgentPillStyle, isOffShiftCode } from '../utils/codeStyles';
 import { getStoredHolidays, saveStoredHolidays, HolidayRecord } from '../utils/holidayUtils';
+import { CUSTOM_AGENTS_STORAGE_KEY, CUSTOM_AGENTS_UPDATED_EVENT, getStoredAgents, saveStoredAgents } from '../utils/agentStorage';
 import { parseLocalDate, formatLocalDateIso, getTodayIso } from '../utils/dateUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getScheduleNoteBadge } from '../utils/scheduleNote';
@@ -109,22 +110,29 @@ export const JobdeskView: React.FC = () => {
   const [formNote, setFormNote] = useState('');
   const [selectedAssignmentForView, setSelectedAssignmentForView] = useState<ScheduleAssignment | null>(null);
 
-  // Dynamic Agent Criteria Management (Persisted in localStorage)
-  const [customAgents, setCustomAgents] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('ctso_cms_custom_agents');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return ['Agent 1', 'Agent 2', 'Agent 3', 'Agent 4'];
-  });
+  // Dynamic Agent Criteria Management (Synced via shared agentStorage)
+  const [customAgents, setCustomAgents] = useState<string[]>(() => getStoredAgents());
   const [newAgentInput, setNewAgentInput] = useState<string>('');
   const [isManagingAgents, setIsManagingAgents] = useState<boolean>(false);
 
+  useEffect(() => {
+    const syncAgents = () => setCustomAgents(getStoredAgents());
+    const handleStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === CUSTOM_AGENTS_STORAGE_KEY) {
+        syncAgents();
+      }
+    };
+    window.addEventListener(CUSTOM_AGENTS_UPDATED_EVENT, syncAgents);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(CUSTOM_AGENTS_UPDATED_EVENT, syncAgents);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
   const saveAgents = (agents: string[]) => {
     setCustomAgents(agents);
-    try {
-      localStorage.setItem('ctso_cms_custom_agents', JSON.stringify(agents));
-    } catch {}
+    saveStoredAgents(agents);
   };
 
   const handleAddAgent = (name: string) => {
@@ -171,13 +179,20 @@ export const JobdeskView: React.FC = () => {
   }, [schedules, formDate, selectedEmployeeSchedule, formShiftCode]);
 
   useEffect(() => {
-    if (isAddModalOpen && selectedEmployeeSchedule) {
+    if (!isAddModalOpen) return;
+    if (selectedEmployeeSchedule) {
       if (selectedEmployeeSchedule.shiftCode && selectedEmployeeSchedule.shiftCode !== 'OFF') {
         setFormShiftCode(selectedEmployeeSchedule.shiftCode);
       }
       if (selectedEmployeeSchedule.location) {
         setFormLocation(selectedEmployeeSchedule.location as WorkLocation);
       }
+      setFormNote(selectedEmployeeSchedule.note || '');
+      if (selectedEmployeeSchedule.jobdeskCode) {
+        setFormJobdeskCode(selectedEmployeeSchedule.jobdeskCode);
+      }
+    } else {
+      setFormNote('');
     }
   }, [isAddModalOpen, selectedEmployeeSchedule]);
 
@@ -326,10 +341,10 @@ export const JobdeskView: React.FC = () => {
 
   // Export Jobdesk Matrix (PRD 12.3)
   const handleExport = () => {
-    const headers = ['Tanggal', 'Employee ID', 'Nama Karyawan', 'Kode Jobdesk', 'Shift', 'Lokasi'];
+    const headers = ['Tanggal', 'Employee ID', 'Nama Karyawan', 'Kode Jobdesk', 'Agent', 'Shift', 'Lokasi'];
     const rows = visibleSchedules
-      .filter((s) => s.jobdeskCode)
-      .map((s) => [s.date, s.employeeCode, `"${s.employeeName}"`, s.jobdeskCode, s.shiftCode, s.location || '-']);
+      .filter((s) => s.jobdeskCode || s.agent)
+      .map((s) => [s.date, s.employeeCode, `"${s.employeeName}"`, s.jobdeskCode || '-', s.agent || '-', s.shiftCode, s.location || '-']);
 
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
     const encodedUri = encodeURI(csvContent);
@@ -384,49 +399,36 @@ export const JobdeskView: React.FC = () => {
     const assignedCode = formJobdeskCode === 'NONE' ? undefined : formJobdeskCode;
     const existing = schedules.find((s) => s.employeeId === formEmployeeId && s.date === formDate);
 
-    if (existing) {
-      if (isOffShiftCode(existing.shiftCode, shifts) && assignedCode) {
-        showToast(
-          `Karyawan ${emp.name} berstatus libur (${existing.shiftCode}) pada ${formDate}. Ubah shift terlebih dahulu sebelum menetapkan jobdesk.`,
-          'warning'
-        );
-        return;
-      }
-      const res = updateSchedule(existing.id, {
-        jobdeskCode: assignedCode,
-        location: formLocation,
-        agent: formAgent.trim() || undefined,
-        note: formNote.trim() || undefined
-      });
-      if (!res.success) {
-        showToast(res.error || 'Gagal mengalokasikan jobdesk.', 'error');
-        return;
-      }
+    if (!existing) {
       showToast(
-        assignedCode
-          ? `Alokasi jobdesk ${assignedCode} berhasil disimpan untuk ${emp.name}.`
-          : `Jobdesk berhasil dikosongkan untuk ${emp.name}.`,
-        'success'
+        `Karyawan ${emp.name} belum memiliki jadwal shift pada ${formDate}. Tetapkan shift di halaman Schedule terlebih dahulu.`,
+        'warning'
       );
-    } else {
-      const res = addSchedule({
-        employeeId: emp.id,
-        employeeName: emp.name,
-        employeeCode: emp.employeeNo,
-        date: formDate,
-        shiftCode: formShiftCode || 'Pagi 7',
-        jobdeskCode: assignedCode,
-        location: formLocation,
-        agent: formAgent.trim() || undefined,
-        publicationStatus: 'Published',
-        note: formNote.trim() || undefined
-      });
-      if (!res.success) {
-        showToast(res.error || 'Gagal menambahkan jobdesk.', 'error');
-        return;
-      }
-      showToast(`Jobdesk ${assignedCode} berhasil dialokasikan untuk ${emp.name}.`, 'success');
+      return;
     }
+
+    if (isOffShiftCode(existing.shiftCode, shifts) && assignedCode) {
+      showToast(
+        `Karyawan ${emp.name} berstatus libur (${existing.shiftCode}) pada ${formDate}. Ubah shift di halaman Schedule terlebih dahulu sebelum menetapkan jobdesk.`,
+        'warning'
+      );
+      return;
+    }
+
+    const res = updateSchedule(existing.id, {
+      jobdeskCode: assignedCode,
+      note: formNote.trim() || undefined
+    });
+    if (!res.success) {
+      showToast(res.error || 'Gagal mengalokasikan jobdesk.', 'error');
+      return;
+    }
+    showToast(
+      assignedCode
+        ? `Alokasi jobdesk ${assignedCode} berhasil disimpan untuk ${emp.name}.`
+        : `Jobdesk berhasil dikosongkan untuk ${emp.name}.`,
+      'success'
+    );
 
     setIsAddModalOpen(false);
   };
@@ -473,7 +475,7 @@ export const JobdeskView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {canManageJobdesk && (
             <button
               type="button"
@@ -608,19 +610,19 @@ export const JobdeskView: React.FC = () => {
 
       {/* PRD 6.1: Dynamic Jobdesk Cards (shown separately for Weekly/Monthly views) */}
       {viewMode !== 'daily' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
           {jobdeskCards.map((card) => (
             <div
               key={card.code}
-              className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] transition-all hover:border-slate-300 dark:hover:border-white/20 hover:shadow-md"
+              className="bg-white dark:bg-[#18181A] p-4 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] transition-all hover:border-slate-300 dark:hover:border-white/20 hover:shadow-md"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span
                   style={{
                     backgroundColor: card.color,
                     color: card.textColor || '#FFFFFF'
                   }}
-                  className="text-xs font-black font-mono px-3.5 py-1.5 rounded-xl shadow-xs"
+                  className="text-xs font-black font-mono px-3 py-1 rounded-full shadow-2xs"
                 >
                   {card.code}
                 </span>
@@ -628,16 +630,16 @@ export const JobdeskView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleOpenJobdeskDetail(card.code)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/10 transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-slate-200/80 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/10 transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500"
                   title={`Lihat keterangan tugas ${card.code}`}
                 >
-                  <Eye className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                  <Eye className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                   <span>View Jobdesk</span>
                 </button>
               </div>
 
-              <div className="mt-3.5">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+              <div className="mt-2.5">
+                <h3 className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
                   {card.name}
                 </h3>
               </div>
@@ -646,9 +648,9 @@ export const JobdeskView: React.FC = () => {
         </div>
       )}
 
-      {/* VIEW 1: DAILY KANBAN (PRD Section 6.2) — Unified header + staff list per jobdesk column so mobile aligns properly */}
+      {/* VIEW 1: DAILY KANBAN (PRD Section 6.2) — Unified card sizing matching Agents page */}
       {viewMode === 'daily' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
           {jobdeskCards.map((col) => {
             const getShiftRank = (code: string) => {
               const idx = shifts.findIndex((s) => s.code.toLowerCase() === (code || '').toLowerCase());
@@ -698,16 +700,19 @@ export const JobdeskView: React.FC = () => {
             });
 
             return (
-              <div key={col.code} className="flex flex-col gap-3">
-                {/* Jobdesk Heading Card */}
-                <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] transition-all hover:border-slate-300 dark:hover:border-white/20 hover:shadow-md">
-                  <div className="flex items-center justify-between">
+              <div
+                key={col.code}
+                className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col"
+              >
+                {/* Jobdesk Header */}
+                <div className="p-4 border-b border-slate-100 dark:border-white/10 space-y-2 bg-slate-50/70 dark:bg-white/[0.02]">
+                  <div className="flex items-center justify-between gap-2">
                     <span
                       style={{
                         backgroundColor: col.color,
                         color: col.textColor || '#FFFFFF'
                       }}
-                      className="text-xs font-black font-mono px-3.5 py-1.5 rounded-xl shadow-xs"
+                      className="text-xs font-black font-mono px-3 py-1 rounded-full shadow-2xs"
                     >
                       {col.code}
                     </span>
@@ -715,27 +720,28 @@ export const JobdeskView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleOpenJobdeskDetail(col.code)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/10 transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white hover:bg-slate-100 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/15 transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500"
                       title={`Lihat keterangan tugas ${col.code}`}
                     >
-                      <Eye className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                      <Eye className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                       <span>View Jobdesk</span>
                     </button>
                   </div>
 
-                  <div className="mt-3.5">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold text-slate-900 dark:text-white leading-snug truncate">
                       {col.name}
                     </h3>
+                    <span className="px-2 py-0.5 rounded-full bg-white dark:bg-white/10 border border-slate-200 dark:border-white/15 text-[10px] font-bold font-mono text-slate-600 dark:text-slate-300 shrink-0">
+                      {dailyItems.length} personel
+                    </span>
                   </div>
                 </div>
 
-                {/* Staff List Card directly paired under its Jobdesk Heading */}
-                <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col flex-1">
-                  {/* Column Cards List */}
-                  <div className="p-3.5 space-y-2.5 flex-1 min-h-[180px] md:min-h-[220px]">
+                {/* Staff List */}
+                <div className="p-3 space-y-2 flex-1 max-h-[420px] overflow-y-auto">
                   {dailyItems.length === 0 ? (
-                    <div className="h-full flex items-center justify-center text-center p-6 text-xs text-slate-400 dark:text-gray-500 italic">
+                    <div className="py-10 text-center text-xs text-slate-400 dark:text-gray-500 italic">
                       Tidak ada personel bertugas di {col.code} pada tanggal ini.
                     </div>
                   ) : (
@@ -750,7 +756,7 @@ export const JobdeskView: React.FC = () => {
                             setSelectedAssignmentForView(item);
                           }
                         }}
-                        className={`w-full text-left p-3 rounded-xl border-0 hover:opacity-95 space-y-2 transition-all ${
+                        className={`w-full text-left p-3 rounded-xl border-0 hover:opacity-95 space-y-2 transition-all cursor-pointer ${
                           getJobdeskBadgeStyle(col.code).card
                         }`}
                         title={canManageJobdesk ? "Klik untuk ubah jobdesk" : "Klik untuk melihat detail & catatan"}
@@ -764,23 +770,12 @@ export const JobdeskView: React.FC = () => {
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-3 items-center gap-1 text-[11px] pt-1.5 border-t border-white/25">
-                          <div className="justify-self-start">
-                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${getShiftBadgeStyle(item.shiftCode).badge}`}>
-                              {item.shiftCode}
-                            </span>
-                          </div>
+                        <div className="flex items-center justify-between gap-2 text-[11px] pt-1.5 border-t border-white/25">
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono shrink-0 ${getShiftBadgeStyle(item.shiftCode).badge}`}>
+                            {item.shiftCode}
+                          </span>
 
-                          <div className="justify-self-center">
-                            {item.agent && (
-                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-black font-mono shadow-2xs inline-flex items-center gap-1 whitespace-nowrap ${getAgentPillStyle(item.agent).bg}`}>
-                                <span className={`w-1.5 h-1.5 rounded-full ${getAgentPillStyle(item.agent).dot}`} />
-                                <span>{item.agent}</span>
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="justify-self-end flex items-center gap-1 min-w-0">
+                          <div className="flex items-center gap-1 min-w-0">
                             <span className="inline-flex items-center gap-1 text-white/95 text-[10px] font-medium font-mono truncate">
                               <MapPin className="w-3 h-3 text-white/85 shrink-0" aria-hidden="true" />
                               <span className="truncate">
@@ -805,18 +800,19 @@ export const JobdeskView: React.FC = () => {
                       </button>
                     ))
                   )}
+                </div>
 
-                  {canManageJobdesk && (
+                {canManageJobdesk && (
+                  <div className="p-3 pt-2 mt-auto border-t border-slate-100 dark:border-white/10">
                     <button
                       type="button"
                       onClick={() => handleOpenAddJobdesk(col.code, currentDateStr)}
-                      className="w-full py-2 border border-dashed border-slate-200 dark:border-white/10 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-xl text-xs font-semibold text-slate-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center justify-center gap-1.5 transition-colors mt-2 bg-white/40 dark:bg-white/[0.01]"
+                      className="w-full py-2 border border-dashed border-slate-200 dark:border-white/10 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-xl text-xs font-semibold text-slate-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center justify-center gap-1.5 transition-colors bg-white/40 dark:bg-white/[0.01] cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" /> Tambah Personel {col.code}
                     </button>
-                  )}
                   </div>
-                </div>
+                )}
               </div>
             );
           })}
@@ -915,7 +911,7 @@ export const JobdeskView: React.FC = () => {
                               setSelectedAssignmentForView(assignment);
                             }
                           }}
-                          className={`py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
+                          className={`relative py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             day.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
                               : hasHoliday
@@ -928,65 +924,47 @@ export const JobdeskView: React.FC = () => {
                           {assignment ? (
                             (() => {
                               const noteBadge = getScheduleNoteBadge(assignment.note);
-                              return isOffShiftCode(assignment.shiftCode, shifts) ? (
-                                <div className={`relative py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
+                              return (
+                                <>
                                   {noteBadge && (
                                     <span
-                                      className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
+                                      className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full z-[1] ${noteBadge.dotClass}`}
                                       title={noteBadge.cleanText}
                                       aria-label={noteBadge.cleanText}
                                     />
                                   )}
-                                  <div>{assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}</div>
-                                </div>
-                              ) : assignment.jobdeskCode ? (
-                                <div
-                                  className={`relative px-2.5 py-1.5 rounded-xl border-0 flex items-center justify-between gap-2 transition-all ${
-                                    getJobdeskBadgeStyle(assignment.jobdeskCode).card
-                                  }`}
-                                >
-                                  {noteBadge && (
-                                    <span
-                                      className={`absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
-                                      title={noteBadge.cleanText}
-                                      aria-label={noteBadge.cleanText}
-                                    />
-                                  )}
-                                  <span className="font-mono font-black text-sm uppercase tracking-tight shrink-0 pl-0.5">
-                                    {assignment.jobdeskCode}
-                                  </span>
-                                  <div className="flex flex-col items-stretch gap-1 min-w-[66px] ml-auto">
-                                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold font-mono text-center bg-black/35 dark:bg-black/45 text-white whitespace-nowrap leading-tight">
-                                      {assignment.shiftCode}
-                                    </span>
-                                    {assignment.agent && (
-                                      <span className={`px-2 py-0.5 rounded-full text-[8.5px] font-black font-mono shadow-2xs inline-flex items-center justify-center gap-1 whitespace-nowrap leading-tight ${getAgentPillStyle(assignment.agent).bg}`}>
-                                        <span className={`w-1 h-1 rounded-full shrink-0 ${getAgentPillStyle(assignment.agent).dot}`} />
-                                        <span className="truncate max-w-[60px]">{assignment.agent}</span>
+                                  {isOffShiftCode(assignment.shiftCode, shifts) ? (
+                                    <div className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
+                                      <div>{assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}</div>
+                                    </div>
+                                  ) : assignment.jobdeskCode ? (
+                                    <div
+                                      className={`px-2.5 py-2 rounded-xl border-0 flex items-center justify-between gap-2 transition-all ${
+                                        getJobdeskBadgeStyle(assignment.jobdeskCode).card
+                                      }`}
+                                    >
+                                      <span className="font-mono font-black text-sm uppercase tracking-tight shrink-0 pl-0.5">
+                                        {assignment.jobdeskCode}
                                       </span>
-                                    )}
-                                  </div>
-                                </div>
-                              ) : (
-                                <div
-                                  className="relative py-2 px-2 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50/80 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 flex flex-col items-center justify-center text-center transition-all"
-                                  title={`Shift: ${assignment.shiftCode}. Klik untuk alokasi Jobdesk`}
-                                >
-                                  {noteBadge && (
-                                    <span
-                                      className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
-                                      title={noteBadge.cleanText}
-                                      aria-label={noteBadge.cleanText}
-                                    />
+                                      <span className={`px-2.5 py-1 rounded-full text-[9.5px] font-bold font-mono text-center whitespace-nowrap leading-tight ml-auto shadow-2xs ${getShiftBadgeStyle(assignment.shiftCode).badge}`}>
+                                        {assignment.shiftCode}
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <div
+                                      className="py-2 px-2 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50/80 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 flex flex-col items-center justify-center text-center transition-all"
+                                      title={`Shift: ${assignment.shiftCode}. Klik untuk alokasi Jobdesk`}
+                                    >
+                                      <div className="font-mono font-black text-[10px] uppercase tracking-tight">
+                                        {assignment.shiftCode}
+                                      </div>
+                                      <div className="mt-1 px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[9px] font-bold flex items-center gap-1 shadow-2xs">
+                                        <Plus className="w-2.5 h-2.5" />
+                                        <span>Isi Jobdesk</span>
+                                      </div>
+                                    </div>
                                   )}
-                                  <div className="font-mono font-black text-[10px] uppercase tracking-tight">
-                                    {assignment.shiftCode}
-                                  </div>
-                                  <div className="mt-1 px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[9px] font-bold flex items-center gap-1 shadow-2xs">
-                                    <Plus className="w-2.5 h-2.5" />
-                                    <span>Isi Jobdesk</span>
-                                  </div>
-                                </div>
+                                </>
                               );
                             })()
                           ) : isSunday || hasHoliday ? (
@@ -1107,7 +1085,7 @@ export const JobdeskView: React.FC = () => {
                               setSelectedAssignmentForView(assignment);
                             }
                           }}
-                          className={`py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
+                          className={`relative py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             day.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
                               : hasHoliday
@@ -1120,65 +1098,47 @@ export const JobdeskView: React.FC = () => {
                           {assignment ? (
                             (() => {
                               const noteBadge = getScheduleNoteBadge(assignment.note);
-                              return isOffShiftCode(assignment.shiftCode, shifts) ? (
-                                <div className={`relative py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
+                              return (
+                                <>
                                   {noteBadge && (
                                     <span
-                                      className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
+                                      className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full z-[1] ${noteBadge.dotClass}`}
                                       title={noteBadge.cleanText}
                                       aria-label={noteBadge.cleanText}
                                     />
                                   )}
-                                  <div>{assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}</div>
-                                </div>
-                              ) : assignment.jobdeskCode ? (
-                                <div
-                                  className={`relative px-2.5 py-1.5 rounded-xl border-0 flex items-center justify-between gap-2 transition-all ${
-                                    getJobdeskBadgeStyle(assignment.jobdeskCode).card
-                                  }`}
-                                >
-                                  {noteBadge && (
-                                    <span
-                                      className={`absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
-                                      title={noteBadge.cleanText}
-                                      aria-label={noteBadge.cleanText}
-                                    />
-                                  )}
-                                  <span className="font-mono font-black text-sm uppercase tracking-tight shrink-0 pl-0.5">
-                                    {assignment.jobdeskCode}
-                                  </span>
-                                  <div className="flex flex-col items-stretch gap-1 min-w-[66px] ml-auto">
-                                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold font-mono text-center bg-black/35 dark:bg-black/45 text-white whitespace-nowrap leading-tight">
-                                      {assignment.shiftCode}
-                                    </span>
-                                    {assignment.agent && (
-                                      <span className={`px-2 py-0.5 rounded-full text-[8.5px] font-black font-mono shadow-2xs inline-flex items-center justify-center gap-1 whitespace-nowrap leading-tight ${getAgentPillStyle(assignment.agent).bg}`}>
-                                        <span className={`w-1 h-1 rounded-full shrink-0 ${getAgentPillStyle(assignment.agent).dot}`} />
-                                        <span className="truncate max-w-[60px]">{assignment.agent}</span>
+                                  {isOffShiftCode(assignment.shiftCode, shifts) ? (
+                                    <div className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
+                                      <div>{assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}</div>
+                                    </div>
+                                  ) : assignment.jobdeskCode ? (
+                                    <div
+                                      className={`px-2.5 py-2 rounded-xl border-0 flex items-center justify-between gap-2 transition-all ${
+                                        getJobdeskBadgeStyle(assignment.jobdeskCode).card
+                                      }`}
+                                    >
+                                      <span className="font-mono font-black text-sm uppercase tracking-tight shrink-0 pl-0.5">
+                                        {assignment.jobdeskCode}
                                       </span>
-                                    )}
-                                  </div>
-                                </div>
-                              ) : (
-                                <div
-                                  className="relative py-2 px-2 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50/80 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 flex flex-col items-center justify-center text-center transition-all"
-                                  title={`Shift: ${assignment.shiftCode}. Klik untuk alokasi Jobdesk`}
-                                >
-                                  {noteBadge && (
-                                    <span
-                                      className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
-                                      title={noteBadge.cleanText}
-                                      aria-label={noteBadge.cleanText}
-                                    />
+                                      <span className={`px-2.5 py-1 rounded-full text-[9.5px] font-bold font-mono text-center whitespace-nowrap leading-tight ml-auto shadow-2xs ${getShiftBadgeStyle(assignment.shiftCode).badge}`}>
+                                        {assignment.shiftCode}
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <div
+                                      className="py-2 px-2 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50/80 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 flex flex-col items-center justify-center text-center transition-all"
+                                      title={`Shift: ${assignment.shiftCode}. Klik untuk alokasi Jobdesk`}
+                                    >
+                                      <div className="font-mono font-black text-[10px] uppercase tracking-tight">
+                                        {assignment.shiftCode}
+                                      </div>
+                                      <div className="mt-1 px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[9px] font-bold flex items-center gap-1 shadow-2xs">
+                                        <Plus className="w-2.5 h-2.5" />
+                                        <span>Isi Jobdesk</span>
+                                      </div>
+                                    </div>
                                   )}
-                                  <div className="font-mono font-black text-[10px] uppercase tracking-tight">
-                                    {assignment.shiftCode}
-                                  </div>
-                                  <div className="mt-1 px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[9px] font-bold flex items-center gap-1 shadow-2xs">
-                                    <Plus className="w-2.5 h-2.5" />
-                                    <span>Isi Jobdesk</span>
-                                  </div>
-                                </div>
+                                </>
                               );
                             })()
                           ) : isSunday || hasHoliday ? (
@@ -1317,8 +1277,8 @@ export const JobdeskView: React.FC = () => {
                 )}
               </div>
             ) : (
-              <p className="text-[11px] text-slate-500 dark:text-gray-400 italic">
-                Karyawan ini belum dijadwalkan shift pada kalender tanggal ini. Anda dapat memilih shift manual di bawah.
+              <p className="text-[11px] text-amber-700 dark:text-amber-400 italic">
+                Karyawan ini belum dijadwalkan shift pada tanggal ini. Tetapkan shift di halaman Schedule terlebih dahulu.
               </p>
             )}
           </div>
@@ -1330,177 +1290,105 @@ export const JobdeskView: React.FC = () => {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div>
             <ModernDatePicker
               label="Tanggal Penugasan"
               value={formDate}
               onChange={setFormDate}
               required
             />
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                Kode Jobdesk
-              </label>
-              <select
-                value={formJobdeskCode}
-                onChange={(e) => setFormJobdeskCode(e.target.value)}
-                disabled={Boolean(selectedEmployeeSchedule && isOffShiftCode(selectedEmployeeSchedule.shiftCode, shifts))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] disabled:opacity-50 disabled:cursor-not-allowed text-xs text-slate-800 dark:text-white font-bold focus:outline-none focus:border-[#F9C900]"
-                required
-              >
-                {jobdesks.map((j) => (
-                  <option key={j.id} value={j.code} className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">
-                    {j.code} - {j.name}
-                  </option>
-                ))}
-                <option value="NONE" className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">-- Tanpa Jobdesk (Kosongkan) --</option>
-              </select>
-            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                Lokasi Tugas
-              </label>
-              <select
-                value={formLocation}
-                onChange={(e) => setFormLocation(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white focus:outline-none focus:border-[#F9C900]"
-              >
-                <option value="Badung" className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">Badung (Kerobokan)</option>
-                <option value="Denpasar" className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">Denpasar (Gatsu Timur)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                Shift Kerja
-              </label>
-              <select
-                value={formShiftCode}
-                onChange={(e) => setFormShiftCode(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white focus:outline-none focus:border-[#F9C900]"
-              >
-                {shifts
-                  .filter((s) => !s.isOff)
-                  .map((s) => (
-                    <option key={s.id} value={s.code} className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">
-                      {s.name} ({s.code})
-                    </option>
-                  ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Kriteria Agent (Bisa Ditambah & Dihapus, warna berbeda setiap agent) */}
-          <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] space-y-2.5">
+          {/* Pilih Kode Jobdesk (Dropdown + Klik Kotak/Pil Jobdesk seperti Agent) */}
+          <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.02] space-y-3">
             <div className="flex items-center justify-between">
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300">
-                Kriteria Agent
+              <label className="text-xs font-bold text-slate-700 dark:text-gray-300 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-[#F9C900]" />
+                <span>Pilih Kode Jobdesk</span>
               </label>
-              <button
-                type="button"
-                onClick={() => setIsManagingAgents(!isManagingAgents)}
-                className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
-              >
-                <Plus className="w-3 h-3" />
-                <span>{isManagingAgents ? 'Tutup Pengelola Agent' : '+ Tambah / Hapus Opsi Agent'}</span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <select
-                  value={formAgent}
-                  onChange={(e) => setFormAgent(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:border-[#F9C900]"
+              {formJobdeskCode && formJobdeskCode !== 'NONE' && (
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-black font-mono shadow-2xs ${
+                    getJobdeskBadgeStyle(formJobdeskCode).badge
+                  }`}
                 >
-                  <option value="" className="bg-white dark:bg-[#202023] text-slate-500 font-normal">-- Tanpa Kriteria Agent --</option>
-                  {customAgents.map((ag) => (
-                    <option key={ag} value={ag} className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">
-                      {ag}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {formAgent && (
-                <div className="shrink-0">
-                  <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black font-mono shadow-2xs inline-flex items-center gap-1.5 ${getAgentPillStyle(formAgent).bg}`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${getAgentPillStyle(formAgent).dot}`} />
-                    <span>{formAgent}</span>
-                  </span>
-                </div>
+                  {formJobdeskCode}
+                </span>
               )}
             </div>
 
-            {/* Sub-Panel: Add / Delete Custom Agent Tags */}
-            {isManagingAgents && (
-              <div className="pt-2.5 border-t border-slate-200 dark:border-white/10 space-y-2">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={newAgentInput}
-                    onChange={(e) => setNewAgentInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddAgent(newAgentInput);
-                      }
-                    }}
-                    placeholder="Nama agent baru (misal: Agent 5)..."
-                    className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white focus:outline-none focus:border-[#F9C900]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleAddAgent(newAgentInput)}
-                    className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shrink-0 shadow-2xs"
-                  >
-                    Tambah
-                  </button>
-                </div>
+            <select
+              value={formJobdeskCode}
+              onChange={(e) => setFormJobdeskCode(e.target.value)}
+              disabled={!selectedEmployeeSchedule || isOffShiftCode(selectedEmployeeSchedule.shiftCode, shifts)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] disabled:opacity-50 disabled:cursor-not-allowed text-xs text-slate-800 dark:text-white font-bold focus:outline-none focus:border-[#F9C900]"
+              required
+            >
+              <option value="NONE" className="bg-white dark:bg-[#202023] text-slate-500 font-normal">
+                -- Tanpa Jobdesk (Kosongkan) --
+              </option>
+              {jobdesks.map((j) => (
+                <option key={j.id} value={j.code} className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">
+                  {j.code} - {j.name}
+                </option>
+              ))}
+            </select>
 
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {customAgents.map((ag) => (
-                    <span
-                      key={ag}
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono inline-flex items-center gap-1.5 ${getAgentPillStyle(ag).bg}`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${getAgentPillStyle(ag).dot}`} />
-                      <span>{ag}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteAgent(ag)}
-                        className="hover:text-rose-600 text-current opacity-70 hover:opacity-100 ml-0.5"
-                        title={`Hapus ${ag} dari daftar`}
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                  {customAgents.length === 0 && (
-                    <span className="text-[11px] text-slate-400 italic">Belum ada agent tersimpan. Tambah nama di atas.</span>
-                  )}
-                </div>
-              </div>
-            )}
+            <div className="flex flex-wrap gap-1.5">
+              {jobdesks.map((j) => {
+                const isSelected = formJobdeskCode === j.code;
+                const isDisabled = !selectedEmployeeSchedule || isOffShiftCode(selectedEmployeeSchedule.shiftCode, shifts);
+                const jdStyle = getJobdeskBadgeStyle(j.code);
+                return (
+                  <button
+                    key={j.id}
+                    type="button"
+                    disabled={isDisabled}
+                    onClick={() => setFormJobdeskCode(isSelected ? 'NONE' : j.code)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black font-mono inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs ${
+                      jdStyle.badge
+                    } ${
+                      isSelected
+                        ? 'ring-2 ring-[#F9C900] scale-[1.03]'
+                        : 'opacity-80 hover:opacity-100'
+                    }`}
+                    title={j.name}
+                  >
+                    <span>{j.code}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                disabled={!selectedEmployeeSchedule || isOffShiftCode(selectedEmployeeSchedule.shiftCode, shifts)}
+                onClick={() => setFormJobdeskCode('NONE')}
+                className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold border transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  formJobdeskCode === 'NONE'
+                    ? 'bg-slate-800 text-white border-slate-800 dark:bg-white dark:text-slate-900 dark:border-white ring-2 ring-[#F9C900]'
+                    : 'bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 border-slate-200 dark:border-white/15 hover:border-slate-400'
+                }`}
+              >
+                Tanpa Jobdesk
+              </button>
+            </div>
           </div>
 
-          {/* Note Input */}
+          {/* Note Input (Terhubung ke Schedule & Agents) */}
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <StickyNote className="w-3.5 h-3.5 text-amber-500" />
-                <span>Catatan Penugasan Jobdesk</span>
+                <span>Catatan / Note Roster</span>
               </span>
-              <span className="text-[10px] text-slate-400 font-normal">Dapat dibaca oleh viewer</span>
+              <span className="text-[10px] text-slate-400 font-normal">Sinkron dengan Schedule & Agents</span>
             </label>
             <textarea
               value={formNote}
               onChange={(e) => setFormNote(e.target.value)}
+              disabled={!selectedEmployeeSchedule}
               rows={2}
               placeholder="Catatan tugas khusus, instruksi penugasan, serah terima..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white focus:outline-none focus:border-[#F9C900] resize-none"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] disabled:opacity-50 text-xs text-slate-800 dark:text-white focus:outline-none focus:border-[#F9C900] resize-none"
             />
           </div>
 
@@ -1510,20 +1398,10 @@ export const JobdeskView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleDeleteJobdesk(selectedEmployeeSchedule.id)}
-                  className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 flex items-center gap-1.5 transition-colors border border-amber-200 dark:border-amber-800/40"
+                  className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 flex items-center gap-1.5 transition-colors border border-amber-200 dark:border-amber-800/40 cursor-pointer"
                   title="Hapus penugasan jobdesk ini saja (jadwal shift tetap ada)"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Lepas Jobdesk
-                </button>
-              )}
-              {selectedEmployeeSchedule && (
-                <button
-                  type="button"
-                  onClick={() => handleDeleteSchedule(selectedEmployeeSchedule.id)}
-                  className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 flex items-center gap-1.5 transition-colors border border-rose-200 dark:border-rose-900/40"
-                  title="Hapus seluruh block jadwal karyawan ini"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Hapus Jadwal
                 </button>
               )}
             </div>
@@ -1532,14 +1410,14 @@ export const JobdeskView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5"
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                disabled={Boolean(selectedEmployeeSchedule && isOffShiftCode(selectedEmployeeSchedule.shiftCode, shifts))}
-                className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] disabled:opacity-40 disabled:cursor-not-allowed text-[#111111] border border-[#E5B800] text-xs font-bold shadow-sm"
+                disabled={!selectedEmployeeSchedule || isOffShiftCode(selectedEmployeeSchedule.shiftCode, shifts)}
+                className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] disabled:opacity-40 disabled:cursor-not-allowed text-[#111111] border border-[#E5B800] text-xs font-bold shadow-sm cursor-pointer"
               >
                 Simpan Jobdesk
               </button>

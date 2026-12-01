@@ -10,6 +10,7 @@ import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
 import { ShiftSchedule } from './pages/ShiftSchedule';
 import { JobdeskView } from './pages/JobdeskView';
+import { AgentDashboard } from './pages/AgentDashboard';
 import { RequestsAndLeaves } from './pages/RequestsAndLeaves';
 import { ShiftMaster } from './pages/ShiftMaster';
 import { JobdeskMaster } from './pages/JobdeskMaster';
@@ -69,6 +70,7 @@ export const App: React.FC = () => {
                   <Route path="dashboard" element={<Dashboard />} />
                   <Route path="schedule" element={<ShiftSchedule />} />
                   <Route path="jobdesk" element={<JobdeskView />} />
+                  <Route path="agents" element={<AgentDashboard />} />
                   
                   {/* Unified Requests & Leaves page (English title, combined workflow) */}
                   <Route path="requests" element={<RequestsAndLeaves />} />

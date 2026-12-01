@@ -20,7 +20,8 @@ import {
   History,
   FileSpreadsheet,
   User as UserIcon,
-  Compass
+  Compass,
+  Tag
 } from 'lucide-react';
 
 interface GlobalSearchModalProps {
@@ -51,6 +52,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
     { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, desc: 'Operational overview & KPI metrics', roles: ['Admin', 'SPV', 'Employee'] },
     { name: 'Schedule', path: '/schedule', icon: CalendarDays, desc: 'Shift roster calendar (Daily, Weekly, Monthly)', roles: ['Admin', 'SPV', 'Employee'] },
     { name: 'Jobdesk', path: '/jobdesk', icon: Layers, desc: 'CT1, CT2, CT4 work distribution matrix', roles: ['Admin', 'SPV', 'Employee'] },
+    { name: 'Agents', path: '/agents', icon: Tag, desc: 'Daftar Agent & alokasi personel per Agent', roles: ['Admin', 'SPV', 'Employee'] },
     { name: 'Requests & Leaves', path: '/requests', icon: ArrowLeftRight, desc: 'Shift exchange, roster change, cuti & izin', roles: ['Admin', 'SPV', 'Employee'] },
     { name: 'Reports', path: '/reports', icon: FileText, desc: 'Operational data exports & attendance analytics', roles: ['Admin', 'SPV'] },
     { name: 'Employees Directory', path: '/management/employees', icon: Users, desc: 'Master personnel data and profiles', roles: ['Admin', 'SPV'] },

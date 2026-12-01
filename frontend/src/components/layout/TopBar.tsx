@@ -31,7 +31,8 @@ import {
   Sun,
   Moon,
   Eye,
-  EyeOff
+  EyeOff,
+  Tag
 } from 'lucide-react';
 
 export const TopBar: React.FC = () => {
@@ -189,6 +190,11 @@ export const TopBar: React.FC = () => {
               <NavLink to="/jobdesk" className={navPillClass}>
                 <Layers className="w-3.5 h-3.5 mb-0.5" />
                 <span>Jobdesk</span>
+              </NavLink>
+
+              <NavLink to="/agents" className={navPillClass}>
+                <Tag className="w-3.5 h-3.5 mb-0.5" />
+                <span>Agents</span>
               </NavLink>
 
               {/* Combined Requests & Leaves menu */}
@@ -432,6 +438,19 @@ export const TopBar: React.FC = () => {
             >
               <Layers className="w-4 h-4" />
               <span>Jobdesk</span>
+            </NavLink>
+
+            <NavLink
+              to="/agents"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-bold ${
+                  isActive ? 'bg-[#111111] text-[#F9C900] dark:bg-white dark:text-[#111111]' : 'text-[#111111] dark:text-gray-200 hover:bg-[#E7F0FE]/60'
+                }`
+              }
+            >
+              <Tag className="w-4 h-4" />
+              <span>Agents</span>
             </NavLink>
 
             <NavLink

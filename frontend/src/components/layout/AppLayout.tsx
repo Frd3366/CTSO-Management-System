@@ -38,6 +38,7 @@ export const AppLayout: React.FC = () => {
     if (p === '/dashboard' || p === '/') return 'Dashboard';
     if (p === '/schedule') return 'Shift Schedule';
     if (p === '/jobdesk') return 'Jobdesk Matrix';
+    if (p === '/agents') return 'Agents';
     if (p === '/requests') return 'Requests & Leaves';
     if (p === '/analytics') return 'Analytics & Shifting Insights';
     if (p === '/reports') return 'Operational Reports';

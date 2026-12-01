@@ -18,7 +18,7 @@ import {
   Trash2,
   Monitor
 } from 'lucide-react';
-import { getShiftBadgeStyle, getJobdeskBadgeStyle, getContrastTextColor, isOffShiftCode } from '../utils/codeStyles';
+import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, isOffShiftCode } from '../utils/codeStyles';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 
@@ -671,9 +671,9 @@ export const Dashboard: React.FC = () => {
                     <th className="py-3 px-4">Posisi</th>
                     <th className="py-3 px-4">Shift</th>
                     <th className="py-3 px-4">Jobdesk</th>
+                    <th className="py-3 px-4">Agent</th>
                     <th className="py-3 px-4">Hub Lokasi</th>
                     <th className="py-3 px-4">Jam Kerja</th>
-                    <th className="py-3 px-4">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-white/5">
@@ -726,6 +726,20 @@ export const Dashboard: React.FC = () => {
                             )}
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap">
+                            {item.agent && !isOff ? (
+                              <span
+                                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-black font-mono shadow-2xs ${
+                                  getAgentPillStyle(item.agent).bg
+                                }`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${getAgentPillStyle(item.agent).dot}`} />
+                                <span>{item.agent}</span>
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
                             {isOff ? (
                               <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
                             ) : (
@@ -737,19 +751,6 @@ export const Dashboard: React.FC = () => {
                           </td>
                           <td className="py-3 px-4 text-slate-600 dark:text-gray-300 font-mono text-[11px] whitespace-nowrap">
                             {getShiftHours(item.shiftCode)}
-                          </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                                isOff
-                                  ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-900/50'
-                                  : item.publicationStatus === 'Published'
-                                  ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200'
-                                  : 'bg-[#FFFBEA] dark:bg-amber-950 text-[#8C6700] dark:text-amber-300 border border-[#FFEE85]'
-                              }`}
-                            >
-                              {isOff ? 'Off Day' : item.publicationStatus}
-                            </span>
                           </td>
                         </tr>
                       );
