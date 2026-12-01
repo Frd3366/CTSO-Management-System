@@ -586,6 +586,7 @@ export const JobdeskView: React.FC = () => {
             selectedIds={selectedEmployeeIds}
             onChange={setSelectedEmployeeIds}
             sortMode={sortMode}
+            showNickname={false}
           />
 
           <select
@@ -606,6 +607,7 @@ export const JobdeskView: React.FC = () => {
         selectedIds={selectedEmployeeIds}
         onToggle={toggleEmployeeSelection}
         onClear={clearEmployeeSelection}
+        showNickname={false}
       />
 
       {/* PRD 6.1: Dynamic Jobdesk Cards (shown separately for Weekly/Monthly views) */}

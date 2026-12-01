@@ -472,7 +472,6 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                             <div className="min-w-0">
                               <div className="text-xs font-extrabold text-white truncate">
                                 {item.employeeName}
-                                {emp?.nickname ? ` (${emp.nickname})` : ''}
                               </div>
                               <div className="text-[10px] font-mono text-white/85">
                                 {item.employeeCode}
@@ -549,7 +548,6 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                         <div className="min-w-0">
                           <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
                             {item.employeeName}
-                            {emp?.nickname ? ` (${emp.nickname})` : ''}
                           </div>
                           <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
                             {item.employeeCode}

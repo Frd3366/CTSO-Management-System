@@ -8,13 +8,15 @@ interface EmployeeMultiSelectFilterProps {
   selectedIds: string[];
   onChange: (nextIds: string[]) => void;
   sortMode: EmployeeSortMode;
+  showNickname?: boolean;
 }
 
 export const EmployeeMultiSelectFilter: React.FC<EmployeeMultiSelectFilterProps> = ({
   employees,
   selectedIds,
   onChange,
-  sortMode
+  sortMode,
+  showNickname = true
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -203,7 +205,7 @@ export const EmployeeMultiSelectFilter: React.FC<EmployeeMultiSelectFilterProps>
                     <div className="min-w-0 flex-1">
                       <div className="font-bold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
                         <span className="truncate">{emp.name}</span>
-                        {emp.nickname && (
+                        {showNickname && emp.nickname && (
                           <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-white/10 text-[10px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
                             {emp.nickname}
                           </span>
@@ -229,13 +231,15 @@ interface SelectedEmployeeChipsProps {
   selectedIds: string[];
   onToggle: (id: string) => void;
   onClear: () => void;
+  showNickname?: boolean;
 }
 
 export const SelectedEmployeeChips: React.FC<SelectedEmployeeChipsProps> = ({
   employees,
   selectedIds,
   onToggle,
-  onClear
+  onClear,
+  showNickname = true
 }) => {
   if (selectedIds.length === 0) return null;
 
@@ -252,7 +256,7 @@ export const SelectedEmployeeChips: React.FC<SelectedEmployeeChipsProps> = ({
             key={emp.id}
             className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-[#FFFBEB] dark:bg-[#F9C900]/15 text-[#111111] dark:text-[#F9C900] border border-[#F9C900]/60 dark:border-[#F9C900]/40 text-[11px] font-bold"
           >
-            <span>{emp.nickname ? `${emp.name} (${emp.nickname})` : emp.name}</span>
+            <span>{showNickname && emp.nickname ? `${emp.name} (${emp.nickname})` : emp.name}</span>
             <button
               type="button"
               onClick={() => onToggle(emp.id)}
