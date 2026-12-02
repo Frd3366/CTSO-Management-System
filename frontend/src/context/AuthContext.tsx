@@ -2676,11 +2676,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Unified Single-Source-of-Truth Employee ID across all pages (Employees <-> User Accounts <-> Schedules <-> Session)
   const resolvedUsers = useMemo(() => {
     return users.map((u) => {
+      const uEmpId = (u.employeeId || '').trim().toLowerCase();
+      const uUserId = (u.userId || '').trim().toLowerCase();
+      const uEmail = (u.email || '').trim().toLowerCase();
+      const uName = (u.name || '').trim().toLowerCase();
       const linked = employees.find(
         (e) =>
-          (u.employeeId && e.id === u.employeeId) ||
-          (e.email && u.email && e.email.trim().toLowerCase() === u.email.trim().toLowerCase()) ||
-          (e.name && u.name && e.name.trim().toLowerCase() === u.name.trim().toLowerCase())
+          (uEmpId && (e.id.toLowerCase() === uEmpId || (e.employeeNo || '').trim().toLowerCase() === uEmpId)) ||
+          (uUserId && (e.employeeNo || '').trim().toLowerCase() === uUserId) ||
+          (e.email && uEmail && e.email.trim().toLowerCase() === uEmail) ||
+          (e.name && uName && e.name.trim().toLowerCase() === uName)
       );
       if (!linked) return u;
       if (u.employeeId === linked.id && u.userId === linked.employeeNo) return u;
@@ -2694,11 +2699,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const resolvedCurrentUser = useMemo(() => {
     if (!currentUser) return null;
+    const cEmpId = (currentUser.employeeId || '').trim().toLowerCase();
+    const cUserId = (currentUser.userId || '').trim().toLowerCase();
+    const cEmail = (currentUser.email || '').trim().toLowerCase();
+    const cName = (currentUser.name || '').trim().toLowerCase();
     const linked = employees.find(
       (e) =>
-        (currentUser.employeeId && e.id === currentUser.employeeId) ||
-        (e.email && currentUser.email && e.email.trim().toLowerCase() === currentUser.email.trim().toLowerCase()) ||
-        (e.name && currentUser.name && e.name.trim().toLowerCase() === currentUser.name.trim().toLowerCase())
+        (cEmpId && (e.id.toLowerCase() === cEmpId || (e.employeeNo || '').trim().toLowerCase() === cEmpId)) ||
+        (cUserId && (e.employeeNo || '').trim().toLowerCase() === cUserId) ||
+        (e.email && cEmail && e.email.trim().toLowerCase() === cEmail) ||
+        (e.name && cName && e.name.trim().toLowerCase() === cName)
     );
     if (!linked) return currentUser;
     if (currentUser.employeeId === linked.id && currentUser.userId === linked.employeeNo) {

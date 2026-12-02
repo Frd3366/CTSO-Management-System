@@ -128,17 +128,23 @@ export const UserManagement: React.FC = () => {
   const isAdmin = currentUser?.role === 'Admin';
 
   const findLinkedEmployee = (acc: User): EmployeeItem | undefined => {
+    const accEmpId = (acc.employeeId || '').trim().toLowerCase();
+    const accUserId = (acc.userId || '').trim().toLowerCase();
+    const accEmail = (acc.email || '').trim().toLowerCase();
+    const accName = (acc.name || '').trim().toLowerCase();
+
     return employees.find(
       (e) =>
-        (acc.employeeId && e.id === acc.employeeId) ||
-        (e.email && acc.email && e.email.trim().toLowerCase() === acc.email.trim().toLowerCase()) ||
-        (e.name && acc.name && e.name.trim().toLowerCase() === acc.name.trim().toLowerCase())
+        (accEmpId && (e.id.toLowerCase() === accEmpId || (e.employeeNo || '').trim().toLowerCase() === accEmpId)) ||
+        (accUserId && (e.employeeNo || '').trim().toLowerCase() === accUserId) ||
+        (e.email && accEmail && e.email.trim().toLowerCase() === accEmail) ||
+        (e.name && accName && e.name.trim().toLowerCase() === accName)
     );
   };
 
   const getDisplayEmployeeId = (acc: User): string => {
     const linked = findLinkedEmployee(acc);
-    return linked?.employeeNo || acc.userId;
+    return linked?.employeeNo || acc.userId || acc.employeeId || '-';
   };
 
   const getNextEmployeeId = (): string => {
@@ -147,12 +153,18 @@ export const UserManagement: React.FC = () => {
 
   const filteredAccounts = accounts.filter((a) => {
     if (roleFilter !== 'All' && a.role !== roleFilter) return false;
-    if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase();
+    const q = searchTerm.trim().toLowerCase();
+    if (q) {
+      const linked = findLinkedEmployee(a);
+      const displayEmpId = linked?.employeeNo || a.userId || a.employeeId || '';
       return (
-        a.name.toLowerCase().includes(q) ||
-        a.email.toLowerCase().includes(q) ||
-        getDisplayEmployeeId(a).toLowerCase().includes(q)
+        (a.name || '').toLowerCase().includes(q) ||
+        (a.email || '').toLowerCase().includes(q) ||
+        displayEmpId.toLowerCase().includes(q) ||
+        (a.userId || '').toLowerCase().includes(q) ||
+        (a.employeeId || '').toLowerCase().includes(q) ||
+        (linked?.nickname || '').toLowerCase().includes(q) ||
+        (a.role || '').toLowerCase().includes(q)
       );
     }
     return true;
@@ -455,14 +467,27 @@ export const UserManagement: React.FC = () => {
           </select>
 
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
-              type="text"
+              type="search"
+              name="user_accounts_search"
+              autoComplete="off"
               placeholder="Cari user, email, atau Employee ID..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-8 pr-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-[#E7F0FE]/50 dark:bg-white/5 text-xs text-[#111111] dark:text-white placeholder-[#647084] dark:placeholder-gray-400 w-60 focus:outline-none focus:border-[#F9C900]"
+              className="pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-[#E7F0FE]/50 dark:bg-white/5 text-xs text-[#111111] dark:text-white placeholder-[#647084] dark:placeholder-gray-400 w-64 focus:outline-none focus:border-[#F9C900]"
             />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white text-xs font-bold px-1 cursor-pointer"
+                title="Hapus pencarian"
+                aria-label="Hapus pencarian"
+              >
+                &times;
+              </button>
+            )}
           </div>
         </div>
 
@@ -486,6 +511,13 @@ export const UserManagement: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+              {filteredAccounts.length === 0 && (
+                <tr>
+                  <td colSpan={isAdmin ? 6 : 5} className="py-10 px-4 text-center text-slate-500 dark:text-gray-400">
+                    Tidak ada akun yang cocok dengan pencarian &ldquo;{searchTerm.trim() || roleFilter}&rdquo;.
+                  </td>
+                </tr>
+              )}
               {filteredAccounts.map((acc) => (
                 <tr key={acc.id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
                   <td className="py-3 px-4">
@@ -520,7 +552,7 @@ export const UserManagement: React.FC = () => {
                   <td className="py-3 px-4 font-mono text-[11px] text-slate-600 dark:text-gray-300">
                     {(() => {
                       const effectiveLastLogin =
-                        liveLoginMap[acc.email.toLowerCase()] || acc.lastLogin;
+                        liveLoginMap[(acc.email || '').toLowerCase()] || acc.lastLogin;
                       const info = formatRealTimeLastLogin(effectiveLastLogin, nowMs);
                       return (
                         <div className="flex flex-col">
