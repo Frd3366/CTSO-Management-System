@@ -267,7 +267,7 @@ export const EmployeeManagement: React.FC = () => {
         avatarText: formName.split(' ').map((n) => n[0]).join('').substring(0, 2).toUpperCase()
       });
 
-      // Auto-create & synchronize user account
+      // Auto-create & synchronize user account (8+ chars to satisfy backend password policy)
       if (!users.some((u) => u.email.toLowerCase() === formEmail.toLowerCase())) {
         addUser({
           employeeId: newEmpId,
@@ -276,7 +276,7 @@ export const EmployeeManagement: React.FC = () => {
           userId: formEmployeeNo,
           role: formRole,
           status: formStatus,
-          password: 'admin',
+          password: 'admin123',
           phone: formPhone
         });
       }

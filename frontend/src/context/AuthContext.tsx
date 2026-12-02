@@ -660,6 +660,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .substring(0, 2)
         .toUpperCase();
 
+      const resolvedPassword =
+        userData.password && userData.password.length >= 8 ? userData.password : 'admin123';
+
       const newUser: User = {
         id: newId,
         userId: userData.userId || `CTSO-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -672,20 +675,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         phone: userData.phone || '-',
         createdAt: new Date().toISOString(),
         lastLogin: 'Belum pernah login',
-        password: userData.password || 'admin'
+        password: resolvedPassword
       };
 
       setUsers((prev) => [newUser, ...prev.filter((u) => u.id !== newUser.id && u.email.toLowerCase() !== newUser.email.toLowerCase())]);
 
-      // Asynchronously persist to backend PostgreSQL
+      // Asynchronously persist to backend PostgreSQL and reconcile server UUID
       apiClient.isBackendAvailable().then((isUp) => {
         if (isUp && newUser.email) {
-          apiClient.post('/auth/users', {
+          apiClient.post<{ success: boolean; user?: { id: string } }>('/auth/users', {
             name: newUser.name,
             email: newUser.email,
-            password: userData.password || 'admin',
+            password: resolvedPassword,
             role: newUser.role,
-            employee_id: newUser.employeeId || newUser.userId
+            employee_id: newUser.userId || newUser.employeeId
+          }).then((res) => {
+            const backendId = res.data?.user?.id;
+            if (res.success && backendId && backendId !== newId) {
+              setUsers((prev) =>
+                prev.map((u) => (u.id === newId ? { ...u, id: backendId } : u))
+              );
+            }
           }).catch((e) => console.warn('Failed to sync user to backend', e));
         }
       });

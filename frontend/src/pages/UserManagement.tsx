@@ -244,13 +244,18 @@ export const UserManagement: React.FC = () => {
         addEmployee(newEmp);
       }
 
+      if (formPassword && formPassword.length < 8) {
+        showToast('Kata sandi awal minimal 8 karakter.', 'error');
+        return;
+      }
+
       addUser({
         name: formName.trim(),
         email: cleanEmail,
         userId: resolvedEmployeeNo,
         role: formRole,
         status: formStatus,
-        password: formPassword || 'admin',
+        password: formPassword || 'admin123',
         employeeId: empId
       });
 
@@ -269,13 +274,18 @@ export const UserManagement: React.FC = () => {
         return;
       }
 
+      if (formPassword && formPassword.length < 8) {
+        showToast('Kata sandi awal minimal 8 karakter.', 'error');
+        return;
+      }
+
       addUser({
         name: emp.name,
         email: emp.email,
         userId: emp.employeeNo,
         role: formRole,
         status: formStatus,
-        password: formPassword || 'admin',
+        password: formPassword || 'admin123',
         employeeId: emp.id,
         department: emp.teamName
       });
@@ -362,6 +372,10 @@ export const UserManagement: React.FC = () => {
 
   const handleResetPassword = () => {
     if (!selectedAccount) return;
+    if (!newPassword || newPassword.length < 8) {
+      showToast('Kata sandi baru minimal 8 karakter.', 'error');
+      return;
+    }
     updateUser(selectedAccount.id, { password: newPassword });
     showToast(`Password akun ${selectedAccount.name} berhasil diperbarui.`, 'success');
     setIsResetModalOpen(false);
@@ -384,7 +398,7 @@ export const UserManagement: React.FC = () => {
           userId: emp.employeeNo,
           role: emp.role || 'Employee',
           status: emp.status || 'active',
-          password: 'admin',
+          password: 'admin123',
           phone: emp.phone,
           department: emp.teamName
         });
