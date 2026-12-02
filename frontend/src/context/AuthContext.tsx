@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { apiClient } from '../api/client';
 import {
   User,
@@ -688,9 +688,63 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const updateUser = useCallback(
     (id: string, updatedData: Partial<User>) => {
+      const prevUser = users.find((u) => u.id === id);
       setUsers((prev) =>
         prev.map((u) => (u.id === id ? { ...u, ...updatedData } : u))
       );
+
+      // Keep logged-in session user in sync
+      setCurrentUser((prev) =>
+        prev && prev.id === id ? { ...prev, ...updatedData } : prev
+      );
+
+      // Bidirectional sync: if userId (Employee ID) / name / email changed, sync linked Employee & Schedules
+      const targetEmpId = updatedData.employeeId || prevUser?.employeeId;
+      const prevEmailLower = (prevUser?.email || '').trim().toLowerCase();
+      const linkedEmp = employees.find(
+        (e) =>
+          (targetEmpId && e.id === targetEmpId) ||
+          (prevEmailLower && (e.email || '').trim().toLowerCase() === prevEmailLower)
+      );
+
+      if (linkedEmp && (updatedData.userId || updatedData.name || updatedData.email)) {
+        const nextEmpNo = updatedData.userId?.trim() || linkedEmp.employeeNo;
+        const nextEmpName = updatedData.name?.trim() || linkedEmp.name;
+        const nextEmpEmail = updatedData.email?.trim().toLowerCase() || linkedEmp.email;
+        const empChanged =
+          nextEmpNo !== linkedEmp.employeeNo ||
+          nextEmpName !== linkedEmp.name ||
+          nextEmpEmail !== linkedEmp.email;
+
+        if (empChanged) {
+          setEmployees((prev) =>
+            prev.map((e) =>
+              e.id === linkedEmp.id
+                ? { ...e, employeeNo: nextEmpNo, name: nextEmpName, email: nextEmpEmail }
+                : e
+            )
+          );
+          setSchedules((prev) =>
+            prev.map((s) =>
+              s.employeeId === linkedEmp.id ||
+              s.employeeCode === linkedEmp.employeeNo ||
+              s.employeeId === linkedEmp.employeeNo
+                ? { ...s, employeeCode: nextEmpNo, employeeName: nextEmpName }
+                : s
+            )
+          );
+          apiClient.isBackendAvailable().then((isUp) => {
+            if (isUp) {
+              apiClient.put(`/employees/${linkedEmp.id}`, {
+                employee_no: nextEmpNo,
+                name: nextEmpName,
+                email: nextEmpEmail
+              }).catch((e) => console.warn('Failed to sync employee from user update', e));
+            }
+          });
+        }
+      }
+
       if (updatedData.password) {
         apiClient.isBackendAvailable().then((isUp) => {
           if (isUp) {
@@ -702,7 +756,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       addActivityLog('UPDATE_USER', 'auth', `Data akun ID ${id} diperbarui`);
     },
-    [addActivityLog]
+    [users, employees, addActivityLog]
   );
 
   const deleteUser = useCallback(
@@ -2407,7 +2461,61 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const updateEmployee = useCallback(
     (id: string, employee: Partial<EmployeeItem>) => {
+      const prevEmp = employees.find((e) => e.id === id);
       setEmployees((prev) => prev.map((e) => (e.id === id ? { ...e, ...employee } : e)));
+
+      const nextEmpNo = employee.employeeNo?.trim() || prevEmp?.employeeNo;
+      const nextEmpName = employee.name?.trim() || prevEmp?.name;
+      const nextEmpEmail = employee.email?.trim().toLowerCase() || prevEmp?.email;
+
+      // Cascade Employee ID / Name changes to Schedules, linked User Account, and Current Session
+      if (prevEmp && (employee.employeeNo || employee.name || employee.email)) {
+        if (nextEmpNo && nextEmpName && (nextEmpNo !== prevEmp.employeeNo || nextEmpName !== prevEmp.name)) {
+          setSchedules((prev) =>
+            prev.map((s) =>
+              s.employeeId === id ||
+              s.employeeCode === prevEmp.employeeNo ||
+              s.employeeId === prevEmp.employeeNo
+                ? { ...s, employeeCode: nextEmpNo, employeeName: nextEmpName }
+                : s
+            )
+          );
+        }
+
+        const prevEmailLower = (prevEmp.email || '').trim().toLowerCase();
+        setUsers((prev) =>
+          prev.map((u) => {
+            const matches =
+              u.employeeId === id ||
+              (prevEmailLower && (u.email || '').trim().toLowerCase() === prevEmailLower) ||
+              (prevEmp.employeeNo && u.userId === prevEmp.employeeNo);
+            if (!matches) return u;
+            return {
+              ...u,
+              employeeId: id,
+              userId: nextEmpNo || u.userId,
+              name: nextEmpName || u.name,
+              email: nextEmpEmail || u.email
+            };
+          })
+        );
+
+        setCurrentUser((prev) => {
+          if (!prev) return prev;
+          const matches =
+            prev.employeeId === id ||
+            (prevEmailLower && (prev.email || '').trim().toLowerCase() === prevEmailLower) ||
+            (prevEmp.employeeNo && prev.userId === prevEmp.employeeNo);
+          if (!matches) return prev;
+          return {
+            ...prev,
+            employeeId: id,
+            userId: nextEmpNo || prev.userId,
+            name: nextEmpName || prev.name,
+            email: nextEmpEmail || prev.email
+          };
+        });
+      }
 
       apiClient.isBackendAvailable().then((isUp) => {
         if (isUp) {
@@ -2428,7 +2536,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       addActivityLog('UPDATE_EMPLOYEE', 'employee', `Memperbarui data karyawan #${id}`);
     },
-    [addActivityLog]
+    [employees, addActivityLog]
   );
 
   const deleteEmployee = useCallback(
@@ -2554,12 +2662,70 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [addActivityLog]
   );
 
+  // Unified Single-Source-of-Truth Employee ID across all pages (Employees <-> User Accounts <-> Schedules <-> Session)
+  const resolvedUsers = useMemo(() => {
+    return users.map((u) => {
+      const linked = employees.find(
+        (e) =>
+          (u.employeeId && e.id === u.employeeId) ||
+          (e.email && u.email && e.email.trim().toLowerCase() === u.email.trim().toLowerCase()) ||
+          (e.name && u.name && e.name.trim().toLowerCase() === u.name.trim().toLowerCase())
+      );
+      if (!linked) return u;
+      if (u.employeeId === linked.id && u.userId === linked.employeeNo) return u;
+      return {
+        ...u,
+        employeeId: linked.id,
+        userId: linked.employeeNo
+      };
+    });
+  }, [users, employees]);
+
+  const resolvedCurrentUser = useMemo(() => {
+    if (!currentUser) return null;
+    const linked = employees.find(
+      (e) =>
+        (currentUser.employeeId && e.id === currentUser.employeeId) ||
+        (e.email && currentUser.email && e.email.trim().toLowerCase() === currentUser.email.trim().toLowerCase()) ||
+        (e.name && currentUser.name && e.name.trim().toLowerCase() === currentUser.name.trim().toLowerCase())
+    );
+    if (!linked) return currentUser;
+    if (currentUser.employeeId === linked.id && currentUser.userId === linked.employeeNo) {
+      return currentUser;
+    }
+    return {
+      ...currentUser,
+      employeeId: linked.id,
+      userId: linked.employeeNo
+    };
+  }, [currentUser, employees]);
+
+  const resolvedSchedules = useMemo(() => {
+    if (employees.length === 0) return schedules;
+    return schedules.map((s) => {
+      const linked = employees.find(
+        (e) =>
+          s.employeeId === e.id ||
+          s.employeeId === e.employeeNo ||
+          (s.employeeCode && s.employeeCode === e.employeeNo) ||
+          (s.employeeName && e.name && s.employeeName.trim().toLowerCase() === e.name.trim().toLowerCase())
+      );
+      if (!linked) return s;
+      if (s.employeeCode === linked.employeeNo && s.employeeName === linked.name) return s;
+      return {
+        ...s,
+        employeeCode: linked.employeeNo,
+        employeeName: linked.name
+      };
+    });
+  }, [schedules, employees]);
+
   return (
     <AuthContext.Provider
       value={{
-        currentUser,
+        currentUser: resolvedCurrentUser,
         sessionId,
-        isAuthenticated: !!currentUser,
+        isAuthenticated: !!resolvedCurrentUser,
         switchUserRole,
         login,
         logout,
@@ -2570,7 +2736,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         locations,
         spvPermissions,
         employeePermissions,
-        schedules,
+        schedules: resolvedSchedules,
         scheduleHistories,
         activityLogs,
         requests,
@@ -2612,7 +2778,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         deleteAnnouncement,
         updateSpvPermissions,
         updateEmployeePermissions,
-        users,
+        users: resolvedUsers,
         addUser,
         updateUser,
         deleteUser,

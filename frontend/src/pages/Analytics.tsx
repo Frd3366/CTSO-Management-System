@@ -898,7 +898,7 @@ export const Analytics: React.FC = () => {
     if (activeTab === 'employee') {
       const headers = [
         'Nama Karyawan',
-        'NIK',
+        'Employee ID',
         'Posisi',
         'Lokasi',
         'Total Shift Kerja',
@@ -984,7 +984,7 @@ export const Analytics: React.FC = () => {
       });
       const headers = [
         'Nama Karyawan',
-        'NIK',
+        'Employee ID',
         'Lokasi',
         'Hari Masuk',
         'Cuti',
@@ -1026,7 +1026,7 @@ export const Analytics: React.FC = () => {
       });
       const headers = [
         'Nama Karyawan',
-        'NIK',
+        'Employee ID',
         'Hari Kerja',
         'Total Jam Kerja',
         'Shift Malam',
@@ -1310,7 +1310,7 @@ export const Analytics: React.FC = () => {
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
             <input
               type="text"
-              placeholder="Cari karyawan, NIK..."
+              placeholder="Cari karyawan, Employee ID..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-8 pr-2.5 h-8 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-white placeholder-slate-400 w-44 sm:w-56 focus:outline-none focus:ring-1 focus:ring-[#F9C900]"
@@ -1347,7 +1347,7 @@ export const Analytics: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F8FAFC] dark:bg-white/5 text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10">
                 <tr>
-                  <th className="py-3 px-4 min-w-[180px]">Karyawan / NIK</th>
+                  <th className="py-3 px-4 min-w-[180px]">Karyawan / Employee ID</th>
                   <th className="py-3 px-4 text-center min-w-[110px]">Hari Kerja</th>
                   <th className="py-3 px-4 min-w-[280px]">Jumlah per Kode Shift</th>
                   <th className="py-3 px-4 min-w-[240px]">Jumlah per Kode Jobdesk</th>

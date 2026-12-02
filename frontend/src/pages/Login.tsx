@@ -199,7 +199,7 @@ export const Login: React.FC = () => {
 
               <div>
                 <label htmlFor="login-username" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Email atau User ID
+                  Email atau Employee ID
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -211,7 +211,7 @@ export const Login: React.FC = () => {
                       setUsername(e.target.value);
                       if (loginError) setLoginError(null);
                     }}
-                    placeholder="Masukkan email atau User ID Anda"
+                    placeholder="Masukkan email atau Employee ID Anda"
                     className={`w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white ${
                       loginError
                         ? 'border-rose-400 focus:border-rose-500'
@@ -361,7 +361,8 @@ export const Login: React.FC = () => {
                       setRegPassword(e.target.value);
                       if (registerError) setRegisterError(null);
                     }}
-                    placeholder="Minimal 4 karakter"
+                    placeholder="Minimal 8 karakter"
+                    minLength={8}
                     className="w-full pl-9 pr-10 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#F9C900] focus:ring-1 focus:ring-[#F9C900]"
                     required
                   />
