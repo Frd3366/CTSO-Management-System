@@ -16,16 +16,31 @@ function getAuthHeaders(): Record<string, string> {
   return headers;
 }
 
+let _healthCache: { ok: boolean; checkedAt: number } | null = null;
+const HEALTH_CACHE_TTL_MS = 15000;
+
 export const apiClient = {
-  async isBackendAvailable(): Promise<boolean> {
+  async isBackendAvailable(force = false): Promise<boolean> {
+    if (!force && _healthCache && Date.now() - _healthCache.checkedAt < HEALTH_CACHE_TTL_MS) {
+      return _healthCache.ok;
+    }
     try {
       const res = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(2000) });
-      if (!res.ok) return false;
+      if (!res.ok) {
+        _healthCache = { ok: false, checkedAt: Date.now() };
+        return false;
+      }
       const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) return false;
+      if (!contentType.includes('application/json')) {
+        _healthCache = { ok: false, checkedAt: Date.now() };
+        return false;
+      }
       const json = await res.json();
-      return Boolean(json);
+      const ok = Boolean(json);
+      _healthCache = { ok, checkedAt: Date.now() };
+      return ok;
     } catch {
+      _healthCache = { ok: false, checkedAt: Date.now() };
       return false;
     }
   },

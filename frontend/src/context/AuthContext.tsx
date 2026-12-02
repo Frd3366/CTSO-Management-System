@@ -172,13 +172,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return fallback;
   };
 
-  const saveState = (key: string, data: any) => {
-    try {
-      localStorage.setItem(STORAGE_KEY_PREFIX + key, JSON.stringify(data));
-    } catch (e) {
-      console.warn(`Failed to save storage for ${key}`, e);
+  // Debounced localStorage writer to prevent main-thread UI stutters on low-end devices
+  const pendingSavesRef = useRef<Map<string, { data: any; timer: ReturnType<typeof setTimeout> }>>(new Map());
+
+  const flushPendingSaves = useCallback(() => {
+    pendingSavesRef.current.forEach((entry, key) => {
+      clearTimeout(entry.timer);
+      try {
+        localStorage.setItem(STORAGE_KEY_PREFIX + key, JSON.stringify(entry.data));
+      } catch (e) {
+        console.warn(`Failed to flush storage for ${key}`, e);
+      }
+    });
+    pendingSavesRef.current.clear();
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('beforeunload', flushPendingSaves);
+    return () => {
+      window.removeEventListener('beforeunload', flushPendingSaves);
+      flushPendingSaves();
+    };
+  }, [flushPendingSaves]);
+
+  const saveState = useCallback((key: string, data: any) => {
+    const existing = pendingSavesRef.current.get(key);
+    if (existing) {
+      clearTimeout(existing.timer);
     }
-  };
+    const timer = setTimeout(() => {
+      pendingSavesRef.current.delete(key);
+      try {
+        localStorage.setItem(STORAGE_KEY_PREFIX + key, JSON.stringify(data));
+      } catch (e) {
+        console.warn(`Failed to save storage for ${key}`, e);
+      }
+    }, 350);
+    pendingSavesRef.current.set(key, { data, timer });
+  }, []);
 
   // State initialization: Check if active session exists and is still within 2 hours
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
@@ -334,9 +365,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [employees, shifts, jobdesks, schedules, announcements]);
 
-  // Fully Automated Central Database Synchronization (Zero manual buttons needed)
-  const syncWithServer = useCallback(async () => {
+  // Throttled Central Database Synchronization (prevents thundering herd & unauthenticated calls)
+  const lastSyncTsRef = useRef<number>(0);
+  const syncWithServer = useCallback(async (force = false) => {
     try {
+      const token = localStorage.getItem('ctso_cms_token');
+      if (!token) return;
+
+      const now = Date.now();
+      if (!force && now - lastSyncTsRef.current < 30000) {
+        return;
+      }
+      lastSyncTsRef.current = now;
+
       const isUp = await apiClient.isBackendAvailable();
       if (!isUp) return;
 
@@ -345,7 +386,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const serverEmps = res.employees || [];
         const serverSchedules = res.schedules || [];
         const localEmps = loadState<EmployeeItem[]>('employees', []);
-        const localSchedules = loadState<ScheduleAssignment[]>('schedules', []);
 
         // Sync users from backend if available
         if (res.users && Array.isArray(res.users) && res.users.length > 0) {
@@ -367,15 +407,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 avatarText: (su.name || 'U').substring(0, 2).toUpperCase(),
                 phone: existing?.phone || '-',
                 createdAt: su.createdAt || existing?.createdAt || new Date().toISOString(),
-                lastLogin: su.lastLogin || existing?.lastLogin || '',
-                password: existing?.password || 'admin'
+                lastLogin: su.lastLogin || existing?.lastLogin || ''
               });
             });
             return Array.from(map.values());
           });
         }
 
-        // Case 1: Server already has central records -> sync directly into state!
+        // Sync server central records into local state
         if (serverEmps.length > 0) {
           const localEmpMap = new Map(localEmps.map((le) => [le.id, le]));
           const mergedEmps = serverEmps.map((se: any) => {
@@ -433,56 +472,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             saveState('activity_logs', res.activityLogs);
           }
         }
-        // Case 2: Server database is clean/empty, but current browser has local data -> auto-seed server PostgreSQL!
-        else if (localEmps.length > 0 || localSchedules.length > 0) {
-          await apiClient.post('/sync/push', {
-            employees: localEmps,
-            shifts: loadState('shifts', INITIAL_SHIFTS),
-            jobdesks: loadState('jobdesks', INITIAL_JOBDESKS),
-            schedules: localSchedules,
-            announcements: loadState('announcements', [])
-          });
-        }
       }
     } catch (err) {
       console.warn('Auto sync failed:', err);
     }
   }, []);
 
-  // Initial Auto-Sync on mount & on window focus (multi-device real-time sync)
+  // Initial Sync on mount (when authenticated) & throttled sync on window focus
   useEffect(() => {
-    syncWithServer();
+    syncWithServer(true);
 
     const handleFocus = () => {
-      syncWithServer();
+      syncWithServer(false);
     };
     window.addEventListener('focus', handleFocus);
     return () => window.removeEventListener('focus', handleFocus);
   }, [syncWithServer]);
 
-  // Automated background push to PostgreSQL whenever any data changes (no manual click required)
-  const syncTimeoutRef = useRef<any>(null);
-  useEffect(() => {
-    if (employees.length === 0 && schedules.length === 0) return;
-    if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
-    syncTimeoutRef.current = setTimeout(async () => {
-      try {
-        const isUp = await apiClient.isBackendAvailable();
-        if (isUp) {
-          await apiClient.post('/sync/push', {
-            users,
-            employees,
-            shifts,
-            jobdesks,
-            schedules,
-            announcements
-          });
-        }
-      } catch (e) {
-        // Non-blocking fallback
-      }
-    }, 1200);
-  }, [users, employees, shifts, jobdesks, schedules, announcements]);
+  // Note: Automatic full-table /sync/push on state change was intentionally removed
+  // to prevent lost-update race conditions and DB lock contention when multiple users
+  // access the system simultaneously. Granular REST endpoints handle persistence,
+  // while manual syncToServer() remains available for Admin/SPV.
 
   // Automated Google Sheets Backup Scheduler (Default every 1 hour / 60 mins)
   useEffect(() => {
@@ -995,6 +1005,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               )
             );
             startSession(userToSet, res.data.access_token);
+            syncWithServer(true);
             addActivityLog('LOGIN', 'auth', `Pengguna ${userToSet.name} (${userToSet.email}) login berhasil sebagai ${userToSet.role}`);
             return { success: true };
           } else if (res.error) {
@@ -1058,7 +1069,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       addActivityLog('LOGIN', 'auth', `Pengguna ${updatedOfflineUser.name} (${updatedOfflineUser.email}) login berhasil (Offline Mode)`);
       return { success: true };
     },
-    [users, addActivityLog]
+    [users, addActivityLog, syncWithServer]
   );
 
   // Validation Engine (PRD Section 5.7)

@@ -70,9 +70,17 @@ def get_current_user(token: Optional[str] = Depends(oauth2_scheme), db: Session 
     return user
 
 def require_admin(current_user: UserModel = Depends(get_current_user)) -> UserModel:
-    if current_user.role != "Admin":
+    if current_user.role not in ("Admin", "Administrator"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Akses ditolak: Operasi ini membutuhkan hak akses Administrator."
+        )
+    return current_user
+
+def require_admin_or_spv(current_user: UserModel = Depends(get_current_user)) -> UserModel:
+    if current_user.role not in ("Admin", "SPV", "Administrator"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Akses ditolak: Operasi ini membutuhkan hak akses Administrator atau SPV."
         )
     return current_user

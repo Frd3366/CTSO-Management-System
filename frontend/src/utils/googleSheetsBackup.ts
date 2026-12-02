@@ -176,11 +176,16 @@ export const executeGoogleSheetsBackup = async (
     };
   }
 
-  // Attempt 1: Via Backend API
+  // Attempt 1: Via Backend API (with JWT Authorization header)
   try {
+    const token = localStorage.getItem('ctso_cms_token');
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
     const res = await fetch(`${API_BASE}/gsheets/backup`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         scriptUrl: targetEndpoint,
         payload

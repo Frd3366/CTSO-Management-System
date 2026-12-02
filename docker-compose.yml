@@ -3,6 +3,7 @@ services:
     image: postgres:16-alpine
     container_name: cms_postgres
     restart: always
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB"]
     environment:
       POSTGRES_DB: ${DB_NAME:-cms_db}
       POSTGRES_USER: ${DB_USER:-cms_user}
@@ -28,7 +29,12 @@ services:
       DATABASE_URL: postgresql+psycopg2://${DB_USER:-cms_user}:${DB_PASS:-cms_secret_password_change_me}@db:5432/${DB_NAME:-cms_db}
       SECRET_KEY: ${SECRET_KEY:-ctso_cms_super_secret_jwt_key_coolify_change_me_in_production}
       PORT: 8001
-      CORS_ORIGINS: "*"
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      UVICORN_WORKERS: ${UVICORN_WORKERS:-4}
+      UVICORN_LIMIT_CONCURRENCY: ${UVICORN_LIMIT_CONCURRENCY:-200}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-30}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-720}
 
   frontend:
     build:

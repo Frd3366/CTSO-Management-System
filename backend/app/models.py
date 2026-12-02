@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Boolean, DateTime, Text
+from sqlalchemy import Column, String, Integer, Boolean, DateTime, Text, UniqueConstraint
 from datetime import datetime
 import uuid
 from .database import Base
@@ -59,6 +59,9 @@ class JobdeskModel(Base):
 
 class ScheduleModel(Base):
     __tablename__ = "schedules"
+    __table_args__ = (
+        UniqueConstraint("employee_id", "date", name="uq_schedules_employee_date"),
+    )
 
     id = Column(String, primary_key=True, default=gen_uuid)
     employee_id = Column(String, index=True, nullable=False)

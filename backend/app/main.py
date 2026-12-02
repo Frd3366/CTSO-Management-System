@@ -5,8 +5,11 @@ from .config import settings
 from .routers import auth, api_router
 from .database import engine, Base
 
-# Auto create tables if not present
-Base.metadata.create_all(bind=engine)
+# Auto create tables if not present (safe for multi-worker startup)
+try:
+    Base.metadata.create_all(bind=engine)
+except Exception:
+    pass
 
 # Auto migrate schema for existing databases
 try:
@@ -28,13 +31,15 @@ app = FastAPI(
     description="CTSO Management System (CMS) Backend API"
 )
 
-# CORS Middleware
+# CORS Middleware (disable credentials when wildcard origin is configured)
+cors_origins = settings.cors_list
+allow_credentials = cors_origins != ["*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_list,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=cors_origins,
+    allow_credentials=allow_credentials,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 
 # Mount routers

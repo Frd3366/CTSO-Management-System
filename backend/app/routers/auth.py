@@ -54,21 +54,6 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
     if not user:
         user = db.query(UserModel).filter(UserModel.employee_id.ilike(clean_input)).first()
 
-    # 4. Fallback auto-provisioning: If employee exists in EmployeeModel but UserModel wasn't generated
-    if not user and emp and req.password in ["admin", "admin123", "password"]:
-        emp_email = (emp.email or f"{emp.employee_no.lower()}@ctso.net").strip().lower()
-        role = "SPV" if any(k in emp.role.upper() for k in ["SPV", "SUPERVISOR", "LEAD"]) else "Employee"
-        user = UserModel(
-            email=emp_email,
-            name=emp.name,
-            password_hash=get_password_hash(req.password),
-            role=role,
-            employee_id=emp.employee_no
-        )
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-
     if not user or not verify_password(req.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -142,11 +127,15 @@ def register(req: UserCreate, db: Session = Depends(get_db)):
 
     emp_no = req.employee_id or f"CTSO-{uuid.uuid4().hex[:4].upper()}"
 
+    # Public self-registration is strictly restricted to the Employee role
+    safe_role = "Employee"
+    safe_level = "Junior"
+
     emp = EmployeeModel(
         employee_no=emp_no,
         name=clean_name,
-        role=req.role or "Employee",
-        level="Head" if req.role == "Admin" else "SPV" if req.role == "SPV" else "Junior",
+        role=safe_role,
+        level=safe_level,
         status="active",
         default_location="Badung",
         email=clean_email
@@ -159,7 +148,7 @@ def register(req: UserCreate, db: Session = Depends(get_db)):
         email=clean_email,
         name=clean_name,
         password_hash=get_password_hash(req.password),
-        role=req.role or "Employee",
+        role=safe_role,
         employee_id=emp.employee_no
     )
     db.add(user)
@@ -191,17 +180,26 @@ def create_user_by_admin(
     db: Session = Depends(get_db),
     current_user: UserModel = Depends(get_current_user)
 ):
-    if current_user.role not in ["Admin", "SPV"]:
+    if current_user.role not in ("Admin", "SPV", "Administrator"):
         raise HTTPException(status_code=403, detail="Tidak memiliki hak akses.")
+
+    is_admin = current_user.role in ("Admin", "Administrator")
+    requested_role = req.role or "Employee"
+    if not is_admin and requested_role in ("Admin", "Administrator"):
+        raise HTTPException(status_code=403, detail="Hanya Administrator yang dapat menetapkan role Admin.")
 
     clean_email = req.email.strip().lower()
     existing = db.query(UserModel).filter(UserModel.email == clean_email).first()
     if existing:
+        if not is_admin and existing.role in ("Admin", "Administrator"):
+            raise HTTPException(status_code=403, detail="Tidak memiliki izin untuk mengubah akun Administrator.")
         existing.name = req.name.strip()
-        existing.role = req.role or existing.role
+        existing.role = requested_role or existing.role
         if req.employee_id:
             existing.employee_id = req.employee_id
         if req.password:
+            if len(req.password) < 8:
+                raise HTTPException(status_code=400, detail="Kata sandi minimal 8 karakter.")
             existing.password_hash = get_password_hash(req.password)
         db.commit()
         db.refresh(existing)
@@ -216,11 +214,14 @@ def create_user_by_admin(
             }
         }
 
+    if not req.password or len(req.password) < 8:
+        raise HTTPException(status_code=400, detail="Kata sandi minimal 8 karakter.")
+
     user = UserModel(
         email=clean_email,
         name=req.name.strip(),
         password_hash=get_password_hash(req.password),
-        role=req.role or "Employee",
+        role=requested_role,
         employee_id=req.employee_id
     )
     db.add(user)

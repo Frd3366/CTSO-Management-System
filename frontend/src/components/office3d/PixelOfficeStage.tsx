@@ -1339,9 +1339,23 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
       a.isChatHost = false;
     };
 
+    // Adaptive frame interval: 30 FPS on mobile / low-core devices to reduce CPU & battery usage
+    const isLowPowerDevice =
+      (typeof navigator !== 'undefined' && (navigator.hardwareConcurrency || 4) <= 4) ||
+      (typeof window !== 'undefined' && window.innerWidth < 768);
+    const minFrameMs = isLowPowerDevice ? 33 : 16;
+
     const loop = (now: number) => {
       rafId = window.requestAnimationFrame(loop);
-      const dt = Math.min((now - lastTs) / 1000, 0.05);
+      if (typeof document !== 'undefined' && document.hidden) {
+        lastTs = now;
+        return;
+      }
+      const deltaMs = now - lastTs;
+      if (deltaMs < minFrameMs) {
+        return;
+      }
+      const dt = Math.min(deltaMs / 1000, 0.05);
       lastTs = now;
       elapsed += dt;
 

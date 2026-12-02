@@ -40,7 +40,9 @@ export const GoogleSheetsBackupModal: React.FC<GoogleSheetsBackupModalProps> = (
   useEffect(() => {
     if (!isOpen) return;
     setConfig(getGoogleSheetsConfig());
-    fetch(`${API_BASE}/gsheets/config`)
+    const token = localStorage.getItem('ctso_cms_token');
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    fetch(`${API_BASE}/gsheets/config`, { headers })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data && (data.sheetUrl || data.scriptUrl)) {
@@ -67,9 +69,12 @@ export const GoogleSheetsBackupModal: React.FC<GoogleSheetsBackupModalProps> = (
     e.preventDefault();
     saveGoogleSheetsConfig(config);
     try {
+      const token = localStorage.getItem('ctso_cms_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
       await fetch(`${API_BASE}/gsheets/config`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(config)
       });
     } catch {}

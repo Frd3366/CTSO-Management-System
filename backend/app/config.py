@@ -1,18 +1,29 @@
+import logging
 import os
 from typing import Union, List
 from pydantic_settings import BaseSettings
 
+logger = logging.getLogger("cms.config")
+
+DEFAULT_INSECURE_SECRET = "ctso-cms-super-secret-key-production-change-me"
+
 class Settings(BaseSettings):
     PROJECT_NAME: str = "CTSO Management System (CMS)"
     DATABASE_URL: str = os.getenv(
-        "DATABASE_URL", 
+        "DATABASE_URL",
         "postgresql://cms_user:cms_password@127.0.0.1:5432/cms_db"
     )
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "ctso-cms-super-secret-key-production-change-me")
+    SECRET_KEY: str = os.getenv("SECRET_KEY", DEFAULT_INSECURE_SECRET)
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", str(60 * 12)))  # 12 hours
     PORT: int = int(os.getenv("PORT", "8001"))
-    CORS_ORIGINS: Union[str, List[str]] = ["*"]
+    CORS_ORIGINS: Union[str, List[str]] = os.getenv("CORS_ORIGINS", "*")
+
+    # Database connection pool tuning for concurrent users
+    DB_POOL_SIZE: int = int(os.getenv("DB_POOL_SIZE", "20"))
+    DB_MAX_OVERFLOW: int = int(os.getenv("DB_MAX_OVERFLOW", "30"))
+    DB_POOL_TIMEOUT: int = int(os.getenv("DB_POOL_TIMEOUT", "30"))
+    DB_POOL_RECYCLE: int = int(os.getenv("DB_POOL_RECYCLE", "1800"))
 
     @property
     def cors_list(self) -> List[str]:
@@ -27,3 +38,13 @@ class Settings(BaseSettings):
         extra = "ignore"
 
 settings = Settings()
+
+if settings.SECRET_KEY in (
+    DEFAULT_INSECURE_SECRET,
+    "ctso_cms_super_secret_jwt_key_coolify_change_me_in_production",
+):
+    logger.warning(
+        "[SECURITY WARNING] Default SECRET_KEY is in use! "
+        "Set a strong random SECRET_KEY environment variable in production."
+    )
+

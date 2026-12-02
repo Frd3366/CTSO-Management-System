@@ -1,28 +1,48 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ModalProvider } from './context/ModalContext';
 import { ToastProvider } from './context/ToastContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AppLayout } from './components/layout/AppLayout';
-import { Landing } from './pages/Landing';
-import { Login } from './pages/Login';
-import { Dashboard } from './pages/Dashboard';
-import { ShiftSchedule } from './pages/ShiftSchedule';
-import { JobdeskView } from './pages/JobdeskView';
-import { AgentDashboard } from './pages/AgentDashboard';
-import { RequestsAndLeaves } from './pages/RequestsAndLeaves';
-import { ShiftMaster } from './pages/ShiftMaster';
-import { JobdeskMaster } from './pages/JobdeskMaster';
-import { EmployeeManagement } from './pages/EmployeeManagement';
-import { UserManagement } from './pages/UserManagement';
-import { RolePermission } from './pages/RolePermission';
-import { AnnouncementManagement } from './pages/AnnouncementManagement';
-import { ActivityLogList } from './pages/ActivityLogList';
-import { ScheduleHistory } from './pages/ScheduleHistory';
-import { Reports } from './pages/Reports';
-import { Analytics } from './pages/Analytics';
-import { SettingsProfile } from './pages/SettingsProfile';
+
+// Helper for code-splitting named page exports cleanly
+function lazyNamed<T extends Record<string, any>>(
+  loader: () => Promise<T>,
+  exportName: keyof T
+) {
+  return React.lazy(() =>
+    loader().then((mod) => ({ default: mod[exportName] as React.ComponentType<any> }))
+  );
+}
+
+const Landing = lazyNamed(() => import('./pages/Landing'), 'Landing');
+const Login = lazyNamed(() => import('./pages/Login'), 'Login');
+const Dashboard = lazyNamed(() => import('./pages/Dashboard'), 'Dashboard');
+const ShiftSchedule = lazyNamed(() => import('./pages/ShiftSchedule'), 'ShiftSchedule');
+const JobdeskView = lazyNamed(() => import('./pages/JobdeskView'), 'JobdeskView');
+const AgentDashboard = lazyNamed(() => import('./pages/AgentDashboard'), 'AgentDashboard');
+const RequestsAndLeaves = lazyNamed(() => import('./pages/RequestsAndLeaves'), 'RequestsAndLeaves');
+const ShiftMaster = lazyNamed(() => import('./pages/ShiftMaster'), 'ShiftMaster');
+const JobdeskMaster = lazyNamed(() => import('./pages/JobdeskMaster'), 'JobdeskMaster');
+const EmployeeManagement = lazyNamed(() => import('./pages/EmployeeManagement'), 'EmployeeManagement');
+const UserManagement = lazyNamed(() => import('./pages/UserManagement'), 'UserManagement');
+const RolePermission = lazyNamed(() => import('./pages/RolePermission'), 'RolePermission');
+const AnnouncementManagement = lazyNamed(() => import('./pages/AnnouncementManagement'), 'AnnouncementManagement');
+const ActivityLogList = lazyNamed(() => import('./pages/ActivityLogList'), 'ActivityLogList');
+const ScheduleHistory = lazyNamed(() => import('./pages/ScheduleHistory'), 'ScheduleHistory');
+const Reports = lazyNamed(() => import('./pages/Reports'), 'Reports');
+const Analytics = lazyNamed(() => import('./pages/Analytics'), 'Analytics');
+const SettingsProfile = lazyNamed(() => import('./pages/SettingsProfile'), 'SettingsProfile');
+
+const PageLoader: React.FC = () => (
+  <div className="min-h-[50vh] flex items-center justify-center">
+    <div className="flex flex-col items-center gap-2 text-slate-500 dark:text-gray-400">
+      <div className="w-7 h-7 rounded-full border-2 border-[#F9C900] border-t-transparent animate-spin" />
+      <span className="text-xs font-medium">Memuat halaman...</span>
+    </div>
+  </div>
+);
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode; allowedRoles?: ('Admin' | 'SPV' | 'Employee')[] }> = ({
   children,
@@ -54,10 +74,11 @@ export const App: React.FC = () => {
         <ModalProvider>
           <AuthProvider>
             <ToastProvider>
-              <Routes>
-                {/* Public Dual-View 3D Landing Page & Login Route */}
-                <Route path="/" element={<Landing />} />
-                <Route path="/login" element={<Login />} />
+              <Suspense fallback={<PageLoader />}>
+                <Routes>
+                  {/* Public Dual-View 3D Landing Page & Login Route */}
+                  <Route path="/" element={<Landing />} />
+                  <Route path="/login" element={<Login />} />
 
                 {/* Protected App Routes */}
                 <Route
@@ -161,6 +182,7 @@ export const App: React.FC = () => {
                 {/* Catch all */}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
+              </Suspense>
             </ToastProvider>
           </AuthProvider>
         </ModalProvider>

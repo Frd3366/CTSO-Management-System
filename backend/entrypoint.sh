@@ -26,5 +26,12 @@ EOF
 echo "[CMS Backend] Initializing database schema & initial setup..."
 python3 init_db.py
 
-echo "[CMS Backend] Starting FastAPI production server on port 8001..."
-exec uvicorn app.main:app --host 0.0.0.0 --port 8001
+WORKERS="${UVICORN_WORKERS:-4}"
+LIMIT_CONCURRENCY="${UVICORN_LIMIT_CONCURRENCY:-200}"
+echo "[CMS Backend] Starting FastAPI production server on port ${PORT:-8001} with ${WORKERS} workers..."
+exec uvicorn app.main:app \
+    --host 0.0.0.0 \
+    --port "${PORT:-8001}" \
+    --workers "${WORKERS}" \
+    --limit-concurrency "${LIMIT_CONCURRENCY}" \
+    --timeout-keep-alive 30

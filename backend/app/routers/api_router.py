@@ -1,5 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from typing import Optional
+from urllib.parse import urlparse
 from datetime import datetime
 from ..database import get_db
 from ..models import (
@@ -7,7 +10,7 @@ from ..models import (
     ScheduleHistoryModel, RosterRequestModel, LeaveModel,
     AnnouncementModel, ActivityLogModel, HolidayModel, PermissionModel, UserModel
 )
-from ..security import get_current_user, require_admin, get_password_hash
+from ..security import get_current_user, require_admin, require_admin_or_spv
 from ..schemas import (
     EmployeeCreate, EmployeeUpdate,
     ShiftCreate, ShiftUpdate,
@@ -19,7 +22,10 @@ from ..schemas import (
 
 import re
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
+
+_TELEGRAM_TOKEN_REGEX = re.compile(r"^[0-9]{6,15}:[A-Za-z0-9_-]{20,64}$")
+_ALLOWED_GSHEETS_HOSTS = {"script.google.com", "script.googleusercontent.com"}
 
 def _natural_code_key(code: str):
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", (code or "").strip())]
@@ -48,7 +54,11 @@ def get_employees(db: Session = Depends(get_db)):
     ]
 
 @router.post("/employees")
-def create_employee(req: EmployeeCreate, db: Session = Depends(get_db)):
+def create_employee(
+    req: EmployeeCreate,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     clean_no = (req.employee_no or "").strip()
     clean_name = (req.name or "").strip()
     clean_nickname = (req.nickname or "").strip() or None
@@ -77,7 +87,12 @@ def create_employee(req: EmployeeCreate, db: Session = Depends(get_db)):
     return {"success": True, "data": emp}
 
 @router.put("/employees/{emp_id}")
-def update_employee(emp_id: str, req: EmployeeUpdate, db: Session = Depends(get_db)):
+def update_employee(
+    emp_id: str,
+    req: EmployeeUpdate,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     emp = db.query(EmployeeModel).filter(EmployeeModel.id == emp_id).first()
     if not emp:
         raise HTTPException(status_code=404, detail="Karyawan tidak ditemukan.")
@@ -111,7 +126,11 @@ def update_employee(emp_id: str, req: EmployeeUpdate, db: Session = Depends(get_
     return {"success": True}
 
 @router.delete("/employees/{emp_id}")
-def delete_employee(emp_id: str, db: Session = Depends(get_db)):
+def delete_employee(
+    emp_id: str,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     emp = db.query(EmployeeModel).filter(EmployeeModel.id == emp_id).first()
     if not emp:
         raise HTTPException(status_code=404, detail="Karyawan tidak ditemukan.")
@@ -141,7 +160,11 @@ def get_shifts(db: Session = Depends(get_db)):
     ]
 
 @router.post("/shifts")
-def create_shift(req: ShiftCreate, db: Session = Depends(get_db)):
+def create_shift(
+    req: ShiftCreate,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     exist = db.query(ShiftModel).filter(ShiftModel.code == req.code).first()
     if exist:
         raise HTTPException(status_code=400, detail="Kode Shift sudah ada.")
@@ -152,7 +175,12 @@ def create_shift(req: ShiftCreate, db: Session = Depends(get_db)):
     return {"success": True, "data": shift}
 
 @router.put("/shifts/{shift_id}")
-def update_shift(shift_id: str, req: ShiftUpdate, db: Session = Depends(get_db)):
+def update_shift(
+    shift_id: str,
+    req: ShiftUpdate,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     shift = db.query(ShiftModel).filter(
         (ShiftModel.id == shift_id) | (ShiftModel.code == shift_id)
     ).first()
@@ -167,7 +195,11 @@ def update_shift(shift_id: str, req: ShiftUpdate, db: Session = Depends(get_db))
     return {"success": True, "id": shift.id, "color": shift.color}
 
 @router.delete("/shifts/{shift_id}")
-def delete_shift(shift_id: str, db: Session = Depends(get_db)):
+def delete_shift(
+    shift_id: str,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     shift = db.query(ShiftModel).filter(
         (ShiftModel.id == shift_id) | (ShiftModel.code == shift_id)
     ).first()
@@ -196,7 +228,11 @@ def get_jobdesks(db: Session = Depends(get_db)):
     ]
 
 @router.post("/jobdesks")
-def create_jobdesk(req: JobdeskCreate, db: Session = Depends(get_db)):
+def create_jobdesk(
+    req: JobdeskCreate,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     exist = db.query(JobdeskModel).filter(JobdeskModel.code == req.code).first()
     if exist:
         raise HTTPException(status_code=400, detail="Kode Jobdesk sudah ada.")
@@ -207,7 +243,12 @@ def create_jobdesk(req: JobdeskCreate, db: Session = Depends(get_db)):
     return {"success": True, "data": j}
 
 @router.put("/jobdesks/{jobdesk_id}")
-def update_jobdesk(jobdesk_id: str, req: JobdeskUpdate, db: Session = Depends(get_db)):
+def update_jobdesk(
+    jobdesk_id: str,
+    req: JobdeskUpdate,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     j = db.query(JobdeskModel).filter(
         (JobdeskModel.id == jobdesk_id) | (JobdeskModel.code == jobdesk_id)
     ).first()
@@ -222,7 +263,11 @@ def update_jobdesk(jobdesk_id: str, req: JobdeskUpdate, db: Session = Depends(ge
     return {"success": True, "id": j.id, "color": j.color}
 
 @router.delete("/jobdesks/{jobdesk_id}")
-def delete_jobdesk(jobdesk_id: str, db: Session = Depends(get_db)):
+def delete_jobdesk(
+    jobdesk_id: str,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     j = db.query(JobdeskModel).filter(
         (JobdeskModel.id == jobdesk_id) | (JobdeskModel.code == jobdesk_id)
     ).first()
@@ -236,8 +281,17 @@ def delete_jobdesk(jobdesk_id: str, db: Session = Depends(get_db)):
 # SCHEDULES
 # ==========================================
 @router.get("/schedules")
-def get_schedules(db: Session = Depends(get_db)):
-    items = db.query(ScheduleModel).all()
+def get_schedules(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    q = db.query(ScheduleModel)
+    if start_date:
+        q = q.filter(ScheduleModel.date >= start_date)
+    if end_date:
+        q = q.filter(ScheduleModel.date <= end_date)
+    items = q.all()
     return [
         {
             "id": s.id,
@@ -274,9 +328,14 @@ def _is_off_shift_code(shift_code: str, db: Session) -> bool:
     return False
 
 @router.post("/schedules")
-def create_schedule(req: ScheduleCreate, db: Session = Depends(get_db)):
+def create_schedule(
+    req: ScheduleCreate,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     payload = req.dict(exclude_none=True)
-    if _is_off_shift_code(payload.get("shift_code", ""), db):
+    is_off = _is_off_shift_code(payload.get("shift_code", ""), db)
+    if is_off:
         payload["location"] = None
         payload["jobdesk_code"] = None
 
@@ -299,8 +358,8 @@ def create_schedule(req: ScheduleCreate, db: Session = Depends(get_db)):
         exist.employee_name = req.employee_name or exist.employee_name
         exist.employee_code = req.employee_code or exist.employee_code
         exist.shift_code = req.shift_code
-        exist.jobdesk_code = None if _is_off_shift_code(req.shift_code, db) else (req.jobdesk_code or None)
-        exist.location = None if _is_off_shift_code(req.shift_code, db) else (req.location or None)
+        exist.jobdesk_code = None if is_off else (req.jobdesk_code or None)
+        exist.location = None if is_off else (req.location or None)
         exist.agent = req.agent or None
         exist.publication_status = req.publication_status or exist.publication_status
         if req.note is not None:
@@ -312,16 +371,42 @@ def create_schedule(req: ScheduleCreate, db: Session = Depends(get_db)):
 
     sched = ScheduleModel(**payload)
     db.add(sched)
-    db.commit()
-    db.refresh(sched)
-    return {"success": True, "data": sched}
+    try:
+        db.commit()
+        db.refresh(sched)
+        return {"success": True, "data": sched}
+    except IntegrityError:
+        db.rollback()
+        # Handle concurrent insert for the same (employee_id, date) cleanly
+        exist = db.query(ScheduleModel).filter(
+            ScheduleModel.employee_id == req.employee_id,
+            ScheduleModel.date == req.date
+        ).first()
+        if not exist:
+            raise HTTPException(status_code=409, detail="Konflik jadwal bersamaan. Silakan coba lagi.")
+        exist.shift_code = req.shift_code
+        exist.jobdesk_code = None if is_off else (req.jobdesk_code or None)
+        exist.location = None if is_off else (req.location or None)
+        exist.agent = req.agent or None
+        exist.publication_status = req.publication_status or exist.publication_status
+        if req.note is not None:
+            exist.note = req.note
+        exist.updated_at = datetime.utcnow()
+        db.commit()
+        db.refresh(exist)
+        return {"success": True, "data": exist}
 
 @router.put("/schedules/{sched_id}")
-def update_schedule(sched_id: str, req: ScheduleUpdate, db: Session = Depends(get_db)):
+def update_schedule(
+    sched_id: str,
+    req: ScheduleUpdate,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     sched = db.query(ScheduleModel).filter(ScheduleModel.id == sched_id).first()
     if not sched:
         raise HTTPException(status_code=404, detail="Jadwal tidak ditemukan.")
-    
+
     data = req.dict(exclude_unset=True)
     if "shift_code" in data:
         sched.shift_code = data["shift_code"]
@@ -353,7 +438,11 @@ def update_schedule(sched_id: str, req: ScheduleUpdate, db: Session = Depends(ge
     return {"success": True}
 
 @router.delete("/schedules/{sched_id}")
-def delete_schedule(sched_id: str, db: Session = Depends(get_db)):
+def delete_schedule(
+    sched_id: str,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     sched = db.query(ScheduleModel).filter(ScheduleModel.id == sched_id).first()
     if not sched:
         raise HTTPException(status_code=404, detail="Jadwal tidak ditemukan.")
@@ -362,7 +451,11 @@ def delete_schedule(sched_id: str, db: Session = Depends(get_db)):
     return {"success": True}
 
 @router.post("/schedules/publish-all")
-def publish_schedules(date_str: str = None, db: Session = Depends(get_db)):
+def publish_schedules(
+    date_str: str = None,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     q = db.query(ScheduleModel).filter(ScheduleModel.publication_status == "Draft")
     if date_str:
         q = q.filter(ScheduleModel.date == date_str)
@@ -428,12 +521,24 @@ def create_request(req: RosterRequestCreate, db: Session = Depends(get_db)):
     return {"success": True, "data": r}
 
 @router.put("/requests/{req_id}/status")
-def update_request_status(req_id: str, payload: dict = None, status: str = None, db: Session = Depends(get_db)):
+def update_request_status(
+    req_id: str,
+    payload: dict = None,
+    status: str = None,
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user)
+):
     r = db.query(RosterRequestModel).filter(RosterRequestModel.id == req_id).first()
     if not r:
         raise HTTPException(status_code=404, detail="Request tidak ditemukan.")
-    next_status = (payload or {}).get("status") if isinstance(payload, dict) else None
-    r.status = next_status or status or r.status
+    next_status = ((payload or {}).get("status") if isinstance(payload, dict) else None) or status
+    is_manager = current_user.role in ("Admin", "SPV", "Administrator")
+    if not is_manager:
+        # Non-managers may only cancel their own request or respond as replacement
+        is_owner = current_user.employee_id in (r.requester_employee_id, r.replacement_employee_id)
+        if not is_owner or next_status not in ("Cancelled", "Pending Approval", "Rejected"):
+            raise HTTPException(status_code=403, detail="Hanya Admin atau SPV yang dapat menyetujui/mengubah status request.")
+    r.status = next_status or r.status
     db.commit()
     return {"success": True}
 
@@ -461,6 +566,7 @@ def get_leaves(db: Session = Depends(get_db)):
 @router.post("/leaves")
 def create_leave(req: LeaveCreate, db: Session = Depends(get_db)):
     data = {k: v for k, v in req.dict().items() if v is not None}
+    data["status"] = "Pending"
     l = LeaveModel(**data)
     db.add(l)
     db.commit()
@@ -468,12 +574,22 @@ def create_leave(req: LeaveCreate, db: Session = Depends(get_db)):
     return {"success": True, "data": l}
 
 @router.put("/leaves/{leave_id}/status")
-def update_leave_status(leave_id: str, payload: dict = None, status: str = None, db: Session = Depends(get_db)):
+def update_leave_status(
+    leave_id: str,
+    payload: dict = None,
+    status: str = None,
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user)
+):
     l = db.query(LeaveModel).filter(LeaveModel.id == leave_id).first()
     if not l:
         raise HTTPException(status_code=404, detail="Leave tidak ditemukan.")
-    next_status = (payload or {}).get("status") if isinstance(payload, dict) else None
-    l.status = next_status or status or l.status
+    next_status = ((payload or {}).get("status") if isinstance(payload, dict) else None) or status
+    is_manager = current_user.role in ("Admin", "SPV", "Administrator")
+    if not is_manager:
+        if current_user.employee_id != l.employee_id or next_status != "Cancelled":
+            raise HTTPException(status_code=403, detail="Hanya Admin atau SPV yang dapat menyetujui/menolak cuti.")
+    l.status = next_status or l.status
     db.commit()
     return {"success": True}
 
@@ -500,7 +616,11 @@ def get_announcements(db: Session = Depends(get_db)):
     ]
 
 @router.post("/announcements")
-def create_announcement(req: AnnouncementCreate, db: Session = Depends(get_db)):
+def create_announcement(
+    req: AnnouncementCreate,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     payload = req.dict(exclude_none=True)
     if payload.get("id"):
         exist = db.query(AnnouncementModel).filter(AnnouncementModel.id == payload["id"]).first()
@@ -520,7 +640,12 @@ def create_announcement(req: AnnouncementCreate, db: Session = Depends(get_db)):
     return {"success": True, "data": a}
 
 @router.put("/announcements/{ann_id}")
-def update_announcement(ann_id: str, req: AnnouncementUpdate, db: Session = Depends(get_db)):
+def update_announcement(
+    ann_id: str,
+    req: AnnouncementUpdate,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     a = db.query(AnnouncementModel).filter(AnnouncementModel.id == ann_id).first()
     if not a:
         raise HTTPException(status_code=404, detail="Pengumuman tidak ditemukan.")
@@ -551,7 +676,11 @@ def update_announcement(ann_id: str, req: AnnouncementUpdate, db: Session = Depe
     }
 
 @router.delete("/announcements/{ann_id}")
-def delete_announcement(ann_id: str, db: Session = Depends(get_db)):
+def delete_announcement(
+    ann_id: str,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     a = db.query(AnnouncementModel).filter(AnnouncementModel.id == ann_id).first()
     if not a:
         raise HTTPException(status_code=404, detail="Pengumuman tidak ditemukan.")
@@ -595,7 +724,11 @@ def get_holidays(db: Session = Depends(get_db)):
     return {h.date: h.name for h in items}
 
 @router.post("/holidays")
-def save_holiday(req: HolidayCreate, db: Session = Depends(get_db)):
+def save_holiday(
+    req: HolidayCreate,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     exist = db.query(HolidayModel).filter(HolidayModel.date == req.date).first()
     if exist:
         exist.name = req.name
@@ -606,7 +739,11 @@ def save_holiday(req: HolidayCreate, db: Session = Depends(get_db)):
     return {"success": True}
 
 @router.delete("/holidays/{date_str}")
-def delete_holiday(date_str: str, db: Session = Depends(get_db)):
+def delete_holiday(
+    date_str: str,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     h = db.query(HolidayModel).filter(HolidayModel.date == date_str).first()
     if h:
         db.delete(h)
@@ -618,12 +755,21 @@ def delete_holiday(date_str: str, db: Session = Depends(get_db)):
 # ==========================================
 @router.get("/permissions")
 def get_permissions(db: Session = Depends(get_db)):
-    items = db.query(PermissionModel).all()
+    items = db.query(PermissionModel).filter(
+        PermissionModel.role.notin_(["telegram_config", "gsheets_config"])
+    ).all()
     return {p.role: p.permissions_json for p in items}
 
 @router.put("/permissions/{role}")
-def update_permission(role: str, data: dict, db: Session = Depends(get_db)):
+def update_permission(
+    role: str,
+    data: dict,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin)
+):
     import json
+    if role in ("telegram_config", "gsheets_config"):
+        raise HTTPException(status_code=400, detail="Gunakan endpoint konfigurasi khusus untuk pengaturan ini.")
     p = db.query(PermissionModel).filter(PermissionModel.role == role).first()
     if p:
         p.permissions_json = json.dumps(data)
@@ -790,36 +936,18 @@ def pull_all_data(db: Session = Depends(get_db)):
     }
 
 @router.post("/sync/push")
-def push_all_data(payload: dict, db: Session = Depends(get_db), current_user: UserModel = Depends(get_current_user)):
-    # 0. Sync Users
-    if "users" in payload and isinstance(payload["users"], list):
-        for u_data in payload["users"]:
-            u_email = (u_data.get("email") or "").strip().lower()
-            if not u_email:
-                continue
-            exist_u = db.query(UserModel).filter(UserModel.email == u_email).first()
-            if exist_u:
-                exist_u.name = u_data.get("name", exist_u.name)
-                exist_u.role = u_data.get("role", exist_u.role)
-                if u_data.get("employeeId"):
-                    exist_u.employee_id = u_data.get("employeeId")
-            else:
-                raw_pwd = u_data.get("password") or "admin"
-                new_u = UserModel(
-                    id=u_data.get("id"),
-                    email=u_email,
-                    name=u_data.get("name", "User"),
-                    password_hash=get_password_hash(raw_pwd),
-                    role=u_data.get("role", "Employee"),
-                    employee_id=u_data.get("employeeId") or u_data.get("userId")
-                )
-                db.add(new_u)
+def push_all_data(
+    payload: dict,
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(require_admin_or_spv)
+):
+    # Note: User accounts & roles must be managed via /api/auth/users, never mutated via bulk sync.
 
-    # 1. Sync Employees & Auto Provision Users
+    # 1. Sync Employees
     if "employees" in payload and isinstance(payload["employees"], list):
         for emp_data in payload["employees"]:
             exist = db.query(EmployeeModel).filter(
-                (EmployeeModel.id == emp_data.get("id")) | 
+                (EmployeeModel.id == emp_data.get("id")) |
                 (EmployeeModel.employee_no == emp_data.get("employeeNo"))
             ).first()
             emp_email = (emp_data.get("email") or "").strip().lower()
@@ -851,18 +979,6 @@ def push_all_data(payload: dict, db: Session = Depends(get_db), current_user: Us
                     phone=emp_data.get("phone")
                 )
                 db.add(new_emp)
-
-            # Auto-provision user account for this employee if email is provided
-            if emp_email:
-                user_match = db.query(UserModel).filter(UserModel.email == emp_email).first()
-                if not user_match:
-                    db.add(UserModel(
-                        email=emp_email,
-                        name=emp_data.get("name", "Employee"),
-                        password_hash=get_password_hash("admin"),
-                        role="SPV" if any(k in (emp_data.get("role") or "").upper() for k in ["SPV", "SUPERVISOR", "LEAD"]) else "Employee",
-                        employee_id=emp_data.get("employeeNo")
-                    ))
 
     # 2. Sync Shifts
     if "shifts" in payload and isinstance(payload["shifts"], list):
@@ -1003,13 +1119,8 @@ def get_telegram_config(db: Session = Depends(get_db), current_user: UserModel =
     return cfg
 
 @router.post("/telegram/config")
-def save_telegram_config(data: dict, db: Session = Depends(get_db), current_user: UserModel = Depends(get_current_user)):
+def save_telegram_config(data: dict, db: Session = Depends(get_db), current_user: UserModel = Depends(require_admin_or_spv)):
     import json
-    if current_user.role not in ("Admin", "SPV", "Administrator"):
-        raise HTTPException(
-            status_code=403,
-            detail="Akses ditolak: Pengaturan Telegram hanya untuk Admin atau SPV."
-        )
     p = db.query(PermissionModel).filter(PermissionModel.role == "telegram_config").first()
     if p:
         p.permissions_json = json.dumps(data)
@@ -1024,12 +1135,13 @@ def send_telegram(payload: dict, db: Session = Depends(get_db), current_user: Us
     import urllib.request
     import json
 
-    bot_token = (payload.get("botToken") or "").strip()
-    chat_id = (payload.get("chatId") or "").strip()
     text = (payload.get("text") or "").strip()
-
     if not text:
         raise HTTPException(status_code=400, detail="Teks notifikasi wajib diisi.")
+
+    is_manager = current_user.role in ("Admin", "SPV", "Administrator")
+    bot_token = (payload.get("botToken") or "").strip() if is_manager else ""
+    chat_id = (payload.get("chatId") or "").strip() if is_manager else ""
 
     # Load shared server-side Telegram config so ALL employee accounts can trigger alerts cleanly
     if not bot_token or not chat_id:
@@ -1048,6 +1160,9 @@ def send_telegram(payload: dict, db: Session = Depends(get_db), current_user: Us
     if not bot_token or not chat_id:
         return {"success": False, "error": "Bot Token atau Chat ID Telegram belum dikonfigurasi."}
 
+    if not _TELEGRAM_TOKEN_REGEX.match(bot_token):
+        raise HTTPException(status_code=400, detail="Format Bot Token Telegram tidak valid.")
+
     url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
     body = json.dumps({"chat_id": chat_id, "text": text, "parse_mode": "HTML"}).encode("utf-8")
     req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
@@ -1063,7 +1178,10 @@ def send_telegram(payload: dict, db: Session = Depends(get_db), current_user: Us
 # GOOGLE SHEETS AUTO-BACKUP
 # ==========================================
 @router.get("/gsheets/config")
-def get_gsheets_config(db: Session = Depends(get_db)):
+def get_gsheets_config(
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     import json
     p = db.query(PermissionModel).filter(PermissionModel.role == "gsheets_config").first()
     if p:
@@ -1080,8 +1198,20 @@ def get_gsheets_config(db: Session = Depends(get_db)):
     }
 
 @router.post("/gsheets/config")
-def save_gsheets_config(data: dict, db: Session = Depends(get_db)):
+def save_gsheets_config(
+    data: dict,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv)
+):
     import json
+    script_url = (data.get("scriptUrl") or "").strip()
+    if script_url:
+        parsed = urlparse(script_url)
+        if parsed.scheme != "https" or (parsed.hostname or "").lower() not in _ALLOWED_GSHEETS_HOSTS:
+            raise HTTPException(
+                status_code=400,
+                detail="scriptUrl harus menggunakan HTTPS dengan domain resmi Google Apps Script (script.google.com)."
+            )
     p = db.query(PermissionModel).filter(PermissionModel.role == "gsheets_config").first()
     if p:
         p.permissions_json = json.dumps(data)
@@ -1092,7 +1222,10 @@ def save_gsheets_config(data: dict, db: Session = Depends(get_db)):
     return {"success": True}
 
 @router.post("/gsheets/backup")
-def execute_gsheets_backup(data: dict):
+def execute_gsheets_backup(
+    data: dict,
+    _: UserModel = Depends(require_admin_or_spv)
+):
     import urllib.request
     import json
 
@@ -1101,6 +1234,13 @@ def execute_gsheets_backup(data: dict):
 
     if not script_url:
         raise HTTPException(status_code=400, detail="scriptUrl wajib diisi.")
+
+    parsed = urlparse(script_url)
+    if parsed.scheme != "https" or (parsed.hostname or "").lower() not in _ALLOWED_GSHEETS_HOSTS:
+        raise HTTPException(
+            status_code=400,
+            detail="scriptUrl harus menggunakan HTTPS dengan domain resmi Google Apps Script (script.google.com)."
+        )
 
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(script_url, data=body, headers={"Content-Type": "application/json"})
