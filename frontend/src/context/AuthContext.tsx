@@ -128,7 +128,7 @@ interface AuthContextType {
   // User Management & Registration
   users: User[];
   addUser: (user: Partial<User> & { password?: string }) => User;
-  updateUser: (id: string, user: Partial<User>) => void;
+  updateUser: (id: string, user: Partial<User>) => Promise<{ success: boolean; error?: string }>;
   deleteUser: (id: string) => boolean;
   register: (
     name: string,
@@ -707,7 +707,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const updateUser = useCallback(
-    (id: string, updatedData: Partial<User>) => {
+    async (id: string, updatedData: Partial<User>): Promise<{ success: boolean; error?: string }> => {
       const prevUser = users.find((u) => u.id === id);
       setUsers((prev) =>
         prev.map((u) => (u.id === id ? { ...u, ...updatedData } : u))
@@ -723,7 +723,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const prevEmailLower = (prevUser?.email || '').trim().toLowerCase();
       const linkedEmp = employees.find(
         (e) =>
-          (targetEmpId && e.id === targetEmpId) ||
+          (targetEmpId && (e.id === targetEmpId || e.employeeNo === targetEmpId)) ||
           (prevEmailLower && (e.email || '').trim().toLowerCase() === prevEmailLower)
       );
 
@@ -766,15 +766,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (updatedData.password) {
-        apiClient.isBackendAvailable().then((isUp) => {
-          if (isUp) {
-            apiClient.put(`/auth/users/${id}/password`, {
-              new_password: updatedData.password
-            }).catch((e) => console.warn('Failed to update password on backend', e));
+        const isUp = await apiClient.isBackendAvailable(true);
+        if (isUp) {
+          const token = localStorage.getItem('ctso_cms_token');
+          if (!token) {
+            return {
+              success: false,
+              error: 'Sesi login Admin tidak memiliki token server. Silakan Logout lalu Login ulang sebagai Admin.'
+            };
           }
-        });
+          const res = await apiClient.put<{ success: boolean; user?: { id: string; email: string } }>(
+            `/auth/users/${id}/password`,
+            {
+              new_password: updatedData.password,
+              email: (updatedData.email || prevUser?.email || '').trim().toLowerCase() || undefined,
+              name: (updatedData.name || prevUser?.name || '').trim() || undefined,
+              role: updatedData.role || prevUser?.role || 'Employee',
+              employee_id: updatedData.userId || prevUser?.userId || linkedEmp?.employeeNo || undefined
+            }
+          );
+          if (!res.success) {
+            return {
+              success: false,
+              error: res.error || 'Gagal memperbarui password di server.'
+            };
+          }
+          const backendId = res.data?.user?.id;
+          if (backendId && backendId !== id) {
+            setUsers((prev) =>
+              prev.map((u) => (u.id === id ? { ...u, id: backendId } : u))
+            );
+          }
+        }
       }
       addActivityLog('UPDATE_USER', 'auth', `Data akun ID ${id} diperbarui`);
+      return { success: true };
     },
     [users, employees, addActivityLog]
   );

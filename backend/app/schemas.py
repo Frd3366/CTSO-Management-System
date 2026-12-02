@@ -9,6 +9,10 @@ class LoginRequest(BaseModel):
 
 class PasswordUpdate(BaseModel):
     new_password: str
+    email: Optional[str] = None
+    name: Optional[str] = None
+    role: Optional[str] = None
+    employee_id: Optional[str] = None
 
 class TokenResponse(BaseModel):
     access_token: str

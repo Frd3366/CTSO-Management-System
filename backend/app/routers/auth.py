@@ -29,21 +29,21 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
     # 1. Direct email match or admin alias
     user = None
     if clean_lower in ["admin", "ctso-admin", "administrator"]:
-        user = db.query(UserModel).filter(UserModel.email == "admin@ctso.net").first()
+        user = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == "admin@ctso.net").first()
     else:
-        user = db.query(UserModel).filter(UserModel.email.ilike(clean_lower)).first()
+        user = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == clean_lower).first()
 
     # 2. If not found by email, lookup via EmployeeModel (by employee_no or id)
     emp = None
     if not user:
         emp = db.query(EmployeeModel).filter(
-            (EmployeeModel.employee_no.ilike(clean_input)) |
+            (func.lower(func.trim(EmployeeModel.employee_no)) == clean_lower) |
             (EmployeeModel.id == clean_input)
         ).first()
 
         if emp:
             if emp.email:
-                user = db.query(UserModel).filter(UserModel.email.ilike(emp.email.strip().lower())).first()
+                user = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == emp.email.strip().lower()).first()
             if not user:
                 user = db.query(UserModel).filter(
                     (UserModel.employee_id == emp.id) |
@@ -246,16 +246,44 @@ def update_user_password(
     db: Session = Depends(get_db),
     current_user: UserModel = Depends(get_current_user)
 ):
-    if current_user.role != "Admin" and current_user.id != user_id:
+    is_admin = current_user.role in ("Admin", "Administrator")
+    if not is_admin and current_user.id != user_id:
         raise HTTPException(status_code=403, detail="Tidak memiliki izin untuk mengubah password pengguna ini.")
-    user = db.query(UserModel).filter(UserModel.id == user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User tidak ditemukan.")
     if not req.new_password or len(req.new_password) < 8:
         raise HTTPException(status_code=400, detail="Kata sandi baru minimal 8 karakter.")
+
+    user = db.query(UserModel).filter(UserModel.id == user_id).first()
+    clean_email = (req.email or "").strip().lower()
+    if not user and clean_email:
+        user = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == clean_email).first()
+
+    if not user:
+        if is_admin and clean_email:
+            safe_role = req.role if req.role in ("Admin", "SPV", "Employee") else "Employee"
+            user = UserModel(
+                email=clean_email,
+                name=(req.name or clean_email.split("@")[0]).strip(),
+                password_hash=get_password_hash(req.new_password),
+                role=safe_role,
+                employee_id=req.employee_id
+            )
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+            return {
+                "success": True,
+                "message": "Akun dibuat dan password berhasil disimpan.",
+                "user": {"id": user.id, "email": user.email}
+            }
+        raise HTTPException(status_code=404, detail="User tidak ditemukan di database server.")
+
     user.password_hash = get_password_hash(req.new_password)
     db.commit()
-    return {"success": True, "message": "Password berhasil diperbarui."}
+    return {
+        "success": True,
+        "message": "Password berhasil diperbarui.",
+        "user": {"id": user.id, "email": user.email}
+    }
 
 @router.delete("/users/{user_id}")
 def delete_user(user_id: str, db: Session = Depends(get_db), admin: UserModel = Depends(require_admin)):

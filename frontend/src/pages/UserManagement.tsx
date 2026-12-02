@@ -370,46 +370,61 @@ export const UserManagement: React.FC = () => {
     setIsEditModalOpen(false);
   };
 
-  const handleResetPassword = () => {
+  const handleResetPassword = async () => {
     if (!selectedAccount) return;
     if (!newPassword || newPassword.length < 8) {
       showToast('Kata sandi baru minimal 8 karakter.', 'error');
       return;
     }
-    updateUser(selectedAccount.id, { password: newPassword });
-    showToast(`Password akun ${selectedAccount.name} berhasil diperbarui.`, 'success');
+    const result = await updateUser(selectedAccount.id, { password: newPassword });
+    if (!result.success) {
+      showToast(result.error || 'Gagal mereset password di server.', 'error');
+      return;
+    }
+    showToast(`Password akun ${selectedAccount.name} berhasil direset.`, 'success');
     setIsResetModalOpen(false);
   };
 
-  const handleSyncEmployees = () => {
+  const handleSyncEmployees = async () => {
+    const serverUsers = await apiClient.get<any[]>('/auth/users', []);
+    const serverEmails = new Set(
+      (Array.isArray(serverUsers) ? serverUsers : [])
+        .map((u) => (u.email || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+
     let syncedCount = 0;
-    employees.forEach((emp) => {
+    for (const emp of employees) {
+      const empEmailLower = (emp.email || '').trim().toLowerCase();
       const match = accounts.find(
         (a) =>
           (a.employeeId && a.employeeId === emp.id) ||
-          a.email.toLowerCase() === emp.email.toLowerCase() ||
+          (empEmailLower && (a.email || '').toLowerCase() === empEmailLower) ||
           a.userId === emp.employeeNo
       );
-      if (!match) {
+      const missingOnServer = empEmailLower && serverUsers.length > 0 && !serverEmails.has(empEmailLower);
+
+      if (!match || missingOnServer) {
         addUser({
+          id: match?.id,
           employeeId: emp.id,
           name: emp.name,
           email: emp.email,
           userId: emp.employeeNo,
           role: emp.role || 'Employee',
           status: emp.status || 'active',
-          password: 'admin123',
+          password: 'ctsogx123',
           phone: emp.phone,
           department: emp.teamName
         });
         syncedCount++;
       } else if (!match.employeeId || match.userId !== emp.employeeNo) {
-        updateUser(match.id, { employeeId: emp.id, userId: emp.employeeNo });
+        await updateUser(match.id, { employeeId: emp.id, userId: emp.employeeNo });
         syncedCount++;
       }
-    });
+    }
     if (syncedCount > 0) {
-      showToast(`Berhasil menyinkronkan ${syncedCount} akun dengan karyawan.`, 'success');
+      showToast(`Berhasil menyinkronkan ${syncedCount} akun dengan karyawan (password default: ctsogx123).`, 'success');
     } else {
       showToast('Seluruh data akun pengguna dan karyawan sudah sinkron.', 'info');
     }
