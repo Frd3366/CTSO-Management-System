@@ -765,13 +765,13 @@ export const AgentDashboard: React.FC = () => {
                                   </div>
                                 ) : assignment.jobdeskCode ? (
                                   <div
-                                    className="py-2 px-2 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50/80 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 flex flex-col items-center justify-center text-center transition-all"
+                                    className="py-2 px-2 rounded-xl border border-dashed border-slate-300/75 dark:border-white/15 bg-slate-50/55 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 opacity-65 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex flex-col items-center justify-center text-center transition-all"
                                     title={`${assignment.shiftCode} - ${assignment.jobdeskCode}. Klik untuk alokasi Agent`}
                                   >
                                     <div className="font-mono font-black text-[10px] uppercase tracking-tight whitespace-nowrap">
                                       {assignment.shiftCode} - {assignment.jobdeskCode}
                                     </div>
-                                    <div className="mt-1 px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[9px] font-bold flex items-center gap-1 shadow-2xs">
+                                    <div className="mt-1 px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[9px] font-bold flex items-center gap-1">
                                       <Plus className="w-2.5 h-2.5" />
                                       <span>Isi Agent</span>
                                     </div>
