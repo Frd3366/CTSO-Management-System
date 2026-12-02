@@ -15,6 +15,7 @@ import {
 } from '../../types';
 import {
   getAgentPillStyle,
+  getJobdeskBadgeStyle,
   getShiftBadgeStyle,
   isOffShiftCode
 } from '../../utils/codeStyles';
@@ -480,17 +481,31 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/25 flex-wrap">
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono shadow-2xs ${getShiftBadgeStyle(item.shiftCode).badge}`}
-                            >
-                              {item.shiftCode}
-                            </span>
+                          <div className="grid grid-cols-3 items-center gap-1 pt-1.5 border-t border-white/25">
+                            <div className="justify-self-start">
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono shadow-2xs ${getShiftBadgeStyle(item.shiftCode).badge}`}
+                              >
+                                {item.shiftCode}
+                              </span>
+                            </div>
 
-                            <span className="inline-flex items-center gap-1 text-[10px] font-mono text-white/95">
-                              <MapPin className="w-3 h-3 text-white/85 shrink-0" aria-hidden="true" />
-                              <span>{loc}</span>
-                            </span>
+                            <div className="justify-self-center">
+                              {item.jobdeskCode && (
+                                <span
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-black font-mono shadow-2xs ${getJobdeskBadgeStyle(item.jobdeskCode).badge}`}
+                                >
+                                  {item.jobdeskCode}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="justify-self-end min-w-0">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-mono text-white/95 truncate">
+                                <MapPin className="w-3 h-3 text-white/85 shrink-0" aria-hidden="true" />
+                                <span className="truncate">{loc}</span>
+                              </span>
+                            </div>
                           </div>
                         </button>
                       );
@@ -556,17 +571,31 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200/70 dark:border-white/10 flex-wrap">
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${getShiftBadgeStyle(item.shiftCode).badge}`}
-                        >
-                          {item.shiftCode}
-                        </span>
+                      <div className="grid grid-cols-3 items-center gap-1 pt-1.5 border-t border-slate-200/70 dark:border-white/10">
+                        <div className="justify-self-start">
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${getShiftBadgeStyle(item.shiftCode).badge}`}
+                          >
+                            {item.shiftCode}
+                          </span>
+                        </div>
 
-                        <span className="inline-flex items-center gap-1 text-[10px] font-mono text-slate-500 dark:text-gray-400">
-                          <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
-                          <span>{loc}</span>
-                        </span>
+                        <div className="justify-self-center">
+                          {item.jobdeskCode && (
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-black font-mono ${getJobdeskBadgeStyle(item.jobdeskCode).badge}`}
+                            >
+                              {item.jobdeskCode}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="justify-self-end min-w-0">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-mono text-slate-500 dark:text-gray-400 truncate">
+                            <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{loc}</span>
+                          </span>
+                        </div>
                       </div>
                     </button>
                   );

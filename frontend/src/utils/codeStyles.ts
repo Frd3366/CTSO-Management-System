@@ -360,7 +360,7 @@ export const getAgentPillStyle = (agentName: string): AgentColorStyle => {
   const palettes: AgentColorStyle[] = [
     { bg: 'bg-emerald-600 text-white', dot: 'bg-emerald-200', border: 'border-emerald-400' },
     { bg: 'bg-purple-600 text-white', dot: 'bg-purple-200', border: 'border-purple-400' },
-    { bg: 'bg-amber-500 text-slate-950 font-black', dot: 'bg-amber-200', border: 'border-amber-600' },
+    { bg: 'bg-amber-500 text-white', dot: 'bg-amber-200', border: 'border-amber-600' },
     { bg: 'bg-rose-600 text-white', dot: 'bg-rose-200', border: 'border-rose-400' },
     { bg: 'bg-cyan-600 text-white', dot: 'bg-cyan-200', border: 'border-cyan-400' },
     { bg: 'bg-indigo-600 text-white', dot: 'bg-indigo-200', border: 'border-indigo-400' },

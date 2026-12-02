@@ -763,18 +763,25 @@ export const AgentDashboard: React.FC = () => {
                                       {assignment.shiftCode}
                                     </span>
                                   </div>
-                                ) : (
+                                ) : assignment.jobdeskCode ? (
                                   <div
                                     className="py-2 px-2 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50/80 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 flex flex-col items-center justify-center text-center transition-all"
-                                    title={`Jobdesk: ${assignment.jobdeskCode || '-'} (Shift: ${assignment.shiftCode}). Klik untuk alokasi Agent`}
+                                    title={`${assignment.shiftCode} - ${assignment.jobdeskCode}. Klik untuk alokasi Agent`}
                                   >
-                                    <div className="font-mono font-black text-[10px] uppercase tracking-tight">
-                                      {assignment.jobdeskCode || '-'}
+                                    <div className="font-mono font-black text-[10px] uppercase tracking-tight whitespace-nowrap">
+                                      {assignment.shiftCode} - {assignment.jobdeskCode}
                                     </div>
                                     <div className="mt-1 px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[9px] font-bold flex items-center gap-1 shadow-2xs">
                                       <Plus className="w-2.5 h-2.5" />
                                       <span>Isi Agent</span>
                                     </div>
+                                  </div>
+                                ) : (
+                                  <div
+                                    className="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-xs flex items-center justify-center mx-auto transition-all"
+                                    title="Belum ada Jobdesk"
+                                  >
+                                    +
                                   </div>
                                 )
                               ) : isSunday || hasHoliday ? (
