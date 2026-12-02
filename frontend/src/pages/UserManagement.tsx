@@ -127,6 +127,24 @@ export const UserManagement: React.FC = () => {
 
   const isAdmin = currentUser?.role === 'Admin';
 
+  const findLinkedEmployee = (acc: User): EmployeeItem | undefined => {
+    return employees.find(
+      (e) =>
+        (acc.employeeId && e.id === acc.employeeId) ||
+        (e.email && acc.email && e.email.trim().toLowerCase() === acc.email.trim().toLowerCase()) ||
+        (e.name && acc.name && e.name.trim().toLowerCase() === acc.name.trim().toLowerCase())
+    );
+  };
+
+  const getDisplayEmployeeId = (acc: User): string => {
+    const linked = findLinkedEmployee(acc);
+    return linked?.employeeNo || acc.userId;
+  };
+
+  const getNextEmployeeId = (): string => {
+    return `CTSO-${String(employees.length + 101).padStart(4, '0')}`;
+  };
+
   const filteredAccounts = accounts.filter((a) => {
     if (roleFilter !== 'All' && a.role !== roleFilter) return false;
     if (searchTerm.trim()) {
@@ -134,7 +152,7 @@ export const UserManagement: React.FC = () => {
       return (
         a.name.toLowerCase().includes(q) ||
         a.email.toLowerCase().includes(q) ||
-        a.userId.toLowerCase().includes(q)
+        getDisplayEmployeeId(a).toLowerCase().includes(q)
       );
     }
     return true;
@@ -145,10 +163,9 @@ export const UserManagement: React.FC = () => {
       showToast('Akses ditolak: Hanya Admin yang dapat mengelola akun pengguna.', 'error');
       return;
     }
-    const randId = `CTSO-${Math.floor(1000 + Math.random() * 9000)}`;
     setFormName('');
     setFormEmail('');
-    setFormUserId(randId);
+    setFormUserId(getNextEmployeeId());
     setFormPassword('admin123');
     setFormRole('Employee');
     setFormStatus('active');
@@ -194,11 +211,13 @@ export const UserManagement: React.FC = () => {
         .substring(0, 2)
         .toUpperCase();
 
+      const resolvedEmployeeNo = formUserId.trim() || getNextEmployeeId();
+
       if (autoCreateEmployee) {
         empId = `emp_${Date.now()}`;
         const newEmp: EmployeeItem = {
           id: empId,
-          employeeNo: formUserId.trim() || `CTSO-${Math.floor(1000 + Math.random() * 9000)}`,
+          employeeNo: resolvedEmployeeNo,
           name: formName.trim(),
           level: formRole === 'Admin' ? 'Head' : formRole === 'SPV' ? 'SPV' : 'Junior',
           email: cleanEmail,
@@ -216,7 +235,7 @@ export const UserManagement: React.FC = () => {
       addUser({
         name: formName.trim(),
         email: cleanEmail,
-        userId: formUserId.trim() || `CTSO-${Math.floor(1000 + Math.random() * 9000)}`,
+        userId: resolvedEmployeeNo,
         role: formRole,
         status: formStatus,
         password: formPassword || 'admin',
@@ -258,7 +277,7 @@ export const UserManagement: React.FC = () => {
     setSelectedAccount(acc);
     setEditName(acc.name);
     setEditEmail(acc.email);
-    setEditUserId(acc.userId);
+    setEditUserId(getDisplayEmployeeId(acc));
     setEditRole(acc.role);
     setEditStatus(acc.status);
     setIsEditModalOpen(true);
@@ -303,19 +322,23 @@ export const UserManagement: React.FC = () => {
       return;
     }
 
+    const linkedEmp = findLinkedEmployee(selectedAccount);
+    const finalEmployeeId = editUserId.trim() || linkedEmp?.employeeNo || selectedAccount.userId;
+
     updateUser(selectedAccount.id, {
       name: editName.trim(),
       email: cleanEmail,
-      userId: editUserId.trim() || selectedAccount.userId,
+      userId: finalEmployeeId,
+      employeeId: linkedEmp?.id || selectedAccount.employeeId,
       role: editRole,
       status: editStatus
     });
 
-    if (selectedAccount.employeeId) {
-      updateEmployee(selectedAccount.employeeId, {
+    if (linkedEmp) {
+      updateEmployee(linkedEmp.id, {
         name: editName.trim(),
         email: cleanEmail,
-        employeeNo: editUserId.trim() || selectedAccount.userId,
+        employeeNo: finalEmployeeId,
         role: editRole,
         status: editStatus
       });
@@ -336,7 +359,10 @@ export const UserManagement: React.FC = () => {
     let syncedCount = 0;
     employees.forEach((emp) => {
       const match = accounts.find(
-        (a) => a.email.toLowerCase() === emp.email.toLowerCase() || a.userId === emp.employeeNo
+        (a) =>
+          (a.employeeId && a.employeeId === emp.id) ||
+          a.email.toLowerCase() === emp.email.toLowerCase() ||
+          a.userId === emp.employeeNo
       );
       if (!match) {
         addUser({
@@ -351,8 +377,8 @@ export const UserManagement: React.FC = () => {
           department: emp.teamName
         });
         syncedCount++;
-      } else if (!match.employeeId) {
-        updateUser(match.id, { employeeId: emp.id });
+      } else if (!match.employeeId || match.userId !== emp.employeeNo) {
+        updateUser(match.id, { employeeId: emp.id, userId: emp.employeeNo });
         syncedCount++;
       }
     });
@@ -432,7 +458,7 @@ export const UserManagement: React.FC = () => {
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Cari user, email, atau NIK..."
+              placeholder="Cari user, email, atau Employee ID..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-8 pr-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-[#E7F0FE]/50 dark:bg-white/5 text-xs text-[#111111] dark:text-white placeholder-[#647084] dark:placeholder-gray-400 w-60 focus:outline-none focus:border-[#F9C900]"
@@ -452,7 +478,7 @@ export const UserManagement: React.FC = () => {
             <thead className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-gray-400 font-bold uppercase text-[10px] tracking-wider">
               <tr>
                 <th className="py-3 px-4">Pengguna</th>
-                <th className="py-3 px-4">User ID / NIK</th>
+                <th className="py-3 px-4">Employee ID</th>
                 <th className="py-3 px-4">Role Sistem</th>
                 <th className="py-3 px-4">Login Terakhir</th>
                 <th className="py-3 px-4 text-center">Status</th>
@@ -476,7 +502,7 @@ export const UserManagement: React.FC = () => {
                     </div>
                   </td>
                   <td className="py-3 px-4 font-mono font-bold text-slate-700 dark:text-gray-300">
-                    {acc.userId}
+                    {getDisplayEmployeeId(acc)}
                   </td>
                   <td className="py-3 px-4">
                     <span
@@ -639,7 +665,7 @@ export const UserManagement: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                    User ID / NIK Karyawan
+                    Employee ID
                   </label>
                   <input
                     type="text"
@@ -787,7 +813,7 @@ export const UserManagement: React.FC = () => {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                User ID / NIK Karyawan
+                Employee ID
               </label>
               <input
                 type="text"
