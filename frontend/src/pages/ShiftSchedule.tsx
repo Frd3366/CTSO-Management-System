@@ -103,6 +103,7 @@ export const ShiftSchedule: React.FC = () => {
   const [bulkEmployeeIds, setBulkEmployeeIds] = useState<string[]>([]);
   const [bulkStartDate, setBulkStartDate] = useState<string>(() => getTodayIso());
   const [bulkEndDate, setBulkEndDate] = useState<string>(() => getWeekAheadIso(7));
+  const [bulkDaysOfWeek, setBulkDaysOfWeek] = useState<number[]>([1, 2, 3, 4, 5, 6, 0]);
   const [bulkShiftCode, setBulkShiftCode] = useState('Pagi 7');
   const [bulkJobdeskCode, setBulkJobdeskCode] = useState('CT1');
   const [bulkLocation, setBulkLocation] = useState<WorkLocation>('Badung');
@@ -375,26 +376,62 @@ export const ShiftSchedule: React.FC = () => {
     }
   };
 
-  // Bulk Apply Handler
+  const BULK_DAY_OPTIONS = [
+    { value: 1, label: 'Sen' },
+    { value: 2, label: 'Sel' },
+    { value: 3, label: 'Rab' },
+    { value: 4, label: 'Kam' },
+    { value: 5, label: 'Jum' },
+    { value: 6, label: 'Sab' },
+    { value: 0, label: 'Min' }
+  ];
+
+  const bulkMatchedDatesCount = useMemo(() => {
+    if (!bulkStartDate || !bulkEndDate || bulkDaysOfWeek.length === 0) return 0;
+    const [sY, sM, sD] = bulkStartDate.split('-').map(Number);
+    const [eY, eM, eD] = bulkEndDate.split('-').map(Number);
+    const cur = new Date(sY, sM - 1, sD);
+    const end = new Date(eY, eM - 1, eD);
+    if (cur > end) return 0;
+    let count = 0;
+    while (cur <= end) {
+      if (bulkDaysOfWeek.includes(cur.getDay())) count += 1;
+      cur.setDate(cur.getDate() + 1);
+    }
+    return count;
+  }, [bulkStartDate, bulkEndDate, bulkDaysOfWeek]);
+
+  // Bulk Deploy Handler
   const handleApplyBulk = (e: React.FormEvent) => {
     e.preventDefault();
     if (bulkEmployeeIds.length === 0) {
-      showToast('Pilih minimal 1 karyawan untuk bulk assignment.', 'error');
+      showToast('Pilih minimal 1 karyawan untuk Bulk Deploy.', 'error');
+      return;
+    }
+    if (bulkDaysOfWeek.length === 0) {
+      showToast('Pilih minimal 1 hari untuk Bulk Deploy.', 'error');
       return;
     }
 
-    // Generate date range safely without timezone drift
+    // Generate date range safely without timezone drift, filtered by selected days of week
     const [sY, sM, sD] = bulkStartDate.split('-').map(Number);
     const [eY, eM, eD] = bulkEndDate.split('-').map(Number);
     const cur = new Date(sY, sM - 1, sD);
     const end = new Date(eY, eM - 1, eD);
     const dates: string[] = [];
     while (cur <= end) {
-      const y = cur.getFullYear();
-      const m = String(cur.getMonth() + 1).padStart(2, '0');
-      const d = String(cur.getDate()).padStart(2, '0');
-      dates.push(`${y}-${m}-${d}`);
+      if (bulkDaysOfWeek.includes(cur.getDay())) {
+        const y = cur.getFullYear();
+        const m = String(cur.getMonth() + 1).padStart(2, '0');
+        const d = String(cur.getDate()).padStart(2, '0');
+        dates.push(`${y}-${m}-${d}`);
+      }
       cur.setDate(cur.getDate() + 1);
+    }
+
+    if (dates.length === 0) {
+      showToast('Tidak ada tanggal yang cocok dengan hari yang dipilih pada rentang tanggal tersebut.', 'warning');
+      return;
     }
 
     const isBulkOff = isOffShiftCode(bulkShiftCode, shifts);
@@ -407,10 +444,10 @@ export const ShiftSchedule: React.FC = () => {
     );
 
     if (res.count > 0) {
-      showToast(`Bulk Assignment berhasil menambahkan ${res.count} slot jadwal sebagai Draft.`, 'success');
+      showToast(`Bulk Deploy berhasil menetapkan ${res.count} slot jadwal.`, 'success');
       setIsBulkModalOpen(false);
     } else {
-      showToast(res.errors[0] || 'Gagal menerapkan bulk assignment.', 'error');
+      showToast(res.errors[0] || 'Gagal menerapkan Bulk Deploy.', 'error');
     }
   };
 
@@ -474,14 +511,15 @@ export const ShiftSchedule: React.FC = () => {
                 onClick={() => {
                   setBulkStartDate(getTodayIso());
                   setBulkEndDate(getWeekAheadIso(7));
+                  setBulkDaysOfWeek([1, 2, 3, 4, 5, 6, 0]);
                   setBulkEmployeeIds([]);
                   setIsBulkModalOpen(true);
                 }}
                 className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-[#202020] hover:bg-[#FFE160]/20 text-[#202020] dark:text-gray-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-                title="Bulk Shift Assignment untuk banyak karyawan sekaligus"
+                title="Bulk Deploy jadwal untuk banyak karyawan sekaligus"
               >
                 <Layers className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" aria-hidden="true" />
-                <span>Bulk Update</span>
+                <span>Bulk Deploy</span>
               </button>
 
               <button
@@ -1332,16 +1370,16 @@ export const ShiftSchedule: React.FC = () => {
         )}
       </Modal>
 
-      {/* MODAL 2: BULK ASSIGNMENT (PRD 5.6) */}
+      {/* MODAL 2: BULK DEPLOY (PRD 5.6) */}
       <Modal
         isOpen={isBulkModalOpen}
         onClose={() => setIsBulkModalOpen(false)}
-        title="Bulk Shift Assignment"
+        title="Bulk Deploy"
         size="lg"
       >
         <form onSubmit={handleApplyBulk} className="space-y-4">
           <p className="text-xs text-slate-600 dark:text-gray-300 leading-relaxed">
-            Tetapkan shift untuk beberapa karyawan sekaligus dalam rentang tanggal. Hasil penetapan akan langsung resmi dipublikasikan (<strong>Published</strong>).
+            Tetapkan shift untuk beberapa karyawan sekaligus dalam rentang tanggal dan hari yang dipilih.
           </p>
 
           <div className="grid grid-cols-2 gap-3">
@@ -1360,6 +1398,68 @@ export const ShiftSchedule: React.FC = () => {
                 label="Tanggal Selesai"
                 required
               />
+            </div>
+          </div>
+
+          {/* Pilihan Hari (Day-of-Week Selector) */}
+          <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <label className="text-xs font-bold text-slate-700 dark:text-gray-200">
+                Pilih Hari
+              </label>
+              <div className="flex items-center gap-1 text-[10px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setBulkDaysOfWeek([1, 2, 3, 4, 5, 6, 0])}
+                  className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:border-[#F9C900] cursor-pointer"
+                >
+                  Semua
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBulkDaysOfWeek([1, 2, 3, 4, 5])}
+                  className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:border-[#F9C900] cursor-pointer"
+                >
+                  Sen–Jum
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBulkDaysOfWeek([1, 2, 3, 4, 5, 6])}
+                  className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:border-[#F9C900] cursor-pointer"
+                >
+                  Sen–Sab
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1.5">
+              {BULK_DAY_OPTIONS.map((day) => {
+                const isSelected = bulkDaysOfWeek.includes(day.value);
+                const isSun = day.value === 0;
+                return (
+                  <button
+                    key={day.value}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setBulkDaysOfWeek((prev) =>
+                        prev.includes(day.value)
+                          ? prev.filter((d) => d !== day.value)
+                          : [...prev, day.value]
+                      );
+                    }}
+                    className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      isSelected
+                        ? isSun
+                          ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
+                          : 'bg-[#0F172A] text-[#F9C900] border-[#0F172A] dark:bg-[#F9C900] dark:text-[#111111] dark:border-[#F9C900] shadow-2xs'
+                        : 'bg-white dark:bg-[#202023] text-slate-600 dark:text-gray-300 border-slate-200 dark:border-white/10 hover:border-slate-400'
+                    }`}
+                  >
+                    {day.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -1417,15 +1517,16 @@ export const ShiftSchedule: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsBulkModalOpen(false)}
-              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-[#FFD416] hover:bg-[#FFE160] text-[#202020] border border-[#FFD416] text-xs font-bold transition-colors shadow-sm cursor-pointer"
+              disabled={bulkMatchedDatesCount === 0 || bulkEmployeeIds.length === 0}
+              className="px-5 py-2 rounded-xl bg-[#FFD416] hover:bg-[#FFE160] disabled:opacity-40 disabled:cursor-not-allowed text-[#202020] border border-[#FFD416] text-xs font-bold transition-colors shadow-sm cursor-pointer"
             >
-              Terapkan & Publikasikan
+              Bulk Deploy
             </button>
           </div>
         </form>
