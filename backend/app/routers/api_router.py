@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func
 from typing import Optional
 from urllib.parse import urlparse
 from datetime import datetime
@@ -98,6 +99,20 @@ def update_employee(
         raise HTTPException(status_code=404, detail="Karyawan tidak ditemukan.")
 
     updates = req.dict(exclude_unset=True)
+    prev_email = (emp.email or "").strip().lower()
+    prev_emp_no = (emp.employee_no or "").strip()
+    prev_name = (emp.name or "").strip()
+
+    if "employee_no" in updates and updates["employee_no"]:
+        clean_no = updates["employee_no"].strip()
+        dup_no = db.query(EmployeeModel).filter(
+            EmployeeModel.id != emp_id,
+            func.lower(func.trim(EmployeeModel.employee_no)) == clean_no.lower()
+        ).first()
+        if dup_no:
+            raise HTTPException(status_code=400, detail="Employee ID sudah digunakan oleh karyawan lain.")
+        updates["employee_no"] = clean_no
+
     if "nickname" in updates:
         updates["nickname"] = (updates["nickname"] or "").strip() or None
     if "name" in updates and updates["name"]:
@@ -122,6 +137,31 @@ def update_employee(
 
     for k, v in updates.items():
         setattr(emp, k, v)
+
+    # Keep linked UserModel synchronized so editing employee email/name/employee_no never leaves stale duplicate accounts
+    linked_user = None
+    if prev_email:
+        linked_user = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == prev_email).first()
+    if not linked_user and prev_emp_no:
+        linked_user = db.query(UserModel).filter(func.lower(func.trim(UserModel.employee_id)) == prev_emp_no.lower()).first()
+    if not linked_user and prev_name:
+        linked_user = db.query(UserModel).filter(func.lower(func.trim(UserModel.name)) == prev_name.lower()).first()
+
+    if linked_user:
+        if "name" in updates and updates["name"]:
+            linked_user.name = updates["name"]
+        if "employee_no" in updates and updates["employee_no"]:
+            linked_user.employee_id = updates["employee_no"]
+        if "role" in updates and updates["role"]:
+            linked_user.role = updates["role"]
+        if "email" in updates and updates["email"]:
+            dup_u_email = db.query(UserModel).filter(
+                UserModel.id != linked_user.id,
+                func.lower(func.trim(UserModel.email)) == updates["email"]
+            ).first()
+            if not dup_u_email:
+                linked_user.email = updates["email"]
+
     db.commit()
     return {"success": True}
 
@@ -946,11 +986,22 @@ def push_all_data(
     # 1. Sync Employees
     if "employees" in payload and isinstance(payload["employees"], list):
         for emp_data in payload["employees"]:
-            exist = db.query(EmployeeModel).filter(
-                (EmployeeModel.id == emp_data.get("id")) |
-                (EmployeeModel.employee_no == emp_data.get("employeeNo"))
-            ).first()
+            emp_id_val = (emp_data.get("id") or "").strip()
+            emp_no_val = (emp_data.get("employeeNo") or "").strip()
+            emp_name_val = (emp_data.get("name") or "").strip()
             emp_email = (emp_data.get("email") or "").strip().lower()
+
+            exist = None
+            if emp_id_val:
+                exist = db.query(EmployeeModel).filter(EmployeeModel.id == emp_id_val).first()
+            if not exist and emp_no_val:
+                exist = db.query(EmployeeModel).filter(
+                    func.lower(func.trim(EmployeeModel.employee_no)) == emp_no_val.lower()
+                ).first()
+            if not exist and emp_name_val:
+                exist = db.query(EmployeeModel).filter(
+                    func.lower(func.trim(EmployeeModel.name)) == emp_name_val.lower()
+                ).first()
             if exist:
                 exist.name = emp_data.get("name", exist.name)
                 if "nickname" in emp_data:

@@ -5,7 +5,7 @@ from datetime import datetime
 import uuid
 from ..database import get_db
 from ..models import UserModel, EmployeeModel
-from ..schemas import LoginRequest, TokenResponse, UserCreate, PasswordUpdate
+from ..schemas import LoginRequest, TokenResponse, UserCreate, UserUpdate, PasswordUpdate
 from ..security import (
     verify_password,
     get_password_hash,
@@ -189,14 +189,22 @@ def create_user_by_admin(
         raise HTTPException(status_code=403, detail="Hanya Administrator yang dapat menetapkan role Admin.")
 
     clean_email = req.email.strip().lower()
-    existing = db.query(UserModel).filter(UserModel.email == clean_email).first()
+    clean_name = req.name.strip()
+    clean_emp_id = (req.employee_id or "").strip()
+
+    existing = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == clean_email).first()
+    if not existing and clean_emp_id:
+        existing = db.query(UserModel).filter(func.lower(func.trim(UserModel.employee_id)) == clean_emp_id.lower()).first()
+    if not existing and clean_name:
+        existing = db.query(UserModel).filter(func.lower(func.trim(UserModel.name)) == clean_name.lower()).first()
     if existing:
         if not is_admin and existing.role in ("Admin", "Administrator"):
             raise HTTPException(status_code=403, detail="Tidak memiliki izin untuk mengubah akun Administrator.")
-        existing.name = req.name.strip()
+        existing.name = clean_name
+        existing.email = clean_email
         existing.role = requested_role or existing.role
-        if req.employee_id:
-            existing.employee_id = req.employee_id
+        if clean_emp_id:
+            existing.employee_id = clean_emp_id
         if req.password:
             if len(req.password) < 8:
                 raise HTTPException(status_code=400, detail="Kata sandi minimal 8 karakter.")
@@ -219,15 +227,100 @@ def create_user_by_admin(
 
     user = UserModel(
         email=clean_email,
-        name=req.name.strip(),
+        name=clean_name,
         password_hash=get_password_hash(req.password),
         role=requested_role,
-        employee_id=req.employee_id
+        employee_id=clean_emp_id or None
     )
     db.add(user)
     db.commit()
     db.refresh(user)
 
+    return {
+        "success": True,
+        "user": {
+            "id": user.id,
+            "email": user.email,
+            "name": user.name,
+            "role": user.role,
+            "employeeId": user.employee_id
+        }
+    }
+
+@router.put("/users/{user_id}")
+def update_user_by_admin(
+    user_id: str,
+    req: UserUpdate,
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(require_admin)
+):
+    user = db.query(UserModel).filter(UserModel.id == user_id).first()
+    clean_email = (req.email or "").strip().lower()
+    clean_emp_id = (req.employee_id or "").strip()
+    clean_name = (req.name or "").strip()
+
+    if not user and clean_email:
+        user = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == clean_email).first()
+    if not user and clean_emp_id:
+        user = db.query(UserModel).filter(func.lower(func.trim(UserModel.employee_id)) == clean_emp_id.lower()).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User tidak ditemukan.")
+
+    prev_email = (user.email or "").strip().lower()
+    prev_emp_id = (user.employee_id or "").strip()
+    prev_name = (user.name or "").strip()
+
+    if clean_email and clean_email != prev_email:
+        dup = db.query(UserModel).filter(
+            UserModel.id != user.id,
+            func.lower(func.trim(UserModel.email)) == clean_email
+        ).first()
+        if dup:
+            raise HTTPException(status_code=400, detail="Email sudah digunakan oleh akun lain.")
+        user.email = clean_email
+
+    if clean_name:
+        user.name = clean_name
+    if req.role in ("Admin", "SPV", "Employee"):
+        user.role = req.role
+    if clean_emp_id:
+        user.employee_id = clean_emp_id
+
+    # Cascade all shared fields back to the linked EmployeeModel
+    linked_emp = None
+    if prev_email:
+        linked_emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.email)) == prev_email).first()
+    if not linked_emp and prev_emp_id:
+        linked_emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.employee_no)) == prev_emp_id.lower()).first()
+    if not linked_emp and prev_name:
+        linked_emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.name)) == prev_name.lower()).first()
+
+    if linked_emp:
+        if clean_name:
+            linked_emp.name = clean_name
+        if clean_email:
+            dup_e_email = db.query(EmployeeModel).filter(
+                EmployeeModel.id != linked_emp.id,
+                func.lower(func.trim(EmployeeModel.email)) == clean_email
+            ).first()
+            if not dup_e_email:
+                linked_emp.email = clean_email
+        if clean_emp_id:
+            dup_e_no = db.query(EmployeeModel).filter(
+                EmployeeModel.id != linked_emp.id,
+                func.lower(func.trim(EmployeeModel.employee_no)) == clean_emp_id.lower()
+            ).first()
+            if not dup_e_no:
+                linked_emp.employee_no = clean_emp_id
+        if req.role in ("Admin", "SPV", "Employee"):
+            linked_emp.role = req.role
+        if req.status in ("active", "inactive"):
+            linked_emp.status = req.status
+        if req.phone is not None:
+            linked_emp.phone = req.phone
+
+    db.commit()
+    db.refresh(user)
     return {
         "success": True,
         "user": {
@@ -254,8 +347,14 @@ def update_user_password(
 
     user = db.query(UserModel).filter(UserModel.id == user_id).first()
     clean_email = (req.email or "").strip().lower()
+    clean_emp_id = (req.employee_id or "").strip()
+    clean_name = (req.name or "").strip()
     if not user and clean_email:
         user = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == clean_email).first()
+    if not user and clean_emp_id:
+        user = db.query(UserModel).filter(func.lower(func.trim(UserModel.employee_id)) == clean_emp_id.lower()).first()
+    if not user and clean_name:
+        user = db.query(UserModel).filter(func.lower(func.trim(UserModel.name)) == clean_name.lower()).first()
 
     if not user:
         if is_admin and clean_email:

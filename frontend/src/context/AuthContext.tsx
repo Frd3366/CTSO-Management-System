@@ -228,14 +228,81 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Default null: User must log in first!
     return null;
   });
-  const [users, setUsers] = useState<User[]>(() =>
-    loadState<User[]>('users', INITIAL_USERS)
-  );
-  const [sessionId] = useState<string>(() => 'sess_wita_' + Math.random().toString(36).substring(2, 10));
+  // Deduplicate employees that share the same id, employeeNo, or name (merging non-empty fields)
+  const dedupeEmployees = useCallback((list: EmployeeItem[]): EmployeeItem[] => {
+    const result: EmployeeItem[] = [];
+    for (const emp of list) {
+      const cleanNo = (emp.employeeNo || '').trim().toLowerCase();
+      const cleanName = (emp.name || '').trim().toLowerCase();
+      const existingIdx = result.findIndex(
+        (e) =>
+          (emp.id && e.id === emp.id) ||
+          (cleanNo && (e.employeeNo || '').trim().toLowerCase() === cleanNo) ||
+          (cleanName && (e.name || '').trim().toLowerCase() === cleanName)
+      );
+      if (existingIdx >= 0) {
+        const prev = result[existingIdx];
+        result[existingIdx] = {
+          ...prev,
+          ...emp,
+          email: emp.email || prev.email,
+          nickname: emp.nickname || prev.nickname || '',
+          phone: emp.phone && emp.phone !== '-' ? emp.phone : prev.phone || '-',
+          gender: emp.gender || prev.gender || 'male',
+          level: emp.level || prev.level || 'Junior'
+        };
+      } else {
+        result.push(emp);
+      }
+    }
+    return result;
+  }, []);
+
+  // Deduplicate users that share the same id, email, employeeId, or (userId + name)
+  const dedupeUsers = useCallback((list: User[], empList: EmployeeItem[] = []): User[] => {
+    const result: User[] = [];
+    const empEmails = new Set(
+      empList.map((e) => (e.email || '').trim().toLowerCase()).filter(Boolean)
+    );
+    for (const u of list) {
+      const cleanEmail = (u.email || '').trim().toLowerCase();
+      const cleanName = (u.name || '').trim().toLowerCase();
+      const cleanUid = (u.userId || '').trim().toLowerCase();
+      const existingIdx = result.findIndex(
+        (x) =>
+          (u.id && x.id === u.id) ||
+          (cleanEmail && (x.email || '').trim().toLowerCase() === cleanEmail) ||
+          (u.employeeId && x.employeeId && x.employeeId === u.employeeId) ||
+          (cleanName && cleanUid && (x.name || '').trim().toLowerCase() === cleanName && (x.userId || '').trim().toLowerCase() === cleanUid)
+      );
+      if (existingIdx >= 0) {
+        const prev = result[existingIdx];
+        const prevEmail = (prev.email || '').trim().toLowerCase();
+        const preferNewEmail =
+          (cleanEmail && empEmails.has(cleanEmail) && !empEmails.has(prevEmail)) ||
+          (!prevEmail && Boolean(cleanEmail));
+        result[existingIdx] = {
+          ...prev,
+          ...u,
+          email: preferNewEmail ? u.email : prev.email || u.email,
+          password: u.password || prev.password,
+          phone: u.phone && u.phone !== '-' ? u.phone : prev.phone || '-',
+          lastLogin: u.lastLogin || prev.lastLogin || ''
+        };
+      } else {
+        result.push(u);
+      }
+    }
+    return result;
+  }, []);
 
   const [employees, setEmployees] = useState<EmployeeItem[]>(() =>
-    loadState<EmployeeItem[]>('employees', INITIAL_EMPLOYEES)
+    dedupeEmployees(loadState<EmployeeItem[]>('employees', INITIAL_EMPLOYEES))
   );
+  const [users, setUsers] = useState<User[]>(() =>
+    dedupeUsers(loadState<User[]>('users', INITIAL_USERS))
+  );
+  const [sessionId] = useState<string>(() => 'sess_wita_' + Math.random().toString(36).substring(2, 10));
   const [shifts, setShifts] = useState<ShiftMasterItem[]>(() =>
     loadState<ShiftMasterItem[]>('shifts', INITIAL_SHIFTS).filter(
       (s) => s.code !== 'Middle' && s.name !== 'Mid-Day Flex'
@@ -387,48 +454,64 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const serverSchedules = res.schedules || [];
         const localEmps = loadState<EmployeeItem[]>('employees', []);
 
-        // Sync users from backend if available
+        // Sync server central records into local state
+        const mergedEmps: EmployeeItem[] =
+          serverEmps.length > 0
+            ? dedupeEmployees(
+                serverEmps.map((se: any) => {
+                  const localEmpMap = new Map(localEmps.map((le) => [le.id, le]));
+                  const localMatch =
+                    localEmpMap.get(se.id) ||
+                    localEmps.find((le) => le.employeeNo === se.employeeNo);
+                  return {
+                    ...localMatch,
+                    ...se,
+                    teamId: undefined,
+                    teamName: undefined,
+                    nickname: se.nickname ?? localMatch?.nickname ?? '',
+                    gender: se.gender || localMatch?.gender || 'male',
+                    level: se.level || localMatch?.level || 'Junior'
+                  };
+                })
+              )
+            : dedupeEmployees(localEmps);
+
+        // Sync users from backend authoritatively (prevent stale local emails from duplicating active users)
         if (res.users && Array.isArray(res.users) && res.users.length > 0) {
           setUsers((prev) => {
-            const map = new Map<string, User>();
-            prev.forEach((u) => map.set(u.email.toLowerCase(), u));
-            res.users.forEach((su: any) => {
-              const email = (su.email || '').toLowerCase();
-              if (!email) return;
-              const existing = map.get(email);
-              map.set(email, {
-                id: su.id || existing?.id || 'usr_' + Date.now(),
-                userId: su.employeeId || existing?.userId || 'CTSO-ADMIN',
-                employeeId: su.employeeId || existing?.employeeId,
-                name: su.name || existing?.name || 'User',
-                email: su.email,
-                role: su.role || existing?.role || 'Employee',
-                status: su.status || existing?.status || 'active',
-                avatarText: (su.name || 'U').substring(0, 2).toUpperCase(),
-                phone: existing?.phone || '-',
-                createdAt: su.createdAt || existing?.createdAt || new Date().toISOString(),
-                lastLogin: su.lastLogin || existing?.lastLogin || ''
+            const nextUsers: User[] = res.users
+              .filter((su: any) => Boolean((su.email || '').trim()))
+              .map((su: any) => {
+                const email = (su.email || '').trim().toLowerCase();
+                const empIdVal = (su.employeeId || '').trim().toLowerCase();
+                const existing = prev.find(
+                  (u) =>
+                    (su.id && u.id === su.id) ||
+                    (u.email || '').trim().toLowerCase() === email ||
+                    (empIdVal && (u.userId || '').trim().toLowerCase() === empIdVal)
+                );
+                return {
+                  id: su.id || existing?.id || 'usr_' + Date.now(),
+                  userId: su.employeeId || existing?.userId || 'CTSO-ADMIN',
+                  employeeId: su.employeeId || existing?.employeeId,
+                  name: su.name || existing?.name || 'User',
+                  email: su.email,
+                  role: su.role || existing?.role || 'Employee',
+                  status: su.status || existing?.status || 'active',
+                  avatarText: (su.name || 'U').substring(0, 2).toUpperCase(),
+                  phone: existing?.phone || '-',
+                  password: existing?.password,
+                  createdAt: su.createdAt || existing?.createdAt || new Date().toISOString(),
+                  lastLogin: su.lastLogin || existing?.lastLogin || ''
+                };
               });
-            });
-            return Array.from(map.values());
+            const cleaned = dedupeUsers(nextUsers, mergedEmps);
+            saveState('users', cleaned);
+            return cleaned;
           });
         }
 
-        // Sync server central records into local state
         if (serverEmps.length > 0) {
-          const localEmpMap = new Map(localEmps.map((le) => [le.id, le]));
-          const mergedEmps = serverEmps.map((se: any) => {
-            const localMatch = localEmpMap.get(se.id) || localEmps.find((le) => le.employeeNo === se.employeeNo);
-            return {
-              ...localMatch,
-              ...se,
-              teamId: undefined,
-              teamName: undefined,
-              nickname: se.nickname ?? localMatch?.nickname ?? '',
-              gender: se.gender || localMatch?.gender || 'male',
-              level: se.level || localMatch?.level || 'Junior'
-            };
-          });
           setEmployees(mergedEmps);
           saveState('employees', mergedEmps);
           if (serverSchedules.length > 0) {
@@ -718,51 +801,113 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         prev && prev.id === id ? { ...prev, ...updatedData } : prev
       );
 
-      // Bidirectional sync: if userId (Employee ID) / name / email changed, sync linked Employee & Schedules
+      // Bidirectional sync: if any shared field (userId/Employee ID, name, email, role, status, phone) changed, sync linked Employee & Schedules
       const targetEmpId = updatedData.employeeId || prevUser?.employeeId;
       const prevEmailLower = (prevUser?.email || '').trim().toLowerCase();
+      const prevNameLower = (prevUser?.name || '').trim().toLowerCase();
       const linkedEmp = employees.find(
         (e) =>
           (targetEmpId && (e.id === targetEmpId || e.employeeNo === targetEmpId)) ||
-          (prevEmailLower && (e.email || '').trim().toLowerCase() === prevEmailLower)
+          (prevEmailLower && (e.email || '').trim().toLowerCase() === prevEmailLower) ||
+          (prevNameLower && (e.name || '').trim().toLowerCase() === prevNameLower)
       );
 
-      if (linkedEmp && (updatedData.userId || updatedData.name || updatedData.email)) {
+      if (
+        linkedEmp &&
+        (updatedData.userId ||
+          updatedData.name ||
+          updatedData.email ||
+          updatedData.role ||
+          updatedData.status ||
+          updatedData.phone !== undefined)
+      ) {
         const nextEmpNo = updatedData.userId?.trim() || linkedEmp.employeeNo;
         const nextEmpName = updatedData.name?.trim() || linkedEmp.name;
         const nextEmpEmail = updatedData.email?.trim().toLowerCase() || linkedEmp.email;
+        const nextEmpRole = (updatedData.role || linkedEmp.role) as EmployeeItem['role'];
+        const nextEmpStatus =
+          updatedData.status === 'active' || updatedData.status === 'inactive'
+            ? updatedData.status
+            : linkedEmp.status;
+        const nextEmpPhone = updatedData.phone !== undefined ? updatedData.phone : linkedEmp.phone;
+        const nextAvatar = nextEmpName
+          .split(' ')
+          .map((w) => w[0])
+          .join('')
+          .substring(0, 2)
+          .toUpperCase();
+
         const empChanged =
           nextEmpNo !== linkedEmp.employeeNo ||
           nextEmpName !== linkedEmp.name ||
-          nextEmpEmail !== linkedEmp.email;
+          nextEmpEmail !== linkedEmp.email ||
+          nextEmpRole !== linkedEmp.role ||
+          nextEmpStatus !== linkedEmp.status ||
+          nextEmpPhone !== linkedEmp.phone;
 
         if (empChanged) {
           setEmployees((prev) =>
             prev.map((e) =>
               e.id === linkedEmp.id
-                ? { ...e, employeeNo: nextEmpNo, name: nextEmpName, email: nextEmpEmail }
+                ? {
+                    ...e,
+                    employeeNo: nextEmpNo,
+                    name: nextEmpName,
+                    email: nextEmpEmail,
+                    role: nextEmpRole,
+                    status: nextEmpStatus,
+                    phone: nextEmpPhone,
+                    avatarText: nextAvatar
+                  }
                 : e
             )
           );
-          setSchedules((prev) =>
-            prev.map((s) =>
-              s.employeeId === linkedEmp.id ||
-              s.employeeCode === linkedEmp.employeeNo ||
-              s.employeeId === linkedEmp.employeeNo
-                ? { ...s, employeeCode: nextEmpNo, employeeName: nextEmpName }
-                : s
-            )
-          );
+          if (nextEmpNo !== linkedEmp.employeeNo || nextEmpName !== linkedEmp.name) {
+            setSchedules((prev) =>
+              prev.map((s) =>
+                s.employeeId === linkedEmp.id ||
+                s.employeeCode === linkedEmp.employeeNo ||
+                s.employeeId === linkedEmp.employeeNo
+                  ? { ...s, employeeCode: nextEmpNo, employeeName: nextEmpName }
+                  : s
+              )
+            );
+          }
           apiClient.isBackendAvailable().then((isUp) => {
             if (isUp) {
               apiClient.put(`/employees/${linkedEmp.id}`, {
                 employee_no: nextEmpNo,
                 name: nextEmpName,
-                email: nextEmpEmail
+                email: nextEmpEmail,
+                role: nextEmpRole,
+                status: nextEmpStatus,
+                phone: nextEmpPhone
               }).catch((e) => console.warn('Failed to sync employee from user update', e));
             }
           });
         }
+      }
+
+      if (
+        updatedData.name ||
+        updatedData.email ||
+        updatedData.role ||
+        updatedData.userId ||
+        updatedData.status ||
+        updatedData.phone !== undefined
+      ) {
+        apiClient.isBackendAvailable().then((isUp) => {
+          if (isUp) {
+            apiClient.put(`/auth/users/${id}`, {
+              name: updatedData.name?.trim(),
+              email: updatedData.email?.trim().toLowerCase(),
+              role: updatedData.role,
+              employee_id: updatedData.userId?.trim(),
+              status: updatedData.status,
+              phone: updatedData.phone
+            }).catch((e) => console.warn('Failed to update user profile on backend', e));
+          }
+        });
       }
 
       if (updatedData.password) {
@@ -2482,7 +2627,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const addEmployee = useCallback(
     (employee: Omit<EmployeeItem, 'id'>) => {
       const newEmp: EmployeeItem = { ...employee, id: `emp_${Date.now()}` };
-      setEmployees((prev) => [...prev, newEmp]);
+      setEmployees((prev) => dedupeEmployees([...prev, newEmp]));
 
       apiClient.isBackendAvailable().then((isUp) => {
         if (isUp) {
@@ -2514,9 +2659,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const nextEmpNo = employee.employeeNo?.trim() || prevEmp?.employeeNo;
       const nextEmpName = employee.name?.trim() || prevEmp?.name;
       const nextEmpEmail = employee.email?.trim().toLowerCase() || prevEmp?.email;
+      const nextEmpRole = employee.role || prevEmp?.role;
+      const nextEmpStatus = employee.status || prevEmp?.status;
+      const nextEmpPhone = employee.phone !== undefined ? employee.phone : prevEmp?.phone;
+      const nextAvatar = nextEmpName
+        ? nextEmpName
+            .split(' ')
+            .map((w) => w[0])
+            .join('')
+            .substring(0, 2)
+            .toUpperCase()
+        : undefined;
 
-      // Cascade Employee ID / Name changes to Schedules, linked User Account, and Current Session
-      if (prevEmp && (employee.employeeNo || employee.name || employee.email)) {
+      // Cascade ALL shared Employee fields (ID, Name, Email, Role, Status, Phone) to Schedules, linked User Account, and Current Session
+      if (
+        prevEmp &&
+        (employee.employeeNo ||
+          employee.name ||
+          employee.email ||
+          employee.role ||
+          employee.status ||
+          employee.phone !== undefined)
+      ) {
         if (nextEmpNo && nextEmpName && (nextEmpNo !== prevEmp.employeeNo || nextEmpName !== prevEmp.name)) {
           setSchedules((prev) =>
             prev.map((s) =>
@@ -2530,19 +2694,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         const prevEmailLower = (prevEmp.email || '').trim().toLowerCase();
+        const prevNameLower = (prevEmp.name || '').trim().toLowerCase();
         setUsers((prev) =>
           prev.map((u) => {
             const matches =
               u.employeeId === id ||
               (prevEmailLower && (u.email || '').trim().toLowerCase() === prevEmailLower) ||
-              (prevEmp.employeeNo && u.userId === prevEmp.employeeNo);
+              (prevEmp.employeeNo && (u.userId || '').trim().toLowerCase() === prevEmp.employeeNo.trim().toLowerCase()) ||
+              (prevNameLower && (u.name || '').trim().toLowerCase() === prevNameLower);
             if (!matches) return u;
             return {
               ...u,
               employeeId: id,
               userId: nextEmpNo || u.userId,
               name: nextEmpName || u.name,
-              email: nextEmpEmail || u.email
+              email: nextEmpEmail || u.email,
+              role: (nextEmpRole as User['role']) || u.role,
+              status: (nextEmpStatus as User['status']) || u.status,
+              phone: nextEmpPhone !== undefined ? nextEmpPhone : u.phone,
+              avatarText: nextAvatar || u.avatarText
             };
           })
         );
@@ -2552,14 +2722,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const matches =
             prev.employeeId === id ||
             (prevEmailLower && (prev.email || '').trim().toLowerCase() === prevEmailLower) ||
-            (prevEmp.employeeNo && prev.userId === prevEmp.employeeNo);
+            (prevEmp.employeeNo && (prev.userId || '').trim().toLowerCase() === prevEmp.employeeNo.trim().toLowerCase()) ||
+            (prevNameLower && (prev.name || '').trim().toLowerCase() === prevNameLower);
           if (!matches) return prev;
           return {
             ...prev,
             employeeId: id,
             userId: nextEmpNo || prev.userId,
             name: nextEmpName || prev.name,
-            email: nextEmpEmail || prev.email
+            email: nextEmpEmail || prev.email,
+            role: (nextEmpRole as User['role']) || prev.role,
+            status: (nextEmpStatus as User['status']) || prev.status,
+            phone: nextEmpPhone !== undefined ? nextEmpPhone : prev.phone,
+            avatarText: nextAvatar || prev.avatarText
           };
         });
       }
@@ -2710,13 +2885,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   // Unified Single-Source-of-Truth Employee ID across all pages (Employees <-> User Accounts <-> Schedules <-> Session)
+  const resolvedEmployees = useMemo(() => {
+    return dedupeEmployees(employees);
+  }, [employees, dedupeEmployees]);
+
   const resolvedUsers = useMemo(() => {
-    return users.map((u) => {
+    const mapped = users.map((u) => {
       const uEmpId = (u.employeeId || '').trim().toLowerCase();
       const uUserId = (u.userId || '').trim().toLowerCase();
       const uEmail = (u.email || '').trim().toLowerCase();
       const uName = (u.name || '').trim().toLowerCase();
-      const linked = employees.find(
+      const linked = resolvedEmployees.find(
         (e) =>
           (uEmpId && (e.id.toLowerCase() === uEmpId || (e.employeeNo || '').trim().toLowerCase() === uEmpId)) ||
           (uUserId && (e.employeeNo || '').trim().toLowerCase() === uUserId) ||
@@ -2724,14 +2903,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           (e.name && uName && e.name.trim().toLowerCase() === uName)
       );
       if (!linked) return u;
-      if (u.employeeId === linked.id && u.userId === linked.employeeNo) return u;
+      const syncedName = linked.name || u.name;
+      const syncedEmail = linked.email || u.email;
+      const syncedRole = (linked.role as User['role']) || u.role;
+      const syncedStatus = (linked.status as User['status']) || u.status;
+      const syncedPhone = linked.phone || u.phone;
+      const syncedAvatar =
+        syncedName
+          .split(' ')
+          .map((w) => w[0])
+          .join('')
+          .substring(0, 2)
+          .toUpperCase() || u.avatarText;
+      if (
+        u.employeeId === linked.id &&
+        u.userId === linked.employeeNo &&
+        u.name === syncedName &&
+        u.email === syncedEmail &&
+        u.role === syncedRole &&
+        u.status === syncedStatus &&
+        u.phone === syncedPhone
+      ) {
+        return u;
+      }
       return {
         ...u,
         employeeId: linked.id,
-        userId: linked.employeeNo
+        userId: linked.employeeNo,
+        name: syncedName,
+        email: syncedEmail,
+        role: syncedRole,
+        status: syncedStatus,
+        phone: syncedPhone,
+        avatarText: syncedAvatar
       };
     });
-  }, [users, employees]);
+    return dedupeUsers(mapped, resolvedEmployees);
+  }, [users, resolvedEmployees, dedupeUsers]);
 
   const resolvedCurrentUser = useMemo(() => {
     if (!currentUser) return null;
@@ -2739,7 +2947,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cUserId = (currentUser.userId || '').trim().toLowerCase();
     const cEmail = (currentUser.email || '').trim().toLowerCase();
     const cName = (currentUser.name || '').trim().toLowerCase();
-    const linked = employees.find(
+    const linked = resolvedEmployees.find(
       (e) =>
         (cEmpId && (e.id.toLowerCase() === cEmpId || (e.employeeNo || '').trim().toLowerCase() === cEmpId)) ||
         (cUserId && (e.employeeNo || '').trim().toLowerCase() === cUserId) ||
@@ -2755,12 +2963,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       employeeId: linked.id,
       userId: linked.employeeNo
     };
-  }, [currentUser, employees]);
+  }, [currentUser, resolvedEmployees]);
 
   const resolvedSchedules = useMemo(() => {
-    if (employees.length === 0) return schedules;
+    if (resolvedEmployees.length === 0) return schedules;
     return schedules.map((s) => {
-      const linked = employees.find(
+      const linked = resolvedEmployees.find(
         (e) =>
           s.employeeId === e.id ||
           s.employeeId === e.employeeNo ||
@@ -2775,7 +2983,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         employeeName: linked.name
       };
     });
-  }, [schedules, employees]);
+  }, [schedules, resolvedEmployees]);
 
   return (
     <AuthContext.Provider
@@ -2786,7 +2994,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         switchUserRole,
         login,
         logout,
-        employees,
+        employees: resolvedEmployees,
         shifts,
         jobdesks,
         teams,
