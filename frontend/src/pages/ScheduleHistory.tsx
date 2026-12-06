@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
@@ -16,8 +16,13 @@ import {
   ArrowRight,
   ShieldAlert,
   Download,
-  Info
+  Info,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
+
+const PAGE_SIZE = 100;
+const MAX_LOG_RETENTION = 1000;
 
 export const ScheduleHistory: React.FC = () => {
   const { scheduleHistories, employees, currentUser, deleteScheduleHistories } = useAuth();
@@ -26,6 +31,7 @@ export const ScheduleHistory: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [employeeFilter, setEmployeeFilter] = useState('All');
   const [actionFilter, setActionFilter] = useState('All');
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Permanent Delete Modal State (Admin Only - PRD Section 11.3)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -39,20 +45,34 @@ export const ScheduleHistory: React.FC = () => {
   const isAdmin = currentUser?.role === 'Admin';
 
   const filteredHistories = useMemo(() => {
-    return scheduleHistories.filter((h) => {
-      if (employeeFilter !== 'All' && h.employeeId !== employeeFilter) return false;
-      if (actionFilter !== 'All' && h.action !== actionFilter) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          h.employeeName.toLowerCase().includes(q) ||
-          h.changedByName.toLowerCase().includes(q) ||
-          h.workDate.includes(q)
-        );
-      }
-      return true;
-    });
+    return scheduleHistories
+      .slice(0, MAX_LOG_RETENTION)
+      .filter((h) => {
+        if (employeeFilter !== 'All' && h.employeeId !== employeeFilter) return false;
+        if (actionFilter !== 'All' && h.action !== actionFilter) return false;
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          return (
+            h.employeeName.toLowerCase().includes(q) ||
+            h.changedByName.toLowerCase().includes(q) ||
+            h.workDate.includes(q)
+          );
+        }
+        return true;
+      });
   }, [scheduleHistories, employeeFilter, actionFilter, searchQuery]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [employeeFilter, actionFilter, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredHistories.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const paginatedHistories = useMemo(
+    () => filteredHistories.slice(startIndex, startIndex + PAGE_SIZE),
+    [filteredHistories, startIndex]
+  );
 
   // Count to be deleted preview
   const countToDelete = useMemo(() => {
@@ -173,7 +193,9 @@ export const ScheduleHistory: React.FC = () => {
             className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-black/20"
           >
             <option value="All">Semua Karyawan</option>
-            {employees.map((e) => (
+            {[...employees]
+              .sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }))
+              .map((e) => (
               <option key={e.id} value={e.id}>{e.name}</option>
             ))}
           </select>
@@ -191,7 +213,13 @@ export const ScheduleHistory: React.FC = () => {
         </div>
 
         <div className="text-xs text-slate-500 dark:text-slate-400">
-          Total: <strong>{filteredHistories.length}</strong> catatan perubahan
+          Menampilkan:{' '}
+          <strong>
+            {filteredHistories.length === 0
+              ? '0'
+              : `${startIndex + 1}–${Math.min(startIndex + PAGE_SIZE, filteredHistories.length)}`}
+          </strong>{' '}
+          dari <strong>{filteredHistories.length}</strong> catatan (100/hal &bull; maks {MAX_LOG_RETENTION})
         </div>
       </div>
 
@@ -202,8 +230,9 @@ export const ScheduleHistory: React.FC = () => {
           <p className="text-xs">Belum ada rekaman histori perubahan.</p>
         </div>
       ) : (
-        <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/10 overflow-hidden shadow-2xs">
-          {filteredHistories.map((h) => (
+        <div className="space-y-3">
+          <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/10 overflow-hidden shadow-2xs">
+            {paginatedHistories.map((h) => (
             <div
               key={h.id}
               className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs"
@@ -290,6 +319,36 @@ export const ScheduleHistory: React.FC = () => {
               </div>
             </div>
           ))}
+          </div>
+
+          {/* Pagination Bar (100 rows per page) */}
+          {totalPages > 1 && (
+            <div className="bg-white dark:bg-[#18181A] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-slate-500 dark:text-gray-400 font-mono text-[11px]">
+                Halaman <strong className="text-slate-900 dark:text-white">{safePage}</strong> / {totalPages}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-gray-200 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer transition-colors"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Prev</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-gray-200 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer transition-colors"
+                >
+                  <span>Next</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -349,7 +408,9 @@ export const ScheduleHistory: React.FC = () => {
                 onChange={(e) => setDeleteTargetEmployeeId(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white"
               >
-                {employees.map((e) => (
+                {[...employees]
+              .sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }))
+              .map((e) => (
                   <option key={e.id} value={e.id}>{e.name} ({e.employeeNo})</option>
                 ))}
               </select>

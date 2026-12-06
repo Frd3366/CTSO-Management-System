@@ -43,8 +43,11 @@ export const EmployeeMultiSelectFilter: React.FC<EmployeeMultiSelectFilterProps>
   }, [isOpen]);
 
   const sortedEmployees = useMemo(
-    () => sortByEmployeeOrder(employees, (emp) => emp.name, sortMode),
-    [employees, sortMode]
+    () =>
+      [...employees].sort((a, b) =>
+        a.name.localeCompare(b.name, 'id', { sensitivity: 'base' })
+      ),
+    [employees]
   );
 
   const dropdownEmployees = useMemo(() => {

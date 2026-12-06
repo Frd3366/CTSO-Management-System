@@ -22,8 +22,60 @@ from ..schemas import (
 )
 
 import re
+import json
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
+
+MAX_LOG_ROWS = 1000
+
+
+def _prune_oldest_rows(db: Session, model, order_col, max_rows: int = MAX_LOG_ROWS):
+    """Keep only the newest `max_rows` records and delete any older ones."""
+    try:
+        total = db.query(func.count(model.id)).scalar() or 0
+        if total > max_rows:
+            cutoff_rows = (
+                db.query(model.id)
+                .order_by(order_col.desc())
+                .offset(max_rows)
+                .all()
+            )
+            old_ids = [row[0] for row in cutoff_rows]
+            if old_ids:
+                db.query(model).filter(model.id.in_(old_ids)).delete(synchronize_session=False)
+                db.commit()
+    except Exception:
+        db.rollback()
+
+
+def _parse_json_safe(raw: Optional[str]):
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except Exception:
+        return None
+
+
+def _serialize_schedule_history(h: ScheduleHistoryModel) -> dict:
+    meta = _parse_json_safe(h.reason)
+    if not isinstance(meta, dict):
+        meta = {}
+    ts_ms = int(h.timestamp.timestamp() * 1000) if h.timestamp else 0
+    return {
+        "id": h.id,
+        "assignmentId": h.schedule_id,
+        "employeeId": meta.get("employeeId") or "",
+        "employeeName": h.employee_name,
+        "workDate": h.date,
+        "action": h.action_type,
+        "beforeData": _parse_json_safe(h.old_value),
+        "afterData": _parse_json_safe(h.new_value),
+        "changedByUserId": meta.get("changedByUserId") or "srv",
+        "changedByName": h.modified_by,
+        "changedAt": meta.get("changedAt") or (h.timestamp.isoformat() if h.timestamp else ""),
+        "timestamp": meta.get("timestamp") or ts_ms,
+    }
 
 _TELEGRAM_TOKEN_REGEX = re.compile(r"^[0-9]{6,15}:[A-Za-z0-9_-]{20,64}$")
 _ALLOWED_GSHEETS_HOSTS = {"script.google.com", "script.googleusercontent.com"}
@@ -508,22 +560,84 @@ def publish_schedules(
 # ==========================================
 @router.get("/schedule-histories")
 def get_histories(db: Session = Depends(get_db)):
-    items = db.query(ScheduleHistoryModel).order_by(ScheduleHistoryModel.timestamp.desc()).limit(200).all()
-    return [
-        {
-            "id": h.id,
-            "scheduleId": h.schedule_id,
-            "employeeName": h.employee_name,
-            "date": h.date,
-            "modifiedBy": h.modified_by,
-            "actionType": h.action_type,
-            "oldValue": h.old_value,
-            "newValue": h.new_value,
-            "reason": h.reason,
-            "timestamp": h.timestamp.isoformat() if h.timestamp else None
+    items = (
+        db.query(ScheduleHistoryModel)
+        .order_by(ScheduleHistoryModel.timestamp.desc())
+        .limit(MAX_LOG_ROWS)
+        .all()
+    )
+    return [_serialize_schedule_history(h) for h in items]
+
+
+@router.post("/schedule-histories")
+def create_schedule_histories(payload: dict, db: Session = Depends(get_db)):
+    raw_items = payload.get("items") if isinstance(payload, dict) and isinstance(payload.get("items"), list) else [payload]
+    inserted = 0
+    for item in raw_items:
+        if not isinstance(item, dict):
+            continue
+        hist_id = item.get("id")
+        if hist_id and db.query(ScheduleHistoryModel).filter(ScheduleHistoryModel.id == hist_id).first():
+            continue
+        meta = {
+            "employeeId": item.get("employeeId") or "",
+            "changedByUserId": item.get("changedByUserId") or "srv",
+            "changedAt": item.get("changedAt") or "",
+            "timestamp": item.get("timestamp") or 0,
         }
-        for h in items
-    ]
+        h = ScheduleHistoryModel(
+            id=hist_id or None,
+            schedule_id=str(item.get("assignmentId") or item.get("scheduleId") or ""),
+            employee_name=str(item.get("employeeName") or ""),
+            date=str(item.get("workDate") or item.get("date") or ""),
+            modified_by=str(item.get("changedByName") or item.get("modifiedBy") or "System"),
+            action_type=str(item.get("action") or item.get("actionType") or "UPDATE"),
+            old_value=json.dumps(item.get("beforeData")) if item.get("beforeData") is not None else None,
+            new_value=json.dumps(item.get("afterData")) if item.get("afterData") is not None else None,
+            reason=json.dumps(meta),
+        )
+        db.add(h)
+        inserted += 1
+    if inserted > 0:
+        db.commit()
+        _prune_oldest_rows(db, ScheduleHistoryModel, ScheduleHistoryModel.timestamp, MAX_LOG_ROWS)
+    return {"success": True, "inserted": inserted}
+
+
+@router.post("/schedule-histories/delete")
+def delete_schedule_histories_endpoint(
+    payload: dict,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin),
+):
+    if payload.get("all"):
+        deleted = db.query(ScheduleHistoryModel).delete(synchronize_session=False)
+        db.commit()
+        return {"success": True, "deleted": deleted}
+
+    q = db.query(ScheduleHistoryModel)
+    emp_id = payload.get("employeeId")
+    date_range = payload.get("dateRange") if isinstance(payload.get("dateRange"), dict) else None
+    deleted = 0
+    if emp_id:
+        rows = q.all()
+        ids = [
+            h.id
+            for h in rows
+            if (_parse_json_safe(h.reason) or {}).get("employeeId") == emp_id
+        ]
+        if ids:
+            deleted = db.query(ScheduleHistoryModel).filter(ScheduleHistoryModel.id.in_(ids)).delete(synchronize_session=False)
+            db.commit()
+    elif date_range and date_range.get("start") and date_range.get("end"):
+        deleted = (
+            q.filter(
+                ScheduleHistoryModel.date >= date_range["start"],
+                ScheduleHistoryModel.date <= date_range["end"],
+            ).delete(synchronize_session=False)
+        )
+        db.commit()
+    return {"success": True, "deleted": deleted}
 
 # ==========================================
 # ROSTER REQUESTS
@@ -770,7 +884,7 @@ def delete_announcement(
 # ==========================================
 @router.get("/activity-logs")
 def get_activity_logs(db: Session = Depends(get_db)):
-    items = db.query(ActivityLogModel).order_by(ActivityLogModel.timestamp.desc()).limit(200).all()
+    items = db.query(ActivityLogModel).order_by(ActivityLogModel.timestamp.desc()).limit(MAX_LOG_ROWS).all()
     return [
         {
             "id": log.id,
@@ -790,6 +904,7 @@ def create_activity_log(req: ActivityLogCreate, db: Session = Depends(get_db)):
     log = ActivityLogModel(**data)
     db.add(log)
     db.commit()
+    _prune_oldest_rows(db, ActivityLogModel, ActivityLogModel.timestamp, MAX_LOG_ROWS)
     return {"success": True}
 
 # ==========================================
@@ -1000,7 +1115,14 @@ def pull_all_data(db: Session = Depends(get_db)):
             "createdAt": log.timestamp.isoformat() if log.timestamp else "",
             "timestamp": int(log.timestamp.timestamp() * 1000) if log.timestamp else 0
         }
-        for log in db.query(ActivityLogModel).order_by(ActivityLogModel.timestamp.desc()).limit(100).all()
+        for log in db.query(ActivityLogModel).order_by(ActivityLogModel.timestamp.desc()).limit(MAX_LOG_ROWS).all()
+    ]
+    schedule_histories = [
+        _serialize_schedule_history(h)
+        for h in db.query(ScheduleHistoryModel)
+        .order_by(ScheduleHistoryModel.timestamp.desc())
+        .limit(MAX_LOG_ROWS)
+        .all()
     ]
 
     return {
@@ -1014,7 +1136,8 @@ def pull_all_data(db: Session = Depends(get_db)):
         "holidays": holidays,
         "requests": requests_list,
         "leaves": leaves_list,
-        "activityLogs": activity_logs
+        "activityLogs": activity_logs,
+        "scheduleHistories": schedule_histories
     }
 
 @router.post("/sync/push")

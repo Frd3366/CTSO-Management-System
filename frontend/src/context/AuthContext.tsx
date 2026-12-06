@@ -553,8 +553,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             saveState('leaves', res.leaves);
           }
           if (Array.isArray(res.activityLogs) && res.activityLogs.length > 0) {
-            setActivityLogs(res.activityLogs);
-            saveState('activity_logs', res.activityLogs);
+            const cappedActivityLogs = res.activityLogs.slice(0, 1000);
+            setActivityLogs(cappedActivityLogs);
+            saveState('activity_logs', cappedActivityLogs);
+          }
+          if (Array.isArray(res.scheduleHistories)) {
+            const cappedHistories = res.scheduleHistories.slice(0, 1000);
+            setScheduleHistories(cappedHistories);
+            saveState('schedule_histories', cappedHistories);
           }
         }
       }
@@ -639,7 +645,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         createdAt: getNowWITAString(),
         timestamp: now
       };
-      setActivityLogs((prev) => [newLog, ...prev].slice(0, 100));
+      setActivityLogs((prev) => [newLog, ...prev].slice(0, 1000));
 
       apiClient.isBackendAvailable().then((isUp) => {
         if (isUp) {
@@ -1385,7 +1391,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         changedAt: getNowWITAString(),
         timestamp: Date.now()
       };
-      setScheduleHistories((prev) => [histItem, ...prev]);
+      setScheduleHistories((prev) => [histItem, ...prev].slice(0, 1000));
+      apiClient.isBackendAvailable().then((isUp) => {
+        if (isUp) {
+          apiClient.post('/schedule-histories', { items: [histItem] }).catch((e) => console.warn('Failed to persist schedule history', e));
+        }
+      });
 
       addActivityLog(
         'CREATE_ROSTER',
@@ -1490,7 +1501,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         changedAt: getNowWITAString(),
         timestamp: Date.now()
       };
-      setScheduleHistories((prev) => [histItem, ...prev]);
+      setScheduleHistories((prev) => [histItem, ...prev].slice(0, 1000));
+      apiClient.isBackendAvailable().then((isUp) => {
+        if (isUp) {
+          apiClient.post('/schedule-histories', { items: [histItem] }).catch((e) => console.warn('Failed to persist schedule history', e));
+        }
+      });
 
       addActivityLog(
         'UPDATE_ROSTER',
@@ -1538,7 +1554,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         changedAt: getNowWITAString(),
         timestamp: Date.now()
       };
-      setScheduleHistories((prev) => [histItem, ...prev]);
+      setScheduleHistories((prev) => [histItem, ...prev].slice(0, 1000));
+      apiClient.isBackendAvailable().then((isUp) => {
+        if (isUp) {
+          apiClient.post('/schedule-histories', { items: [histItem] }).catch((e) => console.warn('Failed to persist schedule history', e));
+        }
+      });
 
       addActivityLog(
         'DELETE_ROSTER',
@@ -1745,6 +1766,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           return true;
         });
         return remaining;
+      });
+
+      // Sync permanent deletion with backend so mobile & desktop stay in sync
+      apiClient.isBackendAvailable().then((isUp) => {
+        if (isUp) {
+          apiClient.post('/schedule-histories/delete', filter).catch((e) => console.warn('Failed to delete schedule histories on backend', e));
+        }
       });
 
       // IMMUTABLE Activity Log MUST record this deletion (PRD 11.3)
@@ -2062,7 +2090,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         setSchedules(workingSchedules);
         persistedUpdates.forEach((item) => persistScheduleToBackend(item));
-        setScheduleHistories((prev) => [...newHistories, ...prev]);
+        setScheduleHistories((prev) => [...newHistories, ...prev].slice(0, 1000));
+        if (newHistories.length > 0) {
+          apiClient.isBackendAvailable().then((isUp) => {
+            if (isUp) {
+              apiClient.post('/schedule-histories', { items: newHistories }).catch((e) => console.warn('Failed to persist swap schedule histories', e));
+            }
+          });
+        }
       } else if (req.requestType === 'Change Shift' && req.requestedShift) {
         const emp = findEmployee(req.requesterEmployeeId, req.requesterName);
         const assign = schedules.find(

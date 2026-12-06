@@ -1076,7 +1076,7 @@ export const RequestsAndLeaves: React.FC = () => {
                       {sortByEmployeeOrder(
                         employees.filter((e) => e.id !== currentUser?.employeeId && e.status === 'active'),
                         (e) => e.name,
-                        'default'
+                        'az'
                       ).map((emp) => (
                         <option key={emp.id} value={emp.id} className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">
                           {emp.name}

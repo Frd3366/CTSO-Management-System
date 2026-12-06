@@ -1102,7 +1102,7 @@ export const ShiftSchedule: React.FC = () => {
                             if (assignment) handleOpenEdit(assignment);
                             else if (canManageSchedule) handleOpenAdd(emp.id, d.iso);
                           }}
-                          className={`relative py-0.5 px-0.5 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
+                          className={`relative p-[1.5px] text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             d.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
                               : hasHoliday
@@ -1114,7 +1114,7 @@ export const ShiftSchedule: React.FC = () => {
                         >
                           {noteBadge && (
                             <span
-                              className={`absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full z-[1] ${noteBadge.dotClass}`}
+                              className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full z-[1] ${noteBadge.dotClass}`}
                               title={noteBadge.cleanText}
                               aria-label={noteBadge.cleanText}
                             />
@@ -1123,51 +1123,53 @@ export const ShiftSchedule: React.FC = () => {
                             isOffShiftCode(assignment.shiftCode, shifts) ? (
                               <div
                                 title={assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}
-                                className={`py-0.5 px-1 rounded-md border-0 flex items-center justify-center text-center font-black uppercase transition-all ${
+                                className={`h-8 w-full px-1 rounded-[5px] border-0 flex items-center justify-center text-center font-black uppercase transition-all ${
                                   getShiftBadgeStyle(assignment.shiftCode).card
                                 } ${
                                   assignment.publicationStatus === 'Draft'
-                                    ? 'ring-2 ring-amber-400/90 ring-offset-1'
+                                    ? 'ring-2 ring-amber-400/90 ring-inset'
                                     : ''
                                 }`}
                               >
-                                <div className="font-mono font-black text-[8px] tracking-tighter text-center w-full leading-tight whitespace-nowrap truncate">
+                                <div className="font-mono font-black text-[8.5px] tracking-tighter text-center w-full leading-none whitespace-nowrap truncate">
                                   {assignment.shiftCode === 'OFF' ? 'DAY OFF' : assignment.shiftCode}
                                 </div>
                               </div>
                             ) : (
                               <div
                                 title={`${assignment.shiftCode} (${getShiftHours(assignment.shiftCode)}) • ${assignment.location || 'Badung'}`}
-                                className={`py-0.5 px-1 rounded-md border-0 flex items-center justify-center text-center transition-all ${
+                                className={`h-8 w-full px-1 rounded-[5px] border-0 flex items-center justify-center text-center transition-all ${
                                   getShiftBadgeStyle(assignment.shiftCode).card
                                 } ${
                                   assignment.publicationStatus === 'Draft'
-                                    ? 'ring-2 ring-amber-400/90 ring-offset-1'
+                                    ? 'ring-2 ring-amber-400/90 ring-inset'
                                     : ''
                                 }`}
                               >
-                                <div className="font-mono font-black text-[8.5px] text-center w-full uppercase tracking-tight leading-tight whitespace-nowrap truncate">
+                                <div className="font-mono font-black text-[9px] text-center w-full uppercase tracking-tight leading-none whitespace-nowrap truncate">
                                   {assignment.shiftCode}
                                 </div>
                               </div>
                             )
                           ) : isSunday || hasHoliday ? (
                             <div
-                              className={`py-0.5 px-1 rounded-md border-0 flex items-center justify-center text-center font-black uppercase transition-all opacity-90 ${
+                              className={`h-8 w-full px-1 rounded-[5px] border-0 flex items-center justify-center text-center font-black uppercase transition-all opacity-90 ${
                                 getShiftBadgeStyle('OFF').card
                               }`}
                               title={hasHoliday ? `Libur Nasional: ${holidays[d.iso]} (Klik untuk ubah)` : 'Hari Minggu — Weekly Day Off otomatis (Klik untuk ubah)'}
                             >
-                              <div className="font-mono font-black text-[8px] tracking-tighter text-center w-full leading-tight whitespace-nowrap">
+                              <div className="font-mono font-black text-[8.5px] tracking-tighter text-center w-full leading-none whitespace-nowrap">
                                 DAY OFF
                               </div>
                             </div>
                           ) : (
                             <div
-                              className="w-4 h-4 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-[10px] flex items-center justify-center mx-auto transition-all"
+                              className="h-8 w-full flex items-center justify-center"
                               title="Tambah Shift"
                             >
-                              +
+                              <span className="w-4 h-4 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-[10px] flex items-center justify-center transition-all">
+                                +
+                              </span>
                             </div>
                           )}
                         </td>
@@ -1197,7 +1199,9 @@ export const ShiftSchedule: React.FC = () => {
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-white bg-white dark:bg-[#202023] focus:outline-none focus:border-[#F9C900]"
               required
             >
-              {employees.map((e) => (
+              {[...employees]
+                .sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }))
+                .map((e) => (
                 <option key={e.id} value={e.id} className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">
                   {e.name} ({e.employeeNo})
                 </option>
@@ -1507,7 +1511,10 @@ export const ShiftSchedule: React.FC = () => {
               Pilih Karyawan Target ({bulkEmployeeIds.length} dipilih)
             </label>
             <div className="max-h-40 overflow-y-auto border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#202023]/50 rounded-xl p-2 grid grid-cols-2 gap-1.5">
-              {employees.filter((e) => e.status === 'active').map((e) => {
+              {employees
+                .filter((e) => e.status === 'active')
+                .sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }))
+                .map((e) => {
                 const isChecked = bulkEmployeeIds.includes(e.id);
                 return (
                   <label

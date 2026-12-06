@@ -1,12 +1,17 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
   Search,
   ShieldCheck,
   Download,
-  Lock
+  Lock,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
+
+const PAGE_SIZE = 100;
+const MAX_LOG_RETENTION = 1000;
 
 export const ActivityLogList: React.FC = () => {
   const { activityLogs, currentUser } = useAuth();
@@ -15,33 +20,44 @@ export const ActivityLogList: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [entityFilter, setEntityFilter] = useState('All');
   const [roleFilter, setRoleFilter] = useState('All');
+  const [currentPage, setCurrentPage] = useState(1);
 
-  // PRD 11.1: Admin can see ALL logs; SPV can only see logs within their Team scope (Max 100 logs)
+  // PRD 11.1: Admin can see ALL logs; SPV sees team scope (100 rows/page, max 1000 retained)
   const visibleLogs = useMemo(() => {
-    let list = activityLogs;
+    let list = activityLogs.slice(0, MAX_LOG_RETENTION);
 
     if (currentUser?.role === 'SPV') {
       const allowedTeamIds = ['team_core', 'team_fop'];
       list = list.filter((log) => !log.teamId || allowedTeamIds.includes(log.teamId));
     }
 
-    return list
-      .filter((log) => {
-        if (entityFilter !== 'All' && log.entityType !== entityFilter) return false;
-        if (roleFilter !== 'All' && log.actorRole !== roleFilter) return false;
-        if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase();
-          return (
-            log.actorName.toLowerCase().includes(q) ||
-            log.description.toLowerCase().includes(q) ||
-            log.action.toLowerCase().includes(q) ||
-            log.createdAt.toLowerCase().includes(q)
-          );
-        }
-        return true;
-      })
-      .slice(0, 100);
+    return list.filter((log) => {
+      if (entityFilter !== 'All' && log.entityType !== entityFilter) return false;
+      if (roleFilter !== 'All' && log.actorRole !== roleFilter) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return (
+          log.actorName.toLowerCase().includes(q) ||
+          log.description.toLowerCase().includes(q) ||
+          log.action.toLowerCase().includes(q) ||
+          log.createdAt.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
   }, [activityLogs, currentUser, entityFilter, roleFilter, searchQuery]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [entityFilter, roleFilter, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(visibleLogs.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const paginatedLogs = useMemo(
+    () => visibleLogs.slice(startIndex, startIndex + PAGE_SIZE),
+    [visibleLogs, startIndex]
+  );
 
   const handleExportCSV = () => {
     const headers = ['Timestamp', 'Pelaku', 'Role', 'Aksi', 'Kategori', 'Deskripsi', 'Status'];
@@ -75,7 +91,7 @@ export const ActivityLogList: React.FC = () => {
             Activity Logs
           </h1>
           <p className="text-[11px] text-[#647084] dark:text-gray-400 mt-0.5">
-            Permanent audit trail tracking user logins, data mutations, approvals, and administrative actions (Max 100 recent logs).
+            Permanent audit trail tracking user logins, data mutations, approvals, and administrative actions (100 baris/halaman, maks 1000 log).
           </p>
         </div>
 
@@ -100,7 +116,7 @@ export const ActivityLogList: React.FC = () => {
       <div className="py-2 px-3 bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/50 rounded-lg text-[11px] text-sky-950 dark:text-sky-200 flex items-center gap-2.5">
         <ShieldCheck className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
         <div className="leading-snug">
-          <strong>Kebijakan Audit CTSO:</strong> Activity Log tidak termasuk dalam fitur penghapusan Schedule History (maksimal menampilkan 100 log terbaru).
+          <strong>Kebijakan Audit CTSO:</strong> Activity Log menampilkan 100 baris per halaman dan otomatis menghapus log paling lama jika melebihi 1000 baris.
         </div>
       </div>
 
@@ -147,7 +163,13 @@ export const ActivityLogList: React.FC = () => {
         </div>
 
         <div className="text-[11px] text-slate-500 dark:text-slate-400">
-          Menampilkan: <strong>{visibleLogs.length}</strong> / Maks 100 log
+          Menampilkan:{' '}
+          <strong>
+            {visibleLogs.length === 0
+              ? '0'
+              : `${startIndex + 1}–${Math.min(startIndex + PAGE_SIZE, visibleLogs.length)}`}
+          </strong>{' '}
+          dari <strong>{visibleLogs.length}</strong> log (100/hal &bull; maks {MAX_LOG_RETENTION})
         </div>
       </div>
 
@@ -173,7 +195,7 @@ export const ActivityLogList: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                visibleLogs.map((log) => (
+                paginatedLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
                     <td className="py-1.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap">
                       {log.createdAt}
@@ -207,6 +229,35 @@ export const ActivityLogList: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {/* Pagination Bar (100 rows per page) */}
+      {totalPages > 1 && (
+        <div className="bg-white dark:bg-[#18181A] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-slate-500 dark:text-gray-400 font-mono text-[11px]">
+            Halaman <strong className="text-slate-900 dark:text-white">{safePage}</strong> / {totalPages}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-gray-200 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Prev</span>
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-gray-200 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer transition-colors"
+            >
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
