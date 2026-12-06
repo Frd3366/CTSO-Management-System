@@ -679,9 +679,30 @@ export const ShiftSchedule: React.FC = () => {
       />
 
       {/* VIEW 1: DAILY KANBAN VIEW (PRD Section 5.2) */}
-      {viewMode === 'daily' && (
+      {viewMode === 'daily' && (() => {
+        const getDailyShiftOrderRank = (code: string): number => {
+          const c = (code || '').trim().toLowerCase();
+          if (c === 'pagi 7' || c === 'pagi7') return 1;
+          if (c === 'pagi 8' || c === 'pagi8') return 2;
+          if (c === 'siang') return 3;
+          if (c === 'sore') return 4;
+          if (c === 'malam') return 5;
+          if (c === 'off' || c === 'day off' || c === 'libur') return 6;
+          if (c.includes('cuti')) return 7;
+          if (c.includes('ijin') || c.includes('izin')) return 8;
+          if (c.includes('sakit')) return 9;
+          return 100;
+        };
+
+        const orderedDailyShifts = [...shifts].sort((a, b) => {
+          const rankDiff = getDailyShiftOrderRank(a.code) - getDailyShiftOrderRank(b.code);
+          if (rankDiff !== 0) return rankDiff;
+          return (a.code || '').localeCompare(b.code || '', 'id', { numeric: true, sensitivity: 'base' });
+        });
+
+        return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
-          {shifts.map((sh) => {
+          {orderedDailyShifts.map((sh) => {
             const shIsOff = isOffShiftCode(sh.code, shifts);
             const hasEmpFilter = selectedEmployeeIds.length > 0;
             const items = visibleSchedules.filter((s) => {
@@ -799,7 +820,8 @@ export const ShiftSchedule: React.FC = () => {
             );
           })}
         </div>
-      )}
+        );
+      })()}
 
       {/* VIEW 2: WEEKLY TABLE VIEW (PRD Section 5.3) */}
       {viewMode === 'weekly' && (
