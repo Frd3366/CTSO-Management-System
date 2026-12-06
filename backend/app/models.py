@@ -101,6 +101,11 @@ class RosterRequestModel(Base):
     replacement_employee_id = Column(String, nullable=True)
     replacement_name = Column(String, nullable=True)
     work_date = Column(String, nullable=False)
+    swap_date = Column(String, nullable=True)  # Optional 2nd date for cross-day Shift Exchange
+    current_shift = Column(String, nullable=True)
+    replacement_current_shift = Column(String, nullable=True)
+    swap_current_shift = Column(String, nullable=True)
+    swap_replacement_current_shift = Column(String, nullable=True)
     requested_shift = Column(String, nullable=True)
     requested_jobdesk = Column(String, nullable=True)
     reason = Column(Text, nullable=False)

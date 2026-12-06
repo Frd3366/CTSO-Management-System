@@ -29,7 +29,8 @@ import {
   ChevronsLeft,
   ChevronsRight,
   BarChart3,
-  Tag
+  Tag,
+  UserCheck
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -228,6 +229,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <NavLink to="/dashboard" aria-label="Dashboard" className={() => navItemClass('/dashboard')} title={isCollapsed ? 'Dashboard' : undefined}>
               <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />
               {!isCollapsed && <span>Dashboard</span>}
+            </NavLink>
+
+            <NavLink to="/my-status" aria-label="My Status" className={() => navItemClass('/my-status')} title={isCollapsed ? 'My Status' : undefined}>
+              <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {!isCollapsed && <span>My Status</span>}
             </NavLink>
 
             <NavLink to="/schedule" aria-label="Schedule" className={() => navItemClass('/schedule')} title={isCollapsed ? 'Schedule' : undefined}>

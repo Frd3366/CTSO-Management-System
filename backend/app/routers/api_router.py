@@ -540,6 +540,11 @@ def get_requests(db: Session = Depends(get_db)):
             "replacementEmployeeId": r.replacement_employee_id,
             "replacementName": r.replacement_name,
             "workDate": r.work_date,
+            "swapDate": r.swap_date,
+            "currentShift": r.current_shift,
+            "replacementCurrentShift": r.replacement_current_shift,
+            "swapCurrentShift": r.swap_current_shift,
+            "swapReplacementCurrentShift": r.swap_replacement_current_shift,
             "requestedShift": r.requested_shift,
             "requestedJobdesk": r.requested_jobdesk,
             "reason": r.reason,
@@ -579,6 +584,22 @@ def update_request_status(
         if not is_owner or next_status not in ("Cancelled", "Pending Approval", "Rejected"):
             raise HTTPException(status_code=403, detail="Hanya Admin atau SPV yang dapat menyetujui/mengubah status request.")
     r.status = next_status or r.status
+    db.commit()
+    return {"success": True}
+
+@router.delete("/requests/{req_id}")
+def delete_request(
+    req_id: str,
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user)
+):
+    r = db.query(RosterRequestModel).filter(RosterRequestModel.id == req_id).first()
+    if not r:
+        raise HTTPException(status_code=404, detail="Request tidak ditemukan.")
+    is_manager = current_user.role in ("Admin", "SPV", "Administrator")
+    if not is_manager and current_user.employee_id != r.requester_employee_id:
+        raise HTTPException(status_code=403, detail="Tidak memiliki izin untuk menghapus request ini.")
+    db.delete(r)
     db.commit()
     return {"success": True}
 
@@ -630,6 +651,22 @@ def update_leave_status(
         if current_user.employee_id != l.employee_id or next_status != "Cancelled":
             raise HTTPException(status_code=403, detail="Hanya Admin atau SPV yang dapat menyetujui/menolak cuti.")
     l.status = next_status or l.status
+    db.commit()
+    return {"success": True}
+
+@router.delete("/leaves/{leave_id}")
+def delete_leave(
+    leave_id: str,
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user)
+):
+    l = db.query(LeaveModel).filter(LeaveModel.id == leave_id).first()
+    if not l:
+        raise HTTPException(status_code=404, detail="Leave tidak ditemukan.")
+    is_manager = current_user.role in ("Admin", "SPV", "Administrator")
+    if not is_manager and current_user.employee_id != l.employee_id:
+        raise HTTPException(status_code=403, detail="Tidak memiliki izin untuk menghapus leave ini.")
+    db.delete(l)
     db.commit()
     return {"success": True}
 
@@ -921,6 +958,11 @@ def pull_all_data(db: Session = Depends(get_db)):
             "replacementEmployeeId": r.replacement_employee_id,
             "replacementName": r.replacement_name,
             "workDate": r.work_date,
+            "swapDate": r.swap_date,
+            "currentShift": r.current_shift,
+            "replacementCurrentShift": r.replacement_current_shift,
+            "swapCurrentShift": r.swap_current_shift,
+            "swapReplacementCurrentShift": r.swap_replacement_current_shift,
             "requestedShift": r.requested_shift,
             "requestedJobdesk": r.requested_jobdesk,
             "reason": r.reason,

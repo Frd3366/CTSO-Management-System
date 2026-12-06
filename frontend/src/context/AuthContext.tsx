@@ -105,12 +105,14 @@ interface AuthContextType {
   approveRequest: (requestId: string) => { success: boolean; message: string };
   rejectRequest: (requestId: string, rejectionReason: string) => void;
   cancelRequest: (requestId: string) => void;
+  deleteRequest: (requestId: string) => void;
 
   // Workflow: Leaves
   createLeave: (leave: Omit<LeaveRecord, 'id' | 'createdAt' | 'status'>) => void;
   approveLeave: (leaveId: string) => void;
   rejectLeave: (leaveId: string) => void;
   cancelLeave: (leaveId: string) => void;
+  deleteLeave: (leaveId: string) => void;
 
   // Notifications & Announcements
   markNotificationAsRead: (id: string) => void;
@@ -1780,6 +1782,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             replacement_employee_id: newReq.replacementEmployeeId || null,
             replacement_name: newReq.replacementName || null,
             work_date: newReq.workDate,
+            swap_date: newReq.swapDate || null,
+            current_shift: newReq.currentShift || null,
+            replacement_current_shift: newReq.replacementCurrentShift || null,
+            swap_current_shift: newReq.swapCurrentShift || null,
+            swap_replacement_current_shift: newReq.swapReplacementCurrentShift || null,
             requested_shift: newReq.requestedShift || null,
             requested_jobdesk: newReq.requestedJobdesk || null,
             reason: newReq.reason,
@@ -1911,124 +1918,151 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (req.requestType === 'Shift Exchange') {
         const empA = findEmployee(req.requesterEmployeeId, req.requesterName);
         const empB = findEmployee(req.replacementEmployeeId, req.replacementName);
-        let assignA = schedules.find(
-          (s) => s.date === req.workDate && matchesEmployeeSchedule(s, empA, req.requesterEmployeeId)
-        );
-        let assignB = schedules.find(
-          (s) => s.date === req.workDate && matchesEmployeeSchedule(s, empB, req.replacementEmployeeId)
-        );
+        const isCrossDay = Boolean(req.swapDate && req.swapDate !== req.workDate);
+        const datesToSwap = isCrossDay ? [req.workDate, req.swapDate!] : [req.workDate];
 
-        let currentSchedules = [...schedules];
+        let workingSchedules = [...schedules];
+        const persistedUpdates: ScheduleAssignment[] = [];
+        const newHistories: ScheduleHistoryItem[] = [];
+        const histBase = Date.now();
 
-        if (!assignA) {
-          assignA = {
-            id: `sched_swap_${Date.now()}_a`,
-            employeeId: empA?.id || req.requesterEmployeeId,
-            employeeName: empA?.name || req.requesterName,
-            employeeCode: empA?.employeeNo || 'CTSO-0000',
-            date: req.workDate,
-            shiftCode: req.currentShift || 'Pagi 7',
-            jobdeskCode: empA?.defaultJobdesk || 'CT1',
-            location: empA?.defaultLocation || 'Badung',
+        datesToSwap.forEach((dateIso, dateIdx) => {
+          let assignA = workingSchedules.find(
+            (s) => s.date === dateIso && matchesEmployeeSchedule(s, empA, req.requesterEmployeeId)
+          );
+          let assignB = workingSchedules.find(
+            (s) => s.date === dateIso && matchesEmployeeSchedule(s, empB, req.replacementEmployeeId)
+          );
+
+          const fallbackShiftA =
+            dateIdx === 0
+              ? req.currentShift && req.currentShift !== '-' ? req.currentShift : 'OFF'
+              : req.swapCurrentShift && req.swapCurrentShift !== '-' ? req.swapCurrentShift : 'OFF';
+          const fallbackShiftB =
+            dateIdx === 0
+              ? req.replacementCurrentShift && req.replacementCurrentShift !== '-'
+                ? req.replacementCurrentShift
+                : req.requestedShift || 'OFF'
+              : req.swapReplacementCurrentShift && req.swapReplacementCurrentShift !== '-'
+              ? req.swapReplacementCurrentShift
+              : 'OFF';
+
+          if (!assignA) {
+            assignA = {
+              id: `sched_swap_${histBase}_${dateIdx}_a`,
+              employeeId: empA?.id || req.requesterEmployeeId,
+              employeeName: empA?.name || req.requesterName,
+              employeeCode: empA?.employeeNo || 'CTSO-0000',
+              date: dateIso,
+              shiftCode: fallbackShiftA,
+              jobdeskCode: isOffShiftCode(fallbackShiftA, shifts) ? undefined : empA?.defaultJobdesk,
+              location: empA?.defaultLocation || 'Badung',
+              publicationStatus: 'Published',
+              updatedAt: nowStr,
+              updatedBy: currentUser?.name || 'Approver'
+            };
+            workingSchedules.push(assignA);
+          }
+
+          if (!assignB) {
+            assignB = {
+              id: `sched_swap_${histBase}_${dateIdx}_b`,
+              employeeId: empB?.id || req.replacementEmployeeId || '',
+              employeeName: req.replacementName || empB?.name || 'Staff',
+              employeeCode: empB?.employeeNo || 'CTSO-0000',
+              date: dateIso,
+              shiftCode: fallbackShiftB,
+              jobdeskCode: isOffShiftCode(fallbackShiftB, shifts) ? undefined : empB?.defaultJobdesk,
+              location: empB?.defaultLocation || 'Badung',
+              publicationStatus: 'Published',
+              updatedAt: nowStr,
+              updatedBy: currentUser?.name || 'Approver'
+            };
+            workingSchedules.push(assignB);
+          }
+
+          const shiftA = assignA.shiftCode;
+          const shiftB = assignB.shiftCode;
+          const jobA = assignA.jobdeskCode;
+          const jobB = assignB.jobdeskCode;
+          const agentA = assignA.agent;
+          const agentB = assignB.agent;
+          const locA = assignA.location;
+          const locB = assignB.location;
+          const nextAIsOff = isOffShiftCode(shiftB, shifts);
+          const nextBIsOff = isOffShiftCode(shiftA, shifts);
+
+          const reasonSuffix = req.reason ? ` • ${req.reason}` : '';
+          const noteA = `[Shift Exchange] Tukar jadwal dengan ${assignB.employeeName} (${shiftA} → ${shiftB})${reasonSuffix}`;
+          const noteB = `[Shift Exchange] Tukar jadwal dengan ${assignA.employeeName} (${shiftB} → ${shiftA})${reasonSuffix}`;
+
+          const updatedA: ScheduleAssignment = {
+            ...assignA,
+            shiftCode: shiftB,
+            jobdeskCode: nextAIsOff ? undefined : (jobB || assignA.jobdeskCode),
+            agent: nextAIsOff ? undefined : (agentB || assignA.agent),
+            location: nextAIsOff ? assignA.location : (locB || assignA.location),
             publicationStatus: 'Published',
-            createdAt: nowStr,
-            createdBy: currentUser?.name || 'Approver',
-            updatedAt: nowStr
+            note: noteA,
+            updatedAt: nowStr,
+            updatedBy: currentUser?.name
           };
-          currentSchedules.push(assignA);
-        }
 
-        if (!assignB) {
-          assignB = {
-            id: `sched_swap_${Date.now()}_b`,
-            employeeId: empB?.id || req.replacementEmployeeId || '',
-            employeeName: req.replacementName || empB?.name || 'Staff',
-            employeeCode: empB?.employeeNo || 'CTSO-0000',
-            date: req.workDate,
-            shiftCode: req.replacementCurrentShift || req.requestedShift || 'Pagi 8',
-            jobdeskCode: empB?.defaultJobdesk || 'CT2',
-            location: empB?.defaultLocation || 'Badung',
+          const updatedB: ScheduleAssignment = {
+            ...assignB,
+            shiftCode: shiftA,
+            jobdeskCode: nextBIsOff ? undefined : (jobA || assignB.jobdeskCode),
+            agent: nextBIsOff ? undefined : (agentA || assignB.agent),
+            location: nextBIsOff ? assignB.location : (locA || assignB.location),
             publicationStatus: 'Published',
-            createdAt: nowStr,
-            createdBy: currentUser?.name || 'Approver',
-            updatedAt: nowStr
+            note: noteB,
+            updatedAt: nowStr,
+            updatedBy: currentUser?.name
           };
-          currentSchedules.push(assignB);
-        }
 
-        // Swap shifts & jobdesks atomically and deploy to Published schedule
-        const shiftA = assignA.shiftCode;
-        const shiftB = assignB.shiftCode;
-        const jobA = assignA.jobdeskCode;
-        const jobB = assignB.jobdeskCode;
-        const reasonSuffix = req.reason ? ` • ${req.reason}` : '';
-        const noteA = `[Shift Exchange] Tukar shift dengan ${assignB.employeeName} (${shiftA} → ${shiftB})${reasonSuffix}`;
-        const noteB = `[Shift Exchange] Tukar shift dengan ${assignA.employeeName} (${shiftB} → ${shiftA})${reasonSuffix}`;
-
-        const updatedA: ScheduleAssignment = {
-          ...assignA,
-          shiftCode: shiftB,
-          jobdeskCode: jobB || assignA.jobdeskCode,
-          publicationStatus: 'Published',
-          note: noteA,
-          updatedAt: nowStr,
-          updatedBy: currentUser?.name
-        };
-
-        const updatedB: ScheduleAssignment = {
-          ...assignB,
-          shiftCode: shiftA,
-          jobdeskCode: jobA || assignB.jobdeskCode,
-          publicationStatus: 'Published',
-          note: noteB,
-          updatedAt: nowStr,
-          updatedBy: currentUser?.name
-        };
-
-        setSchedules(
-          currentSchedules.map((s) => {
+          workingSchedules = workingSchedules.map((s) => {
             if (s.id === updatedA.id) return updatedA;
             if (s.id === updatedB.id) return updatedB;
             return s;
-          })
-        );
+          });
 
-        persistScheduleToBackend(updatedA);
-        persistScheduleToBackend(updatedB);
+          persistedUpdates.push(updatedA, updatedB);
 
-        // Record history snapshot for both
-        const histNow = Date.now();
-        setScheduleHistories((prev) => [
-          {
-            id: `hist_swap_${histNow}_1`,
-            assignmentId: updatedA.id,
-            employeeId: updatedA.employeeId,
-            employeeName: updatedA.employeeName,
-            workDate: req.workDate,
-            action: 'SWAP',
-            beforeData: { shiftCode: shiftA, jobdeskCode: assignA!.jobdeskCode, location: assignA!.location },
-            afterData: { shiftCode: shiftB, jobdeskCode: updatedA.jobdeskCode, location: updatedA.location },
-            changedByUserId: currentUser?.id || 'sys',
-            changedByName: currentUser?.name || 'Approver',
-            changedAt: nowStr,
-            timestamp: histNow
-          },
-          {
-            id: `hist_swap_${histNow}_2`,
-            assignmentId: updatedB.id,
-            employeeId: updatedB.employeeId,
-            employeeName: updatedB.employeeName,
-            workDate: req.workDate,
-            action: 'SWAP',
-            beforeData: { shiftCode: shiftB, jobdeskCode: assignB!.jobdeskCode, location: assignB!.location },
-            afterData: { shiftCode: shiftA, jobdeskCode: updatedB.jobdeskCode, location: updatedB.location },
-            changedByUserId: currentUser?.id || 'sys',
-            changedByName: currentUser?.name || 'Approver',
-            changedAt: nowStr,
-            timestamp: histNow
-          },
-          ...prev
-        ]);
+          newHistories.push(
+            {
+              id: `hist_swap_${histBase}_${dateIdx}_1`,
+              assignmentId: updatedA.id,
+              employeeId: updatedA.employeeId,
+              employeeName: updatedA.employeeName,
+              workDate: dateIso,
+              action: 'SWAP',
+              beforeData: { shiftCode: shiftA, jobdeskCode: assignA.jobdeskCode, location: assignA.location },
+              afterData: { shiftCode: shiftB, jobdeskCode: updatedA.jobdeskCode, location: updatedA.location },
+              changedByUserId: currentUser?.id || 'sys',
+              changedByName: currentUser?.name || 'Approver',
+              changedAt: nowStr,
+              timestamp: histBase + dateIdx * 2
+            },
+            {
+              id: `hist_swap_${histBase}_${dateIdx}_2`,
+              assignmentId: updatedB.id,
+              employeeId: updatedB.employeeId,
+              employeeName: updatedB.employeeName,
+              workDate: dateIso,
+              action: 'SWAP',
+              beforeData: { shiftCode: shiftB, jobdeskCode: assignB.jobdeskCode, location: assignB.location },
+              afterData: { shiftCode: shiftA, jobdeskCode: updatedB.jobdeskCode, location: updatedB.location },
+              changedByUserId: currentUser?.id || 'sys',
+              changedByName: currentUser?.name || 'Approver',
+              changedAt: nowStr,
+              timestamp: histBase + dateIdx * 2 + 1
+            }
+          );
+        });
+
+        setSchedules(workingSchedules);
+        persistedUpdates.forEach((item) => persistScheduleToBackend(item));
+        setScheduleHistories((prev) => [...newHistories, ...prev]);
       } else if (req.requestType === 'Change Shift' && req.requestedShift) {
         const emp = findEmployee(req.requesterEmployeeId, req.requesterName);
         const assign = schedules.find(
@@ -2180,6 +2214,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       });
       addActivityLog('CANCEL_REQUEST', 'request', `Membatalkan permohonan request #${requestId}`, requestId);
+    },
+    [addActivityLog]
+  );
+
+  const deleteRequest = useCallback(
+    (requestId: string) => {
+      setRequests((prev) => prev.filter((r) => r.id !== requestId));
+      apiClient.isBackendAvailable().then((isUp) => {
+        if (isUp) {
+          apiClient.delete(`/requests/${requestId}`)
+            .catch((e) => console.warn('Failed to delete request on backend', e));
+        }
+      });
+      addActivityLog('DELETE_REQUEST', 'request', `Menghapus permohonan request #${requestId}`, requestId);
     },
     [addActivityLog]
   );
@@ -2416,6 +2464,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       addActivityLog('CANCEL_LEAVE', 'leave', `Membatalkan pengajuan cuti #${leaveId}`, leaveId);
     },
     [leaves, employees, addActivityLog]
+  );
+
+  const deleteLeave = useCallback(
+    (leaveId: string) => {
+      setLeaves((prev) => prev.filter((l) => l.id !== leaveId));
+      apiClient.isBackendAvailable().then((isUp) => {
+        if (isUp) {
+          apiClient.delete(`/leaves/${leaveId}`)
+            .catch((e) => console.warn('Failed to delete leave on backend', e));
+        }
+      });
+      addActivityLog('DELETE_LEAVE', 'leave', `Menghapus pengajuan cuti #${leaveId}`, leaveId);
+    },
+    [addActivityLog]
   );
 
   // Master Data Add/Update
@@ -3031,10 +3093,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         approveRequest,
         rejectRequest,
         cancelRequest,
+        deleteRequest,
         createLeave,
         approveLeave,
         rejectLeave,
         cancelLeave,
+        deleteLeave,
         markNotificationAsRead,
         markAllNotificationsAsRead,
         clearNotifications,

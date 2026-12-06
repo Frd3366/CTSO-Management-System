@@ -20,6 +20,17 @@ try:
         conn.execute(text("ALTER TABLE employees ADD COLUMN IF NOT EXISTS level VARCHAR DEFAULT 'Junior';"))
         conn.execute(text("ALTER TABLE employees ADD COLUMN IF NOT EXISTS nickname VARCHAR;"))
         conn.execute(text("ALTER TABLE employees ADD COLUMN IF NOT EXISTS gender VARCHAR DEFAULT 'male';"))
+        for col_sql in (
+            "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS swap_date VARCHAR;",
+            "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS current_shift VARCHAR;",
+            "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS replacement_current_shift VARCHAR;",
+            "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS swap_current_shift VARCHAR;",
+            "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS swap_replacement_current_shift VARCHAR;",
+        ):
+            try:
+                conn.execute(text(col_sql))
+            except Exception:
+                pass
         conn.execute(text("DELETE FROM shift_master WHERE code = 'Middle' OR name = 'Mid-Day Flex';"))
         conn.commit()
 except Exception:

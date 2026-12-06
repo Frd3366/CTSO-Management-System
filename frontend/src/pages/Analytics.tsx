@@ -21,13 +21,9 @@ import {
   X,
   TrendingUp,
   ArrowUpDown,
-  SlidersHorizontal,
-  Scale,
-  ShieldCheck
+  SlidersHorizontal
 } from 'lucide-react';
-import { AbsenceRequestsTab, computeAbsenceRequestsData } from '../components/analytics/AbsenceRequestsTab';
-import { FairnessFatigueTab, computeFairnessFatigueData } from '../components/analytics/FairnessFatigueTab';
-import { CoverageCompetencyTab, computeCoverageCompetencyData } from '../components/analytics/CoverageCompetencyTab';
+import { PersonalStatusView } from '../components/analytics/PersonalStatusView';
 import {
   getShiftBadgeStyle,
   getJobdeskBadgeStyle,
@@ -619,14 +615,137 @@ const EmployeeComboChart: React.FC<EmployeeComboChartProps> = ({
   );
 };
 
+interface EmployeeShiftLineChartProps {
+  empId: string;
+  points: Array<{ code: string; name: string; count: number; color: string }>;
+}
+
+const EmployeeShiftLineChart: React.FC<EmployeeShiftLineChartProps> = ({ empId, points }) => {
+  if (points.length === 0) {
+    return (
+      <div className="h-[112px] rounded-xl bg-slate-50/70 dark:bg-white/[0.02] border border-slate-100 dark:border-white/10 flex items-center justify-center text-[11px] text-slate-400 italic">
+        Belum ada master shift aktif
+      </div>
+    );
+  }
+
+  const width = 320;
+  const height = 116;
+  const padX = 24;
+  const padTop = 22;
+  const padBottom = 26;
+  const innerW = width - padX * 2;
+  const innerH = height - padTop - padBottom;
+  const maxCount = Math.max(1, ...points.map((p) => p.count));
+  const hasAny = points.some((p) => p.count > 0);
+  const gradId = `emp-shift-area-${empId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  const coords = points.map((p, idx) => {
+    const x =
+      points.length === 1
+        ? padX + innerW / 2
+        : padX + (idx / (points.length - 1)) * innerW;
+    const y = padTop + innerH - (p.count / maxCount) * innerH;
+    return { ...p, x, y };
+  });
+
+  const polylineStr = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  const areaStr = `${coords[0].x.toFixed(1)},${(padTop + innerH).toFixed(1)} ${polylineStr} ${coords[coords.length - 1].x.toFixed(1)},${(padTop + innerH).toFixed(1)}`;
+
+  return (
+    <div className="rounded-xl bg-slate-50/80 dark:bg-white/[0.025] border border-slate-200/70 dark:border-white/10 px-2 py-1.5">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full h-[112px] overflow-visible"
+        role="img"
+        aria-label="Grafik garis perbandingan shift kerja"
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#F9C900" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#F9C900" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+
+        {/* Horizontal dashed guides */}
+        {[0, 0.5, 1].map((ratio) => {
+          const gy = padTop + innerH * (1 - ratio);
+          return (
+            <line
+              key={ratio}
+              x1={padX - 6}
+              x2={width - padX + 6}
+              y1={gy}
+              y2={gy}
+              stroke="currentColor"
+              className="text-slate-200 dark:text-white/10"
+              strokeWidth={1}
+              strokeDasharray={ratio === 0 ? undefined : '3 3'}
+            />
+          );
+        })}
+
+        {/* Area fill */}
+        {hasAny && <polygon points={areaStr} fill={`url(#${gradId})`} />}
+
+        {/* Connecting line */}
+        <polyline
+          points={polylineStr}
+          fill="none"
+          stroke="#F9C900"
+          strokeWidth={2.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {/* Points + Value labels + X-axis labels */}
+        {coords.map((c) => (
+          <g key={c.code}>
+            <circle
+              cx={c.x}
+              cy={c.y}
+              r={4.2}
+              fill={c.count > 0 ? '#F9C900' : '#CBD5E1'}
+              stroke="#FFFFFF"
+              strokeWidth={1.6}
+            >
+              <title>{`${c.name} (${c.code}): ${c.count} kali`}</title>
+            </circle>
+            <text
+              x={c.x}
+              y={c.y - 8}
+              textAnchor="middle"
+              className={`text-[9.5px] font-mono font-black ${
+                c.count > 0
+                  ? 'fill-slate-800 dark:fill-white'
+                  : 'fill-slate-400 dark:fill-slate-500'
+              }`}
+            >
+              {c.count}
+            </text>
+            <text
+              x={c.x}
+              y={height - 6}
+              textAnchor="middle"
+              className="text-[8.5px] font-mono font-bold fill-slate-500 dark:fill-slate-400"
+            >
+              {c.code.length > 7 ? `${c.code.slice(0, 6)}…` : c.code}
+            </text>
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+};
+
 export const Analytics: React.FC = () => {
   const { employees, schedules, shifts, jobdesks, requests, leaves, currentUser } = useAuth();
 
   // Role Gate: Only Admin & SPV can access Analytics
   const canAccess = currentUser?.role === 'Admin' || currentUser?.role === 'SPV';
 
-  // Active Tab: 'employee' | 'shifting' | 'absence' | 'fairness' | 'coverage'
-  const [activeTab, setActiveTab] = useState<'employee' | 'shifting' | 'absence' | 'fairness' | 'coverage'>('employee');
+  // Active Tab: 'employee' | 'shifting'
+  const [activeTab, setActiveTab] = useState<'employee' | 'shifting'>('employee');
 
   // Month Anchor (Default to current month)
   const [currentDateStr, setCurrentDateStr] = useState<string>(() => getTodayIso());
@@ -635,6 +754,7 @@ export const Analytics: React.FC = () => {
   // Filters
   const [locationFilter, setLocationFilter] = useState<'All' | WorkLocation>('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [showOnlyActiveDays, setShowOnlyActiveDays] = useState(false);
 
   // Selected Employee Modal Detail
   const [selectedEmpModal, setSelectedEmpModal] = useState<any | null>(null);
@@ -758,9 +878,11 @@ export const Analytics: React.FC = () => {
         }
       });
 
-      // 2. Jobdesk breakdown: count per jobdesk code
+      // 2. Jobdesk & Agent breakdown: count per jobdesk code and per agent
       const jobdeskCounts: Record<string, number> = {};
       let unassignedJobdeskCount = 0;
+      const agentCounts: Record<string, number> = {};
+      let unassignedAgentCount = 0;
 
       empAssignments.forEach((s) => {
         if (!isOffShift(s.shiftCode)) {
@@ -768,6 +890,12 @@ export const Analytics: React.FC = () => {
             jobdeskCounts[s.jobdeskCode] = (jobdeskCounts[s.jobdeskCode] || 0) + 1;
           } else {
             unassignedJobdeskCount++;
+          }
+          const ag = (s.agent || '').trim();
+          if (ag) {
+            agentCounts[ag] = (agentCounts[ag] || 0) + 1;
+          } else {
+            unassignedAgentCount++;
           }
         }
       });
@@ -805,6 +933,8 @@ export const Analytics: React.FC = () => {
         totalOffShifts,
         jobdeskCounts,
         unassignedJobdeskCount,
+        agentCounts,
+        unassignedAgentCount,
         totalWorkOnHolidays,
         holidayWorkCount,
         sundayWorkCount,
@@ -969,134 +1099,6 @@ export const Analytics: React.FC = () => {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-    } else if (activeTab === 'absence') {
-      const { rows: absenceRows } = computeAbsenceRequestsData({
-        employees,
-        schedules,
-        monthSchedules,
-        shifts,
-        requests,
-        leaves,
-        currentYear,
-        currentMonth,
-        locationFilter,
-        searchQuery
-      });
-      const headers = [
-        'Nama Karyawan',
-        'Employee ID',
-        'Lokasi',
-        'Hari Masuk',
-        'Cuti',
-        'Sakit',
-        'Ijin',
-        'Sisa Kuota Cuti',
-        'Kehadiran (%)',
-        'Ajukan Request',
-        'Jadi Backup'
-      ];
-      const rows = absenceRows.map((r) => [
-        `"${r.employee.name}"`,
-        r.employee.employeeNo,
-        r.employee.defaultLocation,
-        r.workingDays,
-        r.cutiDays,
-        r.sakitDays,
-        r.ijinDays,
-        r.remainingCutiQuota,
-        r.attendanceRate.toFixed(1),
-        r.requestsSubmitted,
-        r.replacementCount
-      ]);
-      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-      const link = document.createElement('a');
-      link.setAttribute('href', encodeURI(csvContent));
-      link.setAttribute('download', `Analisis_Absensi_Requests_${currentYear}_${currentMonth + 1}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } else if (activeTab === 'fairness') {
-      const { rows: fairnessRows } = computeFairnessFatigueData({
-        employees,
-        monthSchedules,
-        shifts,
-        holidays,
-        locationFilter,
-        searchQuery
-      });
-      const headers = [
-        'Nama Karyawan',
-        'Employee ID',
-        'Hari Kerja',
-        'Total Jam Kerja',
-        'Shift Malam',
-        'Shift Pagi Awal',
-        'Minggu/Libur',
-        'Streak Terpanjang (Hari)',
-        'Transisi Mepet (<11 Jam)',
-        'Status Keseimbangan'
-      ];
-      const rows = fairnessRows.map((r) => [
-        `"${r.employee.name}"`,
-        r.employee.employeeNo,
-        r.workingDays,
-        r.totalHours.toFixed(1),
-        r.nightCount,
-        r.earlyCount,
-        r.holidayWeekendCount,
-        r.maxStreak,
-        r.quickTurnarounds.length,
-        r.fairnessStatus
-      ]);
-      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-      const link = document.createElement('a');
-      link.setAttribute('href', encodeURI(csvContent));
-      link.setAttribute('download', `Analisis_Fairness_Fatigue_${currentYear}_${currentMonth + 1}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } else {
-      const { dailyRows } = computeCoverageCompetencyData({
-        employees,
-        monthSchedules,
-        shifts,
-        jobdesks,
-        daysInMonth,
-        locationFilter,
-        minBadungTarget: 5,
-        minDenpasarTarget: 1
-      });
-      const headers = [
-        'Tanggal',
-        'Hari',
-        'Badung',
-        'Denpasar',
-        'Senior/Lead',
-        'Junior/Staff',
-        'Training/Intern',
-        'Jobdesk Kosong',
-        'Shift Training-Only',
-        'Status'
-      ];
-      const rows = dailyRows.map((d) => [
-        d.iso,
-        d.fullDayName,
-        d.badungCount,
-        d.denpasarCount,
-        d.seniorCount,
-        d.regularCount,
-        d.traineeCount,
-        `"${d.missingJobdesks.join(' ') || '-'}"`,
-        `"${d.traineeOnlyShifts.join(' ') || '-'}"`,
-        d.status
-      ]);
-      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-      const link = document.createElement('a');
-      link.setAttribute('href', encodeURI(csvContent));
-      link.setAttribute('download', `Analisis_Coverage_Kompetensi_${currentYear}_${currentMonth + 1}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
     }
   };
 
@@ -1119,19 +1121,12 @@ export const Analytics: React.FC = () => {
       {/* Top Header Card */}
       <div className="bg-white dark:bg-[#18181A] p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/40 flex items-center justify-center">
-              <BarChart3 className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black text-[#0F172A] dark:text-[#F2F4F7] tracking-tight">
-                Analisis Shifting & Personel
-              </h1>
-              <p className="text-xs text-slate-600 dark:text-gray-300 mt-0.5">
-                Monitoring beban shifting per karyawan, alokasi kode jobdesk, dan kerja di hari libur.
-              </p>
-            </div>
-          </div>
+          <h1 className="text-xl sm:text-2xl font-black text-[#0F172A] dark:text-[#F2F4F7] tracking-tight">
+            Analisis Shifting & Personel
+          </h1>
+          <p className="text-xs text-slate-600 dark:text-gray-300 mt-0.5">
+            Monitoring beban shifting per karyawan, alokasi kode jobdesk, dan kerja di hari libur.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -1279,11 +1274,8 @@ export const Analytics: React.FC = () => {
       <div className="bg-white dark:bg-[#18181A] p-2 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: 'employee' as const, label: '1. Karyawan', icon: Users },
-            { id: 'shifting' as const, label: '2. Shifting Harian', icon: Clock },
-            { id: 'absence' as const, label: '3. Absensi & Requests', icon: CalendarOff },
-            { id: 'fairness' as const, label: '4. Fairness & Fatigue', icon: Scale },
-            { id: 'coverage' as const, label: '5. Coverage & Kompetensi', icon: ShieldCheck }
+            { id: 'employee' as const, label: 'Karyawan', icon: Users },
+            { id: 'shifting' as const, label: 'Shifting Harian', icon: Clock }
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -1305,7 +1297,7 @@ export const Analytics: React.FC = () => {
           })}
         </div>
 
-        {(activeTab === 'employee' || activeTab === 'absence' || activeTab === 'fairness') && (
+        {activeTab === 'employee' && (
           <div className="relative flex items-center">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
             <input
@@ -1320,422 +1312,646 @@ export const Analytics: React.FC = () => {
       </div>
 
       {/* ======================================================== */}
-      {/* TAB 1: EMPLOYEE ANALYSIS VIEW                           */}
+      {/* TAB 1: EMPLOYEE CARD VIEW (Per Employee)                 */}
       {/* ======================================================== */}
-      {activeTab === 'employee' && (
-        <div className="space-y-6">
-          {/* 1. COMBINED BAR & LINE CHART */}
-          <EmployeeComboChart
-            data={employeeAnalysisData}
-            monthName={monthName}
-            onSelectEmployee={(empData) => setSelectedEmpModal(empData)}
-          />
+      {activeTab === 'employee' && (() => {
+        const workingShiftsMaster = shifts.filter((s) => !s.isOff && !isOffShiftCode(s.code, shifts));
+        return (
+          <div className="space-y-4">
+            {employeeAnalysisData.length === 0 ? (
+              <div className="bg-white dark:bg-[#18181A] p-12 rounded-2xl border border-slate-200/80 dark:border-white/10 text-center text-xs text-slate-500 italic shadow-xs">
+                Tidak ada karyawan yang sesuai dengan kriteria filter.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-5">
+                {employeeAnalysisData.map((d) => {
+                  const emp = d.employee;
+                  const linePoints = workingShiftsMaster.map((sh) => ({
+                    code: sh.code,
+                    name: sh.name,
+                    count: d.shiftCounts[sh.code] || 0,
+                    color: sh.color || '#4F46E5'
+                  }));
+                  const jobdeskEntries = jobdesks
+                    .map((jd) => ({ jd, count: d.jobdeskCounts[jd.code] || 0 }))
+                    .filter((x) => x.count > 0);
+                  const agentEntries = Object.entries(d.agentCounts)
+                    .filter(([, count]) => count > 0)
+                    .sort(([a], [b]) => a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' }));
 
-          {/* 2. TABLE MATRIX */}
-          <div className="bg-white dark:bg-[#18181A] p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-4">
-          <div>
-            <h2 className="text-sm font-black text-[#0F172A] dark:text-white tracking-tight flex items-center gap-2">
-              <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>Matriks Analisis Beban Kerja per Karyawan ({employeeAnalysisData.length} personel)</span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
-              Distribusi total kode shift, alokasi kode jobdesk, dan frekuensi penugasan di hari libur selama periode {monthName}.
-            </p>
-          </div>
-
-          <div className="overflow-x-auto border border-slate-200/80 dark:border-white/10 rounded-xl">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8FAFC] dark:bg-white/5 text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10">
-                <tr>
-                  <th className="py-3 px-4 min-w-[180px]">Karyawan / Employee ID</th>
-                  <th className="py-3 px-4 text-center min-w-[110px]">Hari Kerja</th>
-                  <th className="py-3 px-4 min-w-[280px]">Jumlah per Kode Shift</th>
-                  <th className="py-3 px-4 min-w-[240px]">Jumlah per Kode Jobdesk</th>
-                  <th className="py-3 px-4 min-w-[170px]">Kerja di Hari Libur</th>
-                  <th className="py-3 px-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                {employeeAnalysisData.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-12 text-center text-xs text-slate-500 italic">
-                      Tidak ada karyawan yang sesuai dengan kriteria filter.
-                    </td>
-                  </tr>
-                ) : (
-                  employeeAnalysisData.map((d) => {
-                    const emp = d.employee;
-                    return (
-                      <tr key={emp.id} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors">
-                        {/* 1. Employee Info */}
-                        <td className="py-3.5 px-4">
-                          <div className="font-extrabold text-[#0F172A] dark:text-white">{emp.name}</div>
-                          <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono mt-0.5">
-                            {emp.employeeNo} &bull; {emp.defaultLocation || 'Hub'}
-                          </div>
-                          {(emp.role || emp.level) && (
-                            <div className="text-[10px] text-slate-400 dark:text-gray-500 mt-0.5 truncate">
-                              {emp.role || emp.level} {emp.teamName ? `• ${emp.teamName}` : ''}
-                            </div>
-                          )}
-                        </td>
-
-                        {/* 2. Total Working Shifts */}
-                        <td className="py-3.5 px-4 text-center">
-                          <div className="inline-flex flex-col items-center">
-                            <span className="text-sm font-black font-mono text-[#0F172A] dark:text-white">
-                              {d.totalWorkingShifts}
-                            </span>
-                            <span className="text-[10px] text-slate-500 dark:text-gray-400 font-medium">
-                              Shift Aktif
-                            </span>
-                          </div>
-                        </td>
-
-                        {/* 3. Jumlah per Kode Shift */}
-                        <td className="py-3.5 px-4">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {Object.keys(d.shiftCounts).length === 0 ? (
-                              <span className="text-[11px] text-slate-400 italic">Belum ada jadwal</span>
-                            ) : (
-                              shifts.map((sh) => {
-                                const count = d.shiftCounts[sh.code];
-                                if (!count) return null;
-                                return (
-                                  <span
-                                    key={sh.code}
-                                    style={{
-                                      backgroundColor: sh.color || '#0284C7',
-                                      color: sh.textColor || getContrastTextColor(sh.color || '#0284C7')
-                                    }}
-                                    className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shadow-2xs inline-flex items-center gap-1"
-                                    title={`${sh.name}: ${count} kali`}
-                                  >
-                                    <span>{sh.code}:</span>
-                                    <span className="font-black underline">{count}</span>
-                                  </span>
-                                );
-                              })
+                  return (
+                    <div
+                      key={emp.id}
+                      className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs hover:border-slate-300 dark:hover:border-white/20 transition-all flex flex-col gap-3.5"
+                    >
+                      {/* Card Header */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-black text-[#0F172A] dark:text-white truncate">
+                            {emp.name}
+                          </h3>
+                          <div className="text-[11px] font-mono text-slate-500 dark:text-gray-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                            <span>{emp.employeeNo}</span>
+                            {(emp.role || emp.level) && (
+                              <>
+                                <span>&bull;</span>
+                                <span>{emp.role || emp.level}</span>
+                              </>
                             )}
-                            {/* Catches any custom shifts not in master catalog */}
-                            {Object.entries(d.shiftCounts)
-                              .filter(([code]) => !shifts.some((s) => s.code === code))
-                              .map(([code, count]) => (
-                                <span
-                                  key={code}
-                                  className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-gray-200"
-                                >
-                                  {code}: {count}
-                                </span>
-                              ))}
                           </div>
-                        </td>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedEmpModal(d)}
+                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 text-[11px] font-bold transition-colors shrink-0 cursor-pointer"
+                        >
+                          Rincian
+                        </button>
+                      </div>
 
-                        {/* 4. Jumlah per Kode Jobdesk */}
-                        <td className="py-3.5 px-4">
+                      {/* 3-Box Summary: Hari Kerja | Libur | Kerja di Hari Libur */}
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+                          <div className="text-base font-black font-mono text-[#0F172A] dark:text-white leading-none">
+                            {d.totalWorkingShifts}
+                          </div>
+                          <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
+                            Hari Kerja
+                          </div>
+                        </div>
+
+                        <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+                          <div className="text-base font-black font-mono text-[#0F172A] dark:text-white leading-none">
+                            {d.totalOffShifts}
+                          </div>
+                          <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
+                            Libur
+                          </div>
+                        </div>
+
+                        <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+                          <div className="text-base font-black font-mono text-[#0F172A] dark:text-white leading-none">
+                            {d.totalWorkOnHolidays}
+                          </div>
+                          <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
+                            Kerja di Libur
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Line Chart: Perbandingan Shift Kerja Sebulan */}
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 dark:text-gray-400">
+                          <span className="flex items-center gap-1">
+                            <TrendingUp className="w-3 h-3 text-[#E5B800] dark:text-[#F9C900]" />
+                            <span>Perbandingan Shift ({monthName})</span>
+                          </span>
+                        </div>
+                        <EmployeeShiftLineChart empId={emp.id} points={linePoints} />
+                      </div>
+
+                      {/* Total Kode Jobdesk & Agent */}
+                      <div className="grid grid-cols-1 gap-2.5 pt-2 border-t border-slate-100 dark:border-white/10">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mb-1.5">
+                            Total Kode Jobdesk
+                          </div>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            {jobdesks.map((jd) => {
-                              const count = d.jobdeskCounts[jd.code];
-                              if (!count) return null;
-                              return (
+                            {jobdeskEntries.length === 0 ? (
+                              <span className="text-[11px] text-slate-400 italic">-</span>
+                            ) : (
+                              jobdeskEntries.map(({ jd, count }) => (
                                 <span
                                   key={jd.code}
-                                  className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold shadow-2xs inline-flex items-center gap-1 ${
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold shadow-2xs inline-flex items-center ${
                                     getJobdeskBadgeStyle(jd.code).badge
                                   }`}
                                   title={`${jd.name}: ${count} kali`}
                                 >
-                                  <span>{jd.code}:</span>
-                                  <span className="underline">{count}</span>
+                                  {jd.code} = {count}
                                 </span>
-                              );
-                            })}
-
-                            {d.unassignedJobdeskCount > 0 && (
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-medium bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-gray-400">
-                                Tanpa Jobdesk: {d.unassignedJobdeskCount}
-                              </span>
-                            )}
-
-                            {Object.keys(d.jobdeskCounts).length === 0 && d.unassignedJobdeskCount === 0 && (
-                              <span className="text-[11px] text-slate-400 italic">-</span>
+                              ))
                             )}
                           </div>
-                        </td>
+                        </div>
 
-                        {/* 5. Jumlah Kerja di Hari Libur */}
-                        <td className="py-3.5 px-4">
-                          {d.totalWorkOnHolidays > 0 ? (
-                            <div className="space-y-1">
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50 shadow-2xs">
-                                <AlertTriangle className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                                <span>{d.totalWorkOnHolidays} Hari Dinas</span>
-                              </span>
-                              <div className="text-[9.5px] text-slate-500 dark:text-gray-400">
-                                {d.holidayWorkCount > 0 && `${d.holidayWorkCount} Tanggal Merah`}
-                                {d.holidayWorkCount > 0 && d.sundayWorkCount > 0 && ' & '}
-                                {d.sundayWorkCount > 0 && `${d.sundayWorkCount} Hari Minggu`}
-                              </div>
-                            </div>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30">
-                              <CheckCircle2 className="w-3 h-3" />
-                              <span>Tidak Ada (0)</span>
-                            </span>
-                          )}
-                        </td>
-
-                        {/* 6. Action */}
-                        <td className="py-3.5 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedEmpModal(d)}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 text-[11px] font-bold transition-colors"
-                          >
-                            Rincian
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mb-1.5">
+                            Total Kode Agent
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {agentEntries.length === 0 ? (
+                              <span className="text-[11px] text-slate-400 italic">-</span>
+                            ) : (
+                              agentEntries.map(([agentName, count]) => (
+                                <span
+                                  key={agentName}
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold shadow-2xs inline-flex items-center ${
+                                    getAgentPillStyle(agentName).bg
+                                  }`}
+                                  title={`${agentName}: ${count} kali`}
+                                >
+                                  {agentName} = {count}
+                                </span>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        </div>
-      </div>
-      )}
+        );
+      })()}
 
       {/* ======================================================== */}
       {/* TAB 2: DAILY SHIFTING ANALYSIS VIEW                     */}
       {/* ======================================================== */}
-      {activeTab === 'shifting' && (
-        <div className="bg-white dark:bg-[#18181A] p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-4">
-          <div>
-            <h2 className="text-sm font-black text-[#0F172A] dark:text-white tracking-tight flex items-center gap-2">
-              <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>Matriks Distribusi Shifting Harian ({dailyShiftingData.length} Hari - {monthName})</span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
-              Rekapitulasi jumlah personel per kode shift, per kode jobdesk, dan per kriteria agent untuk setiap hari.
-            </p>
-          </div>
+      {activeTab === 'shifting' && (() => {
+        const workingShiftsMaster = shifts.filter((s) => !s.isOff && !isOffShiftCode(s.code, shifts));
+        const hasAgents = allAgents.length > 0;
+        const activeDaysList = dailyShiftingData.filter((d) => d.totalWorking > 0 || d.totalOff > 0);
+        const visibleDays = showOnlyActiveDays ? activeDaysList : dailyShiftingData;
+        const totalWorkingMonth = dailyShiftingData.reduce((sum, d) => sum + d.totalWorking, 0);
+        const maxDailyWorking = Math.max(1, ...dailyShiftingData.map((d) => d.totalWorking));
 
-          <div className="overflow-x-auto border border-slate-200/80 dark:border-white/10 rounded-xl">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8FAFC] dark:bg-white/5 text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10">
-                <tr>
-                  <th className="py-3 px-4 min-w-[150px]">Tanggal & Hari</th>
-                  <th className="py-3 px-4 text-center min-w-[90px]">Dinas Aktif</th>
-                  <th className="py-3 px-4 min-w-[280px]">Jumlah per Kode Shift</th>
-                  <th className="py-3 px-4 min-w-[230px]">Jumlah per Kode Jobdesk</th>
-                  <th className="py-3 px-4 min-w-[230px]">Jumlah per Agent Tag</th>
-                  <th className="py-3 px-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                {dailyShiftingData.map((d) => (
-                  <tr
-                    key={d.iso}
-                    className={`hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors ${
-                      d.isToday
-                        ? 'bg-orange-50/25 dark:bg-amber-500/5'
-                        : d.isHoliday
-                        ? 'bg-rose-50/30 dark:bg-rose-950/20'
-                        : d.isSunday
-                        ? 'bg-rose-50/15 dark:bg-rose-950/10'
-                        : ''
+        const shiftTotals: Record<string, number> = {};
+        workingShiftsMaster.forEach((sh) => {
+          shiftTotals[sh.code] = dailyShiftingData.reduce((s, d) => s + (d.shiftCounts[sh.code] || 0), 0);
+        });
+        const jobdeskTotals: Record<string, number> = {};
+        jobdesks.forEach((jd) => {
+          jobdeskTotals[jd.code] = dailyShiftingData.reduce((s, d) => s + (d.jobdeskCounts[jd.code] || 0), 0);
+        });
+        const agentTotals: Record<string, number> = {};
+        allAgents.forEach((ag) => {
+          agentTotals[ag] = dailyShiftingData.reduce((s, d) => s + (d.agentCounts[ag] || 0), 0);
+        });
+
+        const neutralCountBadgeClass =
+          'inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-slate-100/90 dark:bg-white/10 text-[#0F172A] dark:text-white text-[11px] font-black transition-transform group-hover:scale-105';
+
+        return (
+          <div className="space-y-4">
+            {/* Matrix Card */}
+            <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-black text-[#0F172A] dark:text-white tracking-tight">
+                    Distribusi Shifting Harian — {monthName}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
+                    Klik baris mana saja untuk melihat rincian personel pada tanggal tersebut.
+                  </p>
+                </div>
+
+                {/* Quick Filter Toggle */}
+                <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-[#222226] border border-slate-200/80 dark:border-white/10 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => setShowOnlyActiveDays(false)}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      !showOnlyActiveDays
+                        ? 'bg-white dark:bg-[#18181A] text-[#0F172A] dark:text-white shadow-xs'
+                        : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
                     }`}
                   >
-                    {/* 1. Tanggal & Hari */}
-                    <td className="py-3.5 px-4">
-                      <div className="font-extrabold text-[#0F172A] dark:text-white flex items-center gap-1.5">
-                        <span>{d.fullDayName}, {d.dayNumber} {monthName.split(' ')[0]}</span>
-                        {d.isToday && (
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-indigo-600 text-white">
-                            HARI INI
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400 mt-0.5">
-                        {d.iso}
-                      </div>
-                      {d.holidayName && (
-                        <div className="mt-1 inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-600 text-white shadow-2xs">
-                          {d.holidayName}
-                        </div>
-                      )}
-                    </td>
+                    Semua Hari ({dailyShiftingData.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowOnlyActiveDays(true)}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      showOnlyActiveDays
+                        ? 'bg-[#F9C900] text-[#0F172A] shadow-xs'
+                        : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
+                    }`}
+                  >
+                    Hari Aktif ({activeDaysList.length})
+                  </button>
+                </div>
+              </div>
 
-                    {/* 2. Total Staf Dinas */}
-                    <td className="py-3.5 px-4 text-center">
-                      <span className="text-sm font-black font-mono text-[#0F172A] dark:text-white">
-                        {d.totalWorking}
-                      </span>
-                      <div className="text-[10px] text-slate-500 dark:text-gray-400">
-                        {d.totalOff > 0 ? `${d.totalOff} OFF` : '0 OFF'}
-                      </div>
-                    </td>
-
-                    {/* 3. Jumlah per Kode Shift */}
-                    <td className="py-3.5 px-4">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {Object.keys(d.shiftCounts).length === 0 ? (
-                          <span className="text-[11px] text-slate-400 italic">Tidak ada dinas</span>
-                        ) : (
-                          shifts.map((sh) => {
-                            const count = d.shiftCounts[sh.code];
-                            if (!count) return null;
-                            return (
-                              <span
-                                key={sh.code}
-                                style={{
-                                  backgroundColor: sh.color || '#0284C7',
-                                  color: sh.textColor || getContrastTextColor(sh.color || '#0284C7')
-                                }}
-                                className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shadow-2xs inline-flex items-center gap-1"
-                                title={`${sh.name}: ${count} staf`}
-                              >
-                                <span>{sh.code}:</span>
-                                <span className="font-black underline">{count}</span>
-                              </span>
-                            );
-                          })
-                        )}
-                      </div>
-                    </td>
-
-                    {/* 4. Jumlah per Kode Jobdesk */}
-                    <td className="py-3.5 px-4">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {jobdesks.map((jd) => {
-                          const count = d.jobdeskCounts[jd.code];
-                          if (!count) return null;
-                          return (
-                            <span
-                              key={jd.code}
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold shadow-2xs inline-flex items-center gap-1 ${
-                                getJobdeskBadgeStyle(jd.code).badge
-                              }`}
-                              title={`${jd.name}: ${count} staf bertugas`}
-                            >
-                              <span>{jd.code}:</span>
-                              <span className="underline">{count}</span>
-                            </span>
-                          );
-                        })}
-
-                        {d.unassignedJobdesk > 0 && (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-medium bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-gray-400">
-                            Tanpa Jobdesk: {d.unassignedJobdesk}
-                          </span>
-                        )}
-
-                        {Object.keys(d.jobdeskCounts).length === 0 && d.unassignedJobdesk === 0 && (
-                          <span className="text-[11px] text-slate-400 italic">-</span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* 5. Jumlah per Agent Tag */}
-                    <td className="py-3.5 px-4">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {allAgents.map((agentName) => {
-                          const count = d.agentCounts[agentName];
-                          if (!count) return null;
-                          return (
-                            <span
-                              key={agentName}
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shadow-2xs inline-flex items-center gap-1.5 ${
-                                getAgentPillStyle(agentName).bg
-                              }`}
-                              title={`Agent ${agentName}: ${count} staf`}
-                            >
-                              <span className={`w-1.5 h-1.5 rounded-full ${getAgentPillStyle(agentName).dot}`} />
-                              <span>{agentName}:</span>
-                              <span className="font-black underline">{count}</span>
-                            </span>
-                          );
-                        })}
-
-                        {d.unassignedAgent > 0 && (
-                          <span className="px-1.5 py-0.5 rounded text-[9.5px] font-mono text-slate-400 dark:text-gray-500">
-                            Tanpa Agent: {d.unassignedAgent}
-                          </span>
-                        )}
-
-                        {Object.keys(d.agentCounts).length === 0 && d.unassignedAgent === 0 && (
-                          <span className="text-[11px] text-slate-400 italic">-</span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* 6. Aksi */}
-                    <td className="py-3.5 px-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDayModal(d)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 text-[11px] font-bold transition-colors"
+              <div className="overflow-auto max-h-[68vh] border border-slate-200/80 dark:border-white/10 rounded-xl">
+                <table className="w-full text-left border-separate border-spacing-0 text-xs">
+                  <thead className="text-slate-600 dark:text-gray-300 font-bold">
+                    {/* Group Header Row */}
+                    <tr>
+                      <th
+                        rowSpan={2}
+                        className="py-3 px-4 min-w-[185px] sticky left-0 top-0 z-30 bg-[#F8FAFC] dark:bg-[#1E1E22] border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]"
                       >
-                        Detail
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        Tanggal & Hari
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="py-3 px-3 text-center min-w-[96px] sticky top-0 z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10 text-slate-800 dark:text-gray-200"
+                      >
+                        Dinas Aktif
+                      </th>
+
+                      {/* Separator Gap before Kode Shift */}
+                      <th
+                        rowSpan={2}
+                        aria-hidden="true"
+                        className="w-3.5 min-w-[14px] p-0 sticky top-0 z-20 bg-slate-100/90 dark:bg-[#141417] border-x border-b border-slate-200/90 dark:border-white/10"
+                      />
+
+                      {/* Group: Kode Shift */}
+                      {workingShiftsMaster.length > 0 && (
+                        <th
+                          colSpan={workingShiftsMaster.length}
+                          className="py-2 px-3 text-center text-[10px] uppercase tracking-wider font-black text-slate-700 dark:text-gray-200 bg-[#F8FAFC] dark:bg-[#1E1E22] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10"
+                        >
+                          Kode Shift
+                        </th>
+                      )}
+
+                      {/* Separator Gap before Kode Jobdesk */}
+                      {jobdesks.length > 0 && (
+                        <>
+                          <th
+                            rowSpan={2}
+                            aria-hidden="true"
+                            className="w-3.5 min-w-[14px] p-0 sticky top-0 z-20 bg-slate-100/90 dark:bg-[#141417] border-x border-b border-slate-200/90 dark:border-white/10"
+                          />
+                          <th
+                            colSpan={jobdesks.length}
+                            className="py-2 px-3 text-center text-[10px] uppercase tracking-wider font-black text-slate-700 dark:text-gray-200 bg-[#F8FAFC] dark:bg-[#1E1E22] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10"
+                          >
+                            Kode Jobdesk
+                          </th>
+                        </>
+                      )}
+
+                      {/* Separator Gap before Agent */}
+                      {hasAgents && (
+                        <>
+                          <th
+                            rowSpan={2}
+                            aria-hidden="true"
+                            className="w-3.5 min-w-[14px] p-0 sticky top-0 z-20 bg-slate-100/90 dark:bg-[#141417] border-x border-b border-slate-200/90 dark:border-white/10"
+                          />
+                          <th
+                            colSpan={allAgents.length}
+                            className="py-2 px-3 text-center text-[10px] uppercase tracking-wider font-black text-slate-700 dark:text-gray-200 bg-[#F8FAFC] dark:bg-[#1E1E22] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10"
+                          >
+                            Agent
+                          </th>
+                        </>
+                      )}
+
+                      <th
+                        rowSpan={2}
+                        aria-hidden="true"
+                        className="w-3.5 min-w-[14px] p-0 sticky top-0 z-20 bg-slate-100/90 dark:bg-[#141417] border-x border-b border-slate-200/90 dark:border-white/10"
+                      />
+                      <th
+                        rowSpan={2}
+                        className="py-3 px-3 text-center min-w-[68px] sticky top-0 z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10"
+                      >
+                        Aksi
+                      </th>
+                    </tr>
+
+                    {/* Individual Code Sub-Header Row */}
+                    <tr>
+                      {workingShiftsMaster.map((sh) => (
+                        <th
+                          key={`sh-h-${sh.code}`}
+                          className="py-2 px-2 text-center min-w-[70px] sticky top-[33px] z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10"
+                          title={sh.name}
+                        >
+                          <span
+                            style={{
+                              backgroundColor: sh.color || '#0284C7',
+                              color: getContrastTextColor(sh.color || '#0284C7')
+                            }}
+                            className="inline-block px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold whitespace-nowrap shadow-2xs"
+                          >
+                            {sh.code}
+                          </span>
+                        </th>
+                      ))}
+
+                      {jobdesks.map((jd) => (
+                        <th
+                          key={`jd-h-${jd.code}`}
+                          className="py-2 px-2 text-center min-w-[66px] sticky top-[33px] z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10"
+                          title={jd.name}
+                        >
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold whitespace-nowrap shadow-2xs ${
+                              getJobdeskBadgeStyle(jd.code).badge
+                            }`}
+                          >
+                            {jd.code}
+                          </span>
+                        </th>
+                      ))}
+
+                      {allAgents.map((agentName) => (
+                        <th
+                          key={`ag-h-${agentName}`}
+                          className="py-2 px-2 text-center min-w-[82px] sticky top-[33px] z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10"
+                        >
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold whitespace-nowrap shadow-2xs ${
+                              getAgentPillStyle(agentName).bg
+                            }`}
+                          >
+                            {agentName}
+                          </span>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {visibleDays.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={
+                            2 +
+                            1 +
+                            workingShiftsMaster.length +
+                            (jobdesks.length > 0 ? jobdesks.length + 1 : 0) +
+                            (hasAgents ? allAgents.length + 1 : 0) +
+                            2
+                          }
+                          className="py-10 text-center text-xs text-slate-400 italic"
+                        >
+                          Belum ada jadwal aktif pada bulan ini.
+                        </td>
+                      </tr>
+                    ) : (
+                      visibleDays.map((d) => {
+                        const barWidthPct = Math.round((d.totalWorking / maxDailyWorking) * 100);
+                        const isEmptyDay = d.totalWorking === 0 && d.totalOff === 0;
+                        return (
+                          <tr
+                            key={d.iso}
+                            onClick={() => setSelectedDayModal(d)}
+                            className={`group cursor-pointer transition-colors ${
+                              d.isToday
+                                ? 'bg-[#F9C900]/10 hover:bg-[#F9C900]/15 dark:bg-[#F9C900]/10 dark:hover:bg-[#F9C900]/15'
+                                : d.isHoliday || d.isSunday
+                                ? 'bg-rose-50/35 hover:bg-rose-50/70 dark:bg-rose-950/15 dark:hover:bg-rose-950/25'
+                                : isEmptyDay
+                                ? 'hover:bg-slate-50/80 dark:hover:bg-white/[0.025] opacity-70 hover:opacity-100'
+                                : 'hover:bg-slate-50/90 dark:hover:bg-white/[0.03]'
+                            }`}
+                          >
+                            {/* 1. Tanggal & Hari (Sticky Left with Calendar Badge) */}
+                            <td
+                              className={`py-2.5 px-3.5 sticky left-0 z-10 border-r border-b border-slate-200/80 dark:border-white/10 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors ${
+                                d.isToday
+                                  ? 'bg-[#FFFBE6] group-hover:bg-[#FFF6CC] dark:bg-[#242116] dark:group-hover:bg-[#2B2718]'
+                                  : d.isHoliday || d.isSunday
+                                  ? 'bg-[#FFF5F6] group-hover:bg-[#FFECEF] dark:bg-[#22171A] dark:group-hover:bg-[#2A1B1F]'
+                                  : 'bg-white group-hover:bg-slate-50 dark:bg-[#18181A] dark:group-hover:bg-[#202024]'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <div
+                                  className={`w-9 h-9 rounded-xl flex flex-col items-center justify-center shrink-0 font-mono leading-none border ${
+                                    d.isToday
+                                      ? 'bg-[#F9C900] text-[#0F172A] border-[#E5B800] shadow-xs'
+                                      : d.isHoliday || d.isSunday
+                                      ? 'bg-rose-100/90 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/50'
+                                      : 'bg-slate-100/90 dark:bg-white/[0.06] text-slate-700 dark:text-gray-200 border-slate-200/80 dark:border-white/10'
+                                  }`}
+                                >
+                                  <span className="text-xs font-black">{String(d.dayNumber).padStart(2, '0')}</span>
+                                  <span className="text-[8.5px] font-bold uppercase opacity-80 mt-0.5">{d.dayName}</span>
+                                </div>
+
+                                <div className="min-w-0">
+                                  <div className="font-extrabold text-[#0F172A] dark:text-white flex items-center gap-1.5 whitespace-nowrap">
+                                    <span>{d.fullDayName}</span>
+                                    {d.isToday && (
+                                      <span className="px-1.5 py-0.5 rounded-md text-[8.5px] font-black bg-[#F9C900] text-[#0F172A]">
+                                        HARI INI
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
+                                    {d.dayNumber} {monthName.split(' ')[0]} {currentYear}
+                                  </div>
+                                  {d.holidayName && (
+                                    <div className="mt-0.5 inline-block px-1.5 py-0.2 rounded text-[8.5px] font-bold bg-rose-600 text-white">
+                                      {d.holidayName}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+
+                            {/* 2. Dinas Aktif + Mini Bar */}
+                            <td className="py-2.5 px-3 text-center border-b border-slate-100 dark:border-white/5">
+                              <div className="flex flex-col items-center gap-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`text-sm font-black font-mono ${
+                                      d.totalWorking > 0
+                                        ? 'text-[#0F172A] dark:text-white'
+                                        : 'text-slate-300 dark:text-slate-600'
+                                    }`}
+                                  >
+                                    {d.totalWorking}
+                                  </span>
+                                  {d.totalOff > 0 && (
+                                    <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-gray-400 whitespace-nowrap">
+                                      {d.totalOff} OFF
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="w-14 h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full bg-[#F9C900] transition-all"
+                                    style={{ width: `${d.totalWorking > 0 ? Math.max(18, barWidthPct) : 0}%` }}
+                                  />
+                                </div>
+                              </div>
+                            </td>
+
+                            {/* Separator Gap */}
+                            <td
+                              aria-hidden="true"
+                              className="w-3.5 min-w-[14px] p-0 bg-slate-100/75 dark:bg-white/[0.03] border-x border-b border-slate-200/70 dark:border-white/10"
+                            />
+
+                            {/* 3. Individual Shift Code Columns */}
+                            {workingShiftsMaster.map((sh) => {
+                              const count = d.shiftCounts[sh.code] || 0;
+                              return (
+                                <td
+                                  key={`sh-c-${d.iso}-${sh.code}`}
+                                  className="py-2.5 px-2 text-center border-b border-slate-100 dark:border-white/5 font-mono"
+                                  title={count > 0 ? `${sh.code} (${sh.name}): ${count} personel` : undefined}
+                                >
+                                  {count > 0 ? (
+                                    <span className={neutralCountBadgeClass}>
+                                      {count}
+                                    </span>
+                                  ) : (
+                                    <span className="text-slate-300/80 dark:text-slate-700 select-none">&middot;</span>
+                                  )}
+                                </td>
+                              );
+                            })}
+
+                            {/* Separator Gap + Individual Jobdesk Code Columns */}
+                            {jobdesks.length > 0 && (
+                              <>
+                                <td
+                                  aria-hidden="true"
+                                  className="w-3.5 min-w-[14px] p-0 bg-slate-100/75 dark:bg-white/[0.03] border-x border-b border-slate-200/70 dark:border-white/10"
+                                />
+                                {jobdesks.map((jd) => {
+                                  const count = d.jobdeskCounts[jd.code] || 0;
+                                  return (
+                                    <td
+                                      key={`jd-c-${d.iso}-${jd.code}`}
+                                      className="py-2.5 px-2 text-center border-b border-slate-100 dark:border-white/5 font-mono"
+                                      title={count > 0 ? `${jd.code} (${jd.name}): ${count} personel` : undefined}
+                                    >
+                                      {count > 0 ? (
+                                        <span className={neutralCountBadgeClass}>
+                                          {count}
+                                        </span>
+                                      ) : (
+                                        <span className="text-slate-300/80 dark:text-slate-700 select-none">&middot;</span>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                              </>
+                            )}
+
+                            {/* Separator Gap + Individual Agent Columns */}
+                            {hasAgents && (
+                              <>
+                                <td
+                                  aria-hidden="true"
+                                  className="w-3.5 min-w-[14px] p-0 bg-slate-100/75 dark:bg-white/[0.03] border-x border-b border-slate-200/70 dark:border-white/10"
+                                />
+                                {allAgents.map((agentName) => {
+                                  const count = d.agentCounts[agentName] || 0;
+                                  return (
+                                    <td
+                                      key={`ag-c-${d.iso}-${agentName}`}
+                                      className="py-2.5 px-2 text-center border-b border-slate-100 dark:border-white/5 font-mono"
+                                      title={count > 0 ? `${agentName}: ${count} personel` : undefined}
+                                    >
+                                      {count > 0 ? (
+                                        <span className={neutralCountBadgeClass}>
+                                          {count}
+                                        </span>
+                                      ) : (
+                                        <span className="text-slate-300/80 dark:text-slate-700 select-none">&middot;</span>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                              </>
+                            )}
+
+                            {/* Separator Gap + Aksi */}
+                            <td
+                              aria-hidden="true"
+                              className="w-3.5 min-w-[14px] p-0 bg-slate-100/75 dark:bg-white/[0.03] border-x border-b border-slate-200/70 dark:border-white/10"
+                            />
+                            <td className="py-2.5 px-3 text-center border-b border-slate-100 dark:border-white/5">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedDayModal(d);
+                                }}
+                                className="inline-flex items-center gap-0.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 group-hover:border-[#F9C900] group-hover:bg-[#F9C900] group-hover:text-[#0F172A] text-slate-600 dark:text-gray-300 text-[11px] font-bold transition-colors cursor-pointer"
+                              >
+                                <span>Detail</span>
+                                <ChevronRight className="w-3 h-3" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+
+                  {/* Sticky Monthly Total Footer */}
+                  <tfoot>
+                    <tr className="bg-slate-50 dark:bg-[#1E1E22] font-mono font-black text-[#0F172A] dark:text-white">
+                      <td className="py-3 px-4 sticky left-0 bottom-0 z-30 bg-slate-100 dark:bg-[#222227] border-r border-t-2 border-slate-200 dark:border-white/15 font-sans text-xs uppercase tracking-wider shadow-[2px_-2px_6px_-2px_rgba(15,23,42,0.08)]">
+                        Total {monthName.split(' ')[0]}
+                      </td>
+                      <td className="py-3 px-3 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs">
+                        {totalWorkingMonth}
+                      </td>
+                      <td
+                        aria-hidden="true"
+                        className="w-3.5 min-w-[14px] p-0 sticky bottom-0 z-20 bg-slate-200/80 dark:bg-[#141417] border-x border-t-2 border-slate-200 dark:border-white/15"
+                      />
+                      {workingShiftsMaster.map((sh) => (
+                        <td
+                          key={`sh-tot-${sh.code}`}
+                          className="py-3 px-2 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs text-[#0F172A] dark:text-white"
+                        >
+                          {shiftTotals[sh.code] || 0}
+                        </td>
+                      ))}
+                      {jobdesks.length > 0 && (
+                        <>
+                          <td
+                            aria-hidden="true"
+                            className="w-3.5 min-w-[14px] p-0 sticky bottom-0 z-20 bg-slate-200/80 dark:bg-[#141417] border-x border-t-2 border-slate-200 dark:border-white/15"
+                          />
+                          {jobdesks.map((jd) => (
+                            <td
+                              key={`jd-tot-${jd.code}`}
+                              className="py-3 px-2 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs text-[#0F172A] dark:text-white"
+                            >
+                              {jobdeskTotals[jd.code] || 0}
+                            </td>
+                          ))}
+                        </>
+                      )}
+                      {hasAgents && (
+                        <>
+                          <td
+                            aria-hidden="true"
+                            className="w-3.5 min-w-[14px] p-0 sticky bottom-0 z-20 bg-slate-200/80 dark:bg-[#141417] border-x border-t-2 border-slate-200 dark:border-white/15"
+                          />
+                          {allAgents.map((agentName) => (
+                            <td
+                              key={`ag-tot-${agentName}`}
+                              className="py-3 px-2 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs text-[#0F172A] dark:text-white"
+                            >
+                              {agentTotals[agentName] || 0}
+                            </td>
+                          ))}
+                        </>
+                      )}
+                      <td
+                        aria-hidden="true"
+                        className="w-3.5 min-w-[14px] p-0 sticky bottom-0 z-20 bg-slate-200/80 dark:bg-[#141417] border-x border-t-2 border-slate-200 dark:border-white/15"
+                      />
+                      <td className="py-3 px-3 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-[10px] font-sans text-slate-400">
+                        —
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
-
-      {/* ======================================================== */}
-      {/* TAB 3: ABSENSI & REQUESTS                                */}
-      {/* ======================================================== */}
-      {activeTab === 'absence' && (
-        <AbsenceRequestsTab
-          employees={employees}
-          schedules={schedules}
-          monthSchedules={monthSchedules}
-          shifts={shifts}
-          requests={requests}
-          leaves={leaves}
-          currentYear={currentYear}
-          currentMonth={currentMonth}
-          monthName={monthName}
-          locationFilter={locationFilter}
-          searchQuery={searchQuery}
-        />
-      )}
-
-      {/* ======================================================== */}
-      {/* TAB 4: FAIRNESS & FATIGUE                                */}
-      {/* ======================================================== */}
-      {activeTab === 'fairness' && (
-        <FairnessFatigueTab
-          employees={employees}
-          monthSchedules={monthSchedules}
-          shifts={shifts}
-          holidays={holidays}
-          monthName={monthName}
-          locationFilter={locationFilter}
-          searchQuery={searchQuery}
-        />
-      )}
-
-      {/* ======================================================== */}
-      {/* TAB 5: COVERAGE & KOMPETENSI                             */}
-      {/* ======================================================== */}
-      {activeTab === 'coverage' && (
-        <CoverageCompetencyTab
-          employees={employees}
-          monthSchedules={monthSchedules}
-          shifts={shifts}
-          jobdesks={jobdesks}
-          daysInMonth={daysInMonth}
-          monthName={monthName}
-          locationFilter={locationFilter}
-        />
-      )}
+        );
+      })()}
 
       {/* ======================================================== */}
       {/* MODAL 1: EMPLOYEE DETAIL SHIFTING BREAKDOWN              */}
@@ -1748,111 +1964,48 @@ export const Analytics: React.FC = () => {
           onClick={() => setSelectedEmpModal(null)}
         >
           <div
-            className="bg-white dark:bg-[#18181A] rounded-2xl max-w-2xl w-full p-6 border border-slate-200 dark:border-white/10 shadow-2xl space-y-4"
+            className="bg-slate-50 dark:bg-[#141417] rounded-2xl max-w-4xl w-full max-h-[88vh] flex flex-col border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+            <div className="flex items-center justify-between px-6 py-4 bg-white dark:bg-[#18181A] border-b border-slate-200/80 dark:border-white/10 shrink-0">
               <div>
                 <h3 className="text-base font-black text-[#111111] dark:text-white">
-                  Rincian Penugasan: {selectedEmpModal.employee.name}
+                  Status & Rincian Karyawan: {selectedEmpModal.employee.name}
                 </h3>
-                <p className="text-xs text-slate-600 dark:text-gray-300">
+                <p className="text-xs text-slate-600 dark:text-gray-300 font-mono mt-0.5">
                   {selectedEmpModal.employee.employeeNo} &bull; Periode: {monthName}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedEmpModal(null)}
-                className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-white rounded-lg"
+                className="p-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-white rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Quick Stats Grid */}
-            <div className="grid grid-cols-3 gap-3">
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
-                <span className="text-[10px] font-semibold text-slate-500">Total Shift Aktif</span>
-                <div className="text-xl font-black font-mono text-slate-900 dark:text-white mt-0.5">
-                  {selectedEmpModal.totalWorkingShifts}
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
-                <span className="text-[10px] font-semibold text-slate-500">Off Day / Cuti</span>
-                <div className="text-xl font-black font-mono text-slate-900 dark:text-white mt-0.5">
-                  {selectedEmpModal.totalOffShifts}
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40">
-                <span className="text-[10px] font-semibold text-amber-800 dark:text-amber-300">Kerja di Hari Libur</span>
-                <div className="text-xl font-black font-mono text-amber-900 dark:text-amber-200 mt-0.5">
-                  {selectedEmpModal.totalWorkOnHolidays}
-                </div>
-              </div>
+            <div className="p-5 overflow-y-auto flex-1">
+              <PersonalStatusView
+                employee={selectedEmpModal.employee}
+                schedules={schedules}
+                shifts={shifts}
+                jobdesks={jobdesks}
+                requests={requests}
+                leaves={leaves}
+                holidays={holidays}
+                currentYear={currentYear}
+                currentMonth={currentMonth}
+                monthName={monthName}
+                compact
+              />
             </div>
 
-            {/* Assignment History List */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold text-slate-700 dark:text-gray-200">
-                Daftar Tanggal Assignment ({selectedEmpModal.empAssignments.length} jadwal tercatat):
-              </h4>
-              <div className="max-h-[300px] overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 pr-1">
-                {selectedEmpModal.empAssignments.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-500 italic">
-                    Belum ada penugasan jadwal untuk karyawan ini pada bulan {monthName}.
-                  </div>
-                ) : (
-                  selectedEmpModal.empAssignments
-                    .sort((a: any, b: any) => a.date.localeCompare(b.date))
-                    .map((item: any, idx: number) => {
-                      const isOff = isOffShift(item.shiftCode);
-                      const isHoliday = Boolean(holidays[item.date]);
-                      const dayName = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][parseLocalDate(item.date).getDay()];
-
-                      return (
-                        <div key={idx} className="py-2.5 flex items-center justify-between text-xs gap-3">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-slate-800 dark:text-white min-w-[90px]">
-                              {formatDateDMY(item.date)} ({dayName})
-                            </span>
-                            {isHoliday && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-600 text-white">
-                                {holidays[item.date]}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${getShiftBadgeStyle(item.shiftCode).badge}`}>
-                              {item.shiftCode}
-                            </span>
-
-                            {item.jobdeskCode && !isOff && (
-                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold font-mono ${getJobdeskBadgeStyle(item.jobdeskCode).badge}`}>
-                                {item.jobdeskCode}
-                              </span>
-                            )}
-
-                            {item.agent && !isOff && (
-                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${getAgentPillStyle(item.agent).bg}`}>
-                                {item.agent}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })
-                )}
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-slate-100 dark:border-white/10 text-right">
+            <div className="px-6 py-3 bg-white dark:bg-[#18181A] border-t border-slate-200/80 dark:border-white/10 text-right shrink-0">
               <button
                 type="button"
                 onClick={() => setSelectedEmpModal(null)}
-                className="px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] dark:bg-white dark:text-[#111111] text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] dark:bg-white dark:text-[#111111] text-xs font-bold cursor-pointer"
               >
                 Tutup
               </button>

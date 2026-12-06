@@ -34,7 +34,8 @@ import {
   Send,
   Key,
   Hash,
-  Eye
+  Eye,
+  Trash2
 } from 'lucide-react';
 
 export const RequestsAndLeaves: React.FC = () => {
@@ -51,10 +52,12 @@ export const RequestsAndLeaves: React.FC = () => {
     approveRequest,
     rejectRequest,
     cancelRequest,
+    deleteRequest,
     createLeave,
     approveLeave,
     rejectLeave,
-    cancelLeave
+    cancelLeave,
+    deleteLeave
   } = useAuth();
   const { showToast } = useToast();
 
@@ -79,6 +82,8 @@ export const RequestsAndLeaves: React.FC = () => {
   // Shift Request Form State (Location change removed as requested)
   const [newShiftReqType, setNewShiftReqType] = useState<RequestType>('Shift Exchange');
   const [shiftDate, setShiftDate] = useState('2026-11-16');
+  const [isCrossDaySwap, setIsCrossDaySwap] = useState(false);
+  const [swapDate, setSwapDate] = useState('2026-11-17');
   const [targetEmployeeId, setTargetEmployeeId] = useState('');
   const [requestedShift, setRequestedShift] = useState('Pagi 8');
   const [requestedJobdesk, setRequestedJobdesk] = useState('CT2');
@@ -234,7 +239,7 @@ export const RequestsAndLeaves: React.FC = () => {
       const todayIso = new Date().toISOString().split('T')[0];
       const res = await sendTelegramAlert(
         {
-          nama: `${currentUser?.name || 'I Putu Wijaya'}${currentUser?.employeeId ? ` (${currentUser.employeeId})` : ' (CTSO-0101)'}`,
+          nama: currentUser?.name || 'I Putu Wijaya',
           waktu: formatWitaNow(),
           jenis: 'Tukar Shift (Swap)',
           hub: currentUser?.hubLocation || 'Badung Hub',
@@ -305,6 +310,55 @@ export const RequestsAndLeaves: React.FC = () => {
     return true;
   });
 
+  // Helper: format createdAt to DD/MM/YYYY HH:mm (date + hour & minute only)
+  const formatSubmittedDateTime = (raw?: string): string => {
+    if (!raw) return '-';
+    const trimmed = raw.trim();
+    // Handle ISO format like "2026-12-03T23:15:01.005443" or "2026-12-03 23:15:01 WITA"
+    const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})/);
+    if (match) {
+      const [, y, m, d, hh, mm] = match;
+      return `${d}/${m}/${y} ${hh}:${mm}`;
+    }
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) {
+      const dd = String(parsed.getDate()).padStart(2, '0');
+      const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+      const yyyy = parsed.getFullYear();
+      const hh = String(parsed.getHours()).padStart(2, '0');
+      const min = String(parsed.getMinutes()).padStart(2, '0');
+      return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+    }
+    return trimmed;
+  };
+
+  // Helper: find an employee's schedule on a specific date matching id, employeeNo, or name
+  const findScheduleForEmployeeOnDate = (
+    empId?: string,
+    empName?: string,
+    dateIso?: string
+  ) => {
+    if (!dateIso) return undefined;
+    const matchedEmp = employees.find(
+      (e) =>
+        (empId && (e.id === empId || e.employeeNo === empId)) ||
+        (empName && e.name.trim().toLowerCase() === empName.trim().toLowerCase())
+    );
+    const idSet = new Set<string>();
+    if (empId) idSet.add(empId);
+    if (matchedEmp?.id) idSet.add(matchedEmp.id);
+    if (matchedEmp?.employeeNo) idSet.add(matchedEmp.employeeNo);
+    const nameLower = (matchedEmp?.name || empName || '').trim().toLowerCase();
+
+    return schedules.find(
+      (s) =>
+        s.date === dateIso &&
+        (idSet.has(s.employeeId) ||
+          (s.employeeCode && idSet.has(s.employeeCode)) ||
+          (nameLower && (s.employeeName || '').trim().toLowerCase() === nameLower))
+    );
+  };
+
   // Handlers
   const handleCreateShiftRequest = (e: React.FormEvent) => {
     e.preventDefault();
@@ -313,11 +367,13 @@ export const RequestsAndLeaves: React.FC = () => {
       return;
     }
 
-    // Find current shift for workDate
-    const existingAssignment = schedules.find(
-      (s) => s.employeeId === currentUser.employeeId && s.date === shiftDate
+    // Find current shift for workDate from actual schedule
+    const existingAssignment = findScheduleForEmployeeOnDate(
+      currentUser.employeeId,
+      currentUser.name,
+      shiftDate
     );
-    const currentShift = existingAssignment ? existingAssignment.shiftCode : 'Pagi 7';
+    const currentShift = existingAssignment ? existingAssignment.shiftCode : '-';
     const currentJobdesk = existingAssignment?.jobdeskCode;
     const currentLocation = existingAssignment?.location;
 
@@ -338,10 +394,22 @@ export const RequestsAndLeaves: React.FC = () => {
         showToast('Pilih rekan pengganti untuk tukar shift.', 'warning');
         return;
       }
+      if (isCrossDaySwap && (!swapDate || swapDate === shiftDate)) {
+        showToast('Pilih tanggal ke-2 yang berbeda untuk tukar jadwal lintas hari.', 'warning');
+        return;
+      }
       payload.replacementEmployeeId = targetEmp.id;
       payload.replacementName = targetEmp.name;
-      const targetSched = schedules.find((s) => s.employeeId === targetEmp.id && s.date === shiftDate);
-      payload.replacementCurrentShift = targetSched ? targetSched.shiftCode : 'Siang';
+      const targetSched = findScheduleForEmployeeOnDate(targetEmp.id, targetEmp.name, shiftDate);
+      payload.replacementCurrentShift = targetSched ? targetSched.shiftCode : '-';
+
+      if (isCrossDaySwap && swapDate && swapDate !== shiftDate) {
+        payload.swapDate = swapDate;
+        const reqDay2 = findScheduleForEmployeeOnDate(currentUser.employeeId, currentUser.name, swapDate);
+        const repDay2 = findScheduleForEmployeeOnDate(targetEmp.id, targetEmp.name, swapDate);
+        payload.swapCurrentShift = reqDay2 ? reqDay2.shiftCode : '-';
+        payload.swapReplacementCurrentShift = repDay2 ? repDay2.shiftCode : '-';
+      }
     } else if (newShiftReqType === 'Change Shift') {
       payload.requestedShift = requestedShift;
     } else if (newShiftReqType === 'Jobdesk Change') {
@@ -351,17 +419,22 @@ export const RequestsAndLeaves: React.FC = () => {
     createRequest(payload);
 
     // Send Telegram Notification Alert (Format 2: Emoji Minimalis & Quick-Scan)
+    const isCrossDay = newShiftReqType === 'Shift Exchange' && isCrossDaySwap && Boolean(swapDate && swapDate !== shiftDate);
     sendTelegramAlert({
-      nama: `${currentUser.name}${currentUser.employeeId ? ` (${currentUser.employeeId})` : ''}`,
+      nama: currentUser.name,
       waktu: formatWitaNow(),
       jenis:
         newShiftReqType === 'Shift Exchange'
-          ? 'Tukar Shift (Swap)'
+          ? isCrossDay
+            ? 'Tukar Shift Lintas Hari (Swap)'
+            : 'Tukar Shift (Swap)'
           : newShiftReqType === 'Change Shift'
           ? 'Request Shift'
           : 'Ganti Alokasi Jobdesk',
       hub: currentUser.hubLocation || 'CTSO Bali Central Hub',
-      date: formatDateWithDay(shiftDate),
+      date: isCrossDay
+        ? `${formatDateWithDay(shiftDate)} ⇄ ${formatDateWithDay(swapDate)}`
+        : formatDateWithDay(shiftDate),
       detail:
         newShiftReqType === 'Shift Exchange'
           ? `• Rekan Pengganti : ${payload.replacementName || '-'}\n• Perubahan Shift : ${currentShift} ➔ ${payload.replacementCurrentShift || '-'}\n• Keterangan      : ${shiftReason || '-'}`
@@ -397,7 +470,7 @@ export const RequestsAndLeaves: React.FC = () => {
 
     // Send Telegram Notification Alert (Format 2: Emoji Minimalis & Quick-Scan)
     sendTelegramAlert({
-      nama: `${currentUser.name}${currentUser.employeeId ? ` (${currentUser.employeeId})` : ''}`,
+      nama: currentUser.name,
       waktu: formatWitaNow(),
       jenis: `Permohonan ${formatLeaveTypeLabel(newLeaveType)}`,
       hub: currentUser.hubLocation || 'CTSO Bali Central Hub',
@@ -600,7 +673,9 @@ export const RequestsAndLeaves: React.FC = () => {
                           {formatRequestTypeLabel(req.requestType)}
                         </span>
                         <span className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400">
-                          {formatDateDMY(req.workDate)}
+                          {req.swapDate && req.swapDate !== req.workDate
+                            ? `${formatDateDMY(req.workDate)} ⇄ ${formatDateDMY(req.swapDate)}`
+                            : formatDateDMY(req.workDate)}
                         </span>
                       </div>
 
@@ -647,11 +722,12 @@ export const RequestsAndLeaves: React.FC = () => {
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <button
                           type="button"
+                          title="Detail"
+                          aria-label="Detail"
                           onClick={() => setSelectedShiftReview(req)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-[11px] font-bold cursor-pointer transition-colors"
+                          className="p-1.5 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
                         >
-                          <Eye className="w-3 h-3" />
-                          <span>Detail</span>
+                          <Eye className="w-3.5 h-3.5" />
                         </button>
 
                         {/* Peer consent action */}
@@ -659,23 +735,27 @@ export const RequestsAndLeaves: React.FC = () => {
                           <>
                             <button
                               type="button"
+                              title="Decline"
+                              aria-label="Decline"
                               onClick={() => {
                                 respondReplacementConsent(req.id, 'Rejected');
                                 showToast('Exchange request rejected.', 'info');
                               }}
-                              className="px-2.5 py-1 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-[11px] font-bold cursor-pointer transition-colors"
+                              className="p-1.5 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 cursor-pointer transition-colors"
                             >
-                              Decline
+                              <X className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
+                              title="Accept"
+                              aria-label="Accept"
                               onClick={() => {
                                 respondReplacementConsent(req.id, 'Accepted');
                                 showToast('Exchange consent approved. Forwarded to SPV.', 'success');
                               }}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-[#111111] text-[11px] font-bold cursor-pointer transition-colors"
+                              className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-[#111111] cursor-pointer transition-colors"
                             >
-                              Accept
+                              <Check className="w-3.5 h-3.5" />
                             </button>
                           </>
                         )}
@@ -688,16 +768,20 @@ export const RequestsAndLeaves: React.FC = () => {
                             <>
                               <button
                                 type="button"
+                                title="Reject"
+                                aria-label="Reject"
                                 onClick={() => {
                                   rejectRequest(req.id, 'Rejected by supervisor');
                                   showToast('Request rejected.', 'info');
                                 }}
-                                className="px-2.5 py-1 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-[11px] font-bold cursor-pointer transition-colors"
+                                className="p-1.5 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 cursor-pointer transition-colors"
                               >
-                                Reject
+                                <X className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 type="button"
+                                title="Approve"
+                                aria-label="Approve"
                                 onClick={() => {
                                   const res = approveRequest(req.id);
                                   showToast(
@@ -705,9 +789,9 @@ export const RequestsAndLeaves: React.FC = () => {
                                     'success'
                                   );
                                 }}
-                                className="px-2.5 py-1 rounded-lg bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-[11px] font-bold cursor-pointer transition-colors"
+                                className="p-1.5 rounded-lg bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] cursor-pointer transition-colors"
                               >
-                                Approve
+                                <Check className="w-3.5 h-3.5" />
                               </button>
                             </>
                           )}
@@ -722,7 +806,24 @@ export const RequestsAndLeaves: React.FC = () => {
                             }}
                             className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/15 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
                           >
-                            Cancel Request
+                            Cancel
+                          </button>
+                        )}
+
+                        {/* Delete Request */}
+                        {(isAdminOrSpv || isRequester) && (
+                          <button
+                            type="button"
+                            title="Delete Request"
+                            aria-label="Delete Request"
+                            onClick={() => {
+                              if (!window.confirm('Hapus request ini secara permanen?')) return;
+                              deleteRequest(req.id);
+                              showToast('Request berhasil dihapus.', 'info');
+                            }}
+                            className="p-1.5 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/15 dark:hover:text-rose-300 text-slate-500 dark:text-slate-300 cursor-pointer transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
@@ -819,36 +920,57 @@ export const RequestsAndLeaves: React.FC = () => {
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <button
                           type="button"
+                          title="Detail"
+                          aria-label="Detail"
                           onClick={() => setSelectedLeaveReview(leave)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-[11px] font-bold cursor-pointer transition-colors"
+                          className="p-1.5 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
                         >
-                          <Eye className="w-3 h-3" />
-                          <span>Detail</span>
+                          <Eye className="w-3.5 h-3.5" />
                         </button>
 
                         {isAdminOrSpv && leave.status === 'Pending' && (
                           <>
                             <button
                               type="button"
+                              title="Reject"
+                              aria-label="Reject"
                               onClick={() => {
                                 rejectLeave(leave.id);
                                 showToast('Leave request rejected.', 'info');
                               }}
-                              className="px-2.5 py-1 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-[11px] font-bold cursor-pointer transition-colors"
+                              className="p-1.5 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 cursor-pointer transition-colors"
                             >
-                              Reject
+                              <X className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
+                              title="Approve"
+                              aria-label="Approve"
                               onClick={() => {
                                 approveLeave(leave.id);
                                 showToast('Pengajuan cuti/izin disetujui & schedule diperbarui.', 'success');
                               }}
-                              className="px-2.5 py-1 rounded-lg bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-[11px] font-bold cursor-pointer transition-colors"
+                              className="p-1.5 rounded-lg bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] cursor-pointer transition-colors"
                             >
-                              Approve
+                              <Check className="w-3.5 h-3.5" />
                             </button>
                           </>
+                        )}
+
+                        {(isAdminOrSpv || leave.employeeId === currentUser?.employeeId) && (
+                          <button
+                            type="button"
+                            title="Delete Request"
+                            aria-label="Delete Request"
+                            onClick={() => {
+                              if (!window.confirm('Hapus pengajuan cuti/izin ini secara permanen?')) return;
+                              deleteLeave(leave.id);
+                              showToast('Pengajuan cuti/izin berhasil dihapus.', 'info');
+                            }}
+                            className="p-1.5 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/15 dark:hover:text-rose-300 text-slate-500 dark:text-slate-300 cursor-pointer transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         )}
                       </div>
                     </div>
@@ -910,36 +1032,100 @@ export const RequestsAndLeaves: React.FC = () => {
                 </div>
               </div>
 
-              <ModernDatePicker
-                label="Target Date"
-                value={shiftDate}
-                onChange={setShiftDate}
-                required
-              />
-
-              {newShiftReqType === 'Shift Exchange' && (
-                <div>
-                  <label className="block text-xs font-bold text-[#111111] dark:text-white mb-1">
-                    Replacement Peer (Rekan Pengganti)
+              {newShiftReqType === 'Shift Exchange' ? (
+                <div className="space-y-3">
+                  {/* Same-Day vs Cross-Day Toggle */}
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-gray-200 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={isCrossDaySwap}
+                      onChange={(e) => setIsCrossDaySwap(e.target.checked)}
+                      className="w-4 h-4 rounded border-slate-300 text-[#111111] focus:ring-[#F9C900] cursor-pointer"
+                    />
+                    <span>Tukar jadwal di 2 hari berbeda (lintas hari, misal Senin ⇄ Selasa)</span>
                   </label>
-                  <select
-                    value={targetEmployeeId}
-                    onChange={(e) => setTargetEmployeeId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-white/15 bg-[#E7F0FE]/50 dark:bg-[#18181A] text-xs text-[#111111] dark:text-white focus:outline-none focus:border-[#F9C900]"
-                    required
-                  >
-                    <option value="" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Select replacement employee...</option>
-                    {sortByEmployeeOrder(
-                      employees.filter((e) => e.id !== currentUser?.employeeId && e.status === 'active'),
-                      (e) => e.name,
-                      'default'
-                    ).map((emp) => (
-                      <option key={emp.id} value={emp.id} className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">
-                        {emp.name}
-                      </option>
-                    ))}
-                  </select>
+
+                  <div className={isCrossDaySwap ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : ''}>
+                    <ModernDatePicker
+                      label={isCrossDaySwap ? 'Tanggal 1' : 'Target Date'}
+                      value={shiftDate}
+                      onChange={setShiftDate}
+                      required
+                    />
+                    {isCrossDaySwap && (
+                      <ModernDatePicker
+                        label="Tanggal 2"
+                        value={swapDate}
+                        onChange={setSwapDate}
+                        required
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#111111] dark:text-white mb-1">
+                      Replacement Peer (Rekan Pengganti)
+                    </label>
+                    <select
+                      value={targetEmployeeId}
+                      onChange={(e) => setTargetEmployeeId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-white/15 bg-[#E7F0FE]/50 dark:bg-[#18181A] text-xs text-[#111111] dark:text-white focus:outline-none focus:border-[#F9C900]"
+                      required
+                    >
+                      <option value="" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Select replacement employee...</option>
+                      {sortByEmployeeOrder(
+                        employees.filter((e) => e.id !== currentUser?.employeeId && e.status === 'active'),
+                        (e) => e.name,
+                        'default'
+                      ).map((emp) => (
+                        <option key={emp.id} value={emp.id} className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">
+                          {emp.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Live Schedule Swap Preview */}
+                  {targetEmployeeId && (() => {
+                    const targetEmp = employees.find((e) => e.id === targetEmployeeId);
+                    if (!targetEmp) return null;
+                    const myName = currentUser?.name || 'Anda';
+                    const dates = isCrossDaySwap && swapDate && swapDate !== shiftDate ? [shiftDate, swapDate] : [shiftDate];
+                    return (
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-2 text-[11px]">
+                        <div className="font-bold text-slate-700 dark:text-gray-200">
+                          Preview Perubahan Jadwal (Sesudah Disetujui):
+                        </div>
+                        <div className="space-y-1.5">
+                          {dates.map((dIso) => {
+                            const sA = findScheduleForEmployeeOnDate(currentUser?.employeeId, myName, dIso)?.shiftCode || '-';
+                            const sB = findScheduleForEmployeeOnDate(targetEmp.id, targetEmp.name, dIso)?.shiftCode || '-';
+                            return (
+                              <div key={dIso} className="p-2 rounded-lg bg-white dark:bg-[#18181A] border border-slate-200/70 dark:border-white/10 space-y-0.5">
+                                <div className="font-mono font-bold text-slate-800 dark:text-white">
+                                  {formatDateWithDay(dIso)}
+                                </div>
+                                <div className="text-slate-600 dark:text-gray-300">
+                                  • <strong>{myName}</strong>: {sA} &rarr; <strong className="text-[#8C6700] dark:text-[#F9C900]">{sB}</strong>
+                                </div>
+                                <div className="text-slate-600 dark:text-gray-300">
+                                  • <strong>{targetEmp.name}</strong>: {sB} &rarr; <strong className="text-[#8C6700] dark:text-[#F9C900]">{sA}</strong>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
+              ) : (
+                <ModernDatePicker
+                  label="Target Date"
+                  value={shiftDate}
+                  onChange={setShiftDate}
+                  required
+                />
               )}
 
               {newShiftReqType === 'Change Shift' && (
@@ -1225,10 +1411,9 @@ export const RequestsAndLeaves: React.FC = () => {
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed bg-white dark:bg-black/40 p-3 rounded-lg border border-slate-200/60 dark:border-white/5 font-mono">
-                  <p className="font-bold text-slate-900 dark:text-white mb-2">🔄 Pengajuan Baru CTSO</p>
+                  <p className="font-bold text-slate-900 dark:text-white mb-2">🔄 Tukar Shift (Swap)</p>
                   <div className="space-y-0.5">
-                    <p>Pemohon : <code>I Putu Wijaya (CTSO-0101)</code></p>
-                    <p>Jenis : <code>Tukar Shift (Swap)</code></p>
+                    <p>Pemohon : <code>I Putu Wijaya</code></p>
                     <p>Tanggal : <code>Rabu, 18/11/2026</code></p>
                   </div>
                   <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-white/5 text-[10px] text-slate-500 dark:text-slate-400">
@@ -1314,7 +1499,6 @@ export const RequestsAndLeaves: React.FC = () => {
                   Pemohon
                 </span>
                 <p className="font-bold text-slate-900 dark:text-white mt-0.5">{selectedShiftReview.requesterName}</p>
-                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">{selectedShiftReview.requesterEmployeeId}</span>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
@@ -1322,10 +1506,12 @@ export const RequestsAndLeaves: React.FC = () => {
                   Tanggal Shift
                 </span>
                 <p className="font-bold text-slate-900 dark:text-white mt-0.5">
-                  {formatDateWithDay(selectedShiftReview.workDate)}
+                  {selectedShiftReview.swapDate && selectedShiftReview.swapDate !== selectedShiftReview.workDate
+                    ? `${formatDateWithDay(selectedShiftReview.workDate)} ⇄ ${formatDateWithDay(selectedShiftReview.swapDate)}`
+                    : formatDateWithDay(selectedShiftReview.workDate)}
                 </p>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Diajukan: {selectedShiftReview.createdAt || '-'}
+                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  Diajukan: {formatSubmittedDateTime(selectedShiftReview.createdAt)}
                 </span>
               </div>
 
@@ -1333,27 +1519,95 @@ export const RequestsAndLeaves: React.FC = () => {
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
                   Detail Perubahan
                 </span>
-                {selectedShiftReview.requestType === 'Shift Exchange' ? (
-                  <div className="space-y-1 text-slate-700 dark:text-slate-200">
-                    <p>
-                      Rekan Pengganti: <strong className="text-slate-900 dark:text-white">{selectedShiftReview.replacementName || '-'}</strong>
-                      {selectedShiftReview.replacementEmployeeId ? ` (${selectedShiftReview.replacementEmployeeId})` : ''}
-                    </p>
-                    <p>
-                      Shift Saat Ini: <strong>{selectedShiftReview.currentShift || '-'}</strong> &rarr; Shift Pengganti: <strong>{selectedShiftReview.replacementCurrentShift || '-'}</strong>
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-1 text-slate-700 dark:text-slate-200">
-                    <p>
-                      Shift Saat Ini: <strong>{selectedShiftReview.currentShift || '-'}</strong> &rarr; Shift Diminta:{' '}
-                      <strong className="text-[#8C6700] dark:text-[#F9C900]">{selectedShiftReview.requestedShift || '-'}</strong>
-                    </p>
-                    {selectedShiftReview.requestedJobdesk && (
-                      <p>Jobdesk Diminta: <strong>{selectedShiftReview.requestedJobdesk}</strong></p>
-                    )}
-                  </div>
-                )}
+                {(() => {
+                  const requesterSched = findScheduleForEmployeeOnDate(
+                    selectedShiftReview.requesterEmployeeId,
+                    selectedShiftReview.requesterName,
+                    selectedShiftReview.workDate
+                  );
+                  const replacementSched = findScheduleForEmployeeOnDate(
+                    selectedShiftReview.replacementEmployeeId,
+                    selectedShiftReview.replacementName,
+                    selectedShiftReview.workDate
+                  );
+                  const resolvedCurrentShift =
+                    (selectedShiftReview.currentShift && selectedShiftReview.currentShift !== '-'
+                      ? selectedShiftReview.currentShift
+                      : requesterSched?.shiftCode) || '-';
+                  const resolvedReplacementShift =
+                    (selectedShiftReview.replacementCurrentShift && selectedShiftReview.replacementCurrentShift !== '-'
+                      ? selectedShiftReview.replacementCurrentShift
+                      : replacementSched?.shiftCode) || '-';
+
+                  if (selectedShiftReview.requestType === 'Shift Exchange') {
+                    const isCrossDay = Boolean(
+                      selectedShiftReview.swapDate && selectedShiftReview.swapDate !== selectedShiftReview.workDate
+                    );
+                    const reqDay2Sched = isCrossDay
+                      ? findScheduleForEmployeeOnDate(
+                          selectedShiftReview.requesterEmployeeId,
+                          selectedShiftReview.requesterName,
+                          selectedShiftReview.swapDate
+                        )
+                      : undefined;
+                    const repDay2Sched = isCrossDay
+                      ? findScheduleForEmployeeOnDate(
+                          selectedShiftReview.replacementEmployeeId,
+                          selectedShiftReview.replacementName,
+                          selectedShiftReview.swapDate
+                        )
+                      : undefined;
+                    const resolvedDay2CurrentShift =
+                      (selectedShiftReview.swapCurrentShift && selectedShiftReview.swapCurrentShift !== '-'
+                        ? selectedShiftReview.swapCurrentShift
+                        : reqDay2Sched?.shiftCode) || '-';
+                    const resolvedDay2ReplacementShift =
+                      (selectedShiftReview.swapReplacementCurrentShift &&
+                      selectedShiftReview.swapReplacementCurrentShift !== '-'
+                        ? selectedShiftReview.swapReplacementCurrentShift
+                        : repDay2Sched?.shiftCode) || '-';
+
+                    return (
+                      <div className="space-y-1.5 text-slate-700 dark:text-slate-200">
+                        <p>
+                          Rekan Pengganti:{' '}
+                          <strong className="text-slate-900 dark:text-white">
+                            {selectedShiftReview.replacementName || '-'}
+                          </strong>
+                        </p>
+                        {isCrossDay ? (
+                          <div className="space-y-1 pt-0.5">
+                            <p>
+                              <span className="font-mono font-semibold">{formatDateDMY(selectedShiftReview.workDate)}:</span>{' '}
+                              {selectedShiftReview.requesterName} (<strong>{resolvedCurrentShift}</strong>) ⇄{' '}
+                              {selectedShiftReview.replacementName} (<strong>{resolvedReplacementShift}</strong>)
+                            </p>
+                            <p>
+                              <span className="font-mono font-semibold">{formatDateDMY(selectedShiftReview.swapDate!)}:</span>{' '}
+                              {selectedShiftReview.requesterName} (<strong>{resolvedDay2CurrentShift}</strong>) ⇄{' '}
+                              {selectedShiftReview.replacementName} (<strong>{resolvedDay2ReplacementShift}</strong>)
+                            </p>
+                          </div>
+                        ) : (
+                          <p>
+                            Shift Saat Ini: <strong>{resolvedCurrentShift}</strong> &rarr; Shift Pengganti:{' '}
+                            <strong>{resolvedReplacementShift}</strong>
+                          </p>
+                        )}
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="space-y-1 text-slate-700 dark:text-slate-200">
+                      <p>
+                        Shift Saat Ini: <strong>{resolvedCurrentShift}</strong> &rarr; Shift Diminta:{' '}
+                        <strong className="text-[#8C6700] dark:text-[#F9C900]">
+                          {selectedShiftReview.requestedShift || '-'}
+                        </strong>
+                      </p>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 sm:col-span-2">
@@ -1402,25 +1656,31 @@ export const RequestsAndLeaves: React.FC = () => {
                   <>
                     <button
                       type="button"
+                      title="Reject"
+                      aria-label="Reject"
                       onClick={() => {
                         rejectRequest(selectedShiftReview.id, 'Rejected by supervisor');
                         showToast('Request rejected.', 'info');
                         setSelectedShiftReview(null);
                       }}
-                      className="px-3.5 py-2 rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-xs font-bold cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-xs font-bold cursor-pointer transition-colors"
                     >
-                      Reject
+                      <X className="w-3.5 h-3.5" />
+                      <span>Reject</span>
                     </button>
                     <button
                       type="button"
+                      title="Approve"
+                      aria-label="Approve"
                       onClick={() => {
                         const res = approveRequest(selectedShiftReview.id);
                         showToast(res.message || 'Request disetujui & schedule otomatis diperbarui.', 'success');
                         setSelectedShiftReview(null);
                       }}
-                      className="px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
                     >
-                      Approve
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Approve</span>
                     </button>
                   </>
                 )}
@@ -1437,9 +1697,26 @@ export const RequestsAndLeaves: React.FC = () => {
                     }}
                     className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
                   >
-                    Cancel Request
+                    Cancel
                   </button>
                 )}
+
+              {(isAdminOrSpv || selectedShiftReview.requesterEmployeeId === currentUser?.employeeId) && (
+                <button
+                  type="button"
+                  title="Delete Request"
+                  aria-label="Delete Request"
+                  onClick={() => {
+                    if (!window.confirm('Hapus request ini secara permanen?')) return;
+                    deleteRequest(selectedShiftReview.id);
+                    showToast('Request berhasil dihapus.', 'info');
+                    setSelectedShiftReview(null);
+                  }}
+                  className="p-2 rounded-xl border border-slate-300 dark:border-white/20 text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-300 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/15 dark:hover:text-rose-300 cursor-pointer transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
 
               <button
                 type="button"
@@ -1497,7 +1774,6 @@ export const RequestsAndLeaves: React.FC = () => {
                   Pemohon
                 </span>
                 <p className="font-bold text-slate-900 dark:text-white mt-0.5">{selectedLeaveReview.employeeName}</p>
-                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">{selectedLeaveReview.employeeId}</span>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
@@ -1507,8 +1783,8 @@ export const RequestsAndLeaves: React.FC = () => {
                 <p className="font-bold text-slate-900 dark:text-white mt-0.5">
                   {formatDateDMY(selectedLeaveReview.startDate)} &rarr; {formatDateDMY(selectedLeaveReview.endDate)}
                 </p>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Diajukan: {selectedLeaveReview.createdAt || '-'}
+                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  Diajukan: {formatSubmittedDateTime(selectedLeaveReview.createdAt)}
                 </span>
               </div>
 
@@ -1545,27 +1821,50 @@ export const RequestsAndLeaves: React.FC = () => {
                 <>
                   <button
                     type="button"
+                    title="Reject"
+                    aria-label="Reject"
                     onClick={() => {
                       rejectLeave(selectedLeaveReview.id);
                       showToast('Leave request rejected.', 'info');
                       setSelectedLeaveReview(null);
                     }}
-                    className="px-3.5 py-2 rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-xs font-bold cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-xs font-bold cursor-pointer transition-colors"
                   >
-                    Reject
+                    <X className="w-3.5 h-3.5" />
+                    <span>Reject</span>
                   </button>
                   <button
                     type="button"
+                    title="Approve"
+                    aria-label="Approve"
                     onClick={() => {
                       approveLeave(selectedLeaveReview.id);
                       showToast('Pengajuan cuti/izin disetujui & schedule diperbarui.', 'success');
                       setSelectedLeaveReview(null);
                     }}
-                    className="px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
                   >
-                    Approve
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Approve</span>
                   </button>
                 </>
+              )}
+
+              {(isAdminOrSpv || selectedLeaveReview.employeeId === currentUser?.employeeId) && (
+                <button
+                  type="button"
+                  title="Delete Request"
+                  aria-label="Delete Request"
+                  onClick={() => {
+                    if (!window.confirm('Hapus pengajuan cuti/izin ini secara permanen?')) return;
+                    deleteLeave(selectedLeaveReview.id);
+                    showToast('Pengajuan cuti/izin berhasil dihapus.', 'info');
+                    setSelectedLeaveReview(null);
+                  }}
+                  className="p-2 rounded-xl border border-slate-300 dark:border-white/20 text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-300 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/15 dark:hover:text-rose-300 cursor-pointer transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
               )}
 
               <button

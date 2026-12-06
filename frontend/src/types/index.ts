@@ -165,6 +165,7 @@ export interface RosterChangeRequest {
   requesterEmployeeId: string;
   requesterName: string;
   workDate: string;
+  swapDate?: string; // Optional 2nd date for cross-day Shift Exchange (e.g. Senin <-> Selasa)
   // Current values
   currentShift: string;
   currentJobdesk?: string;
@@ -177,6 +178,8 @@ export interface RosterChangeRequest {
   replacementEmployeeId?: string;
   replacementName?: string;
   replacementCurrentShift?: string;
+  swapCurrentShift?: string; // Requester's shift on swapDate
+  swapReplacementCurrentShift?: string; // Replacement's shift on swapDate
   replacementConsentStatus: 'None' | 'Pending' | 'Accepted' | 'Rejected';
   status: RequestStatus;
   reason: string;

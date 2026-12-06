@@ -1,0 +1,929 @@
+import React, { useMemo } from 'react';
+import {
+  Calendar,
+  CalendarOff,
+  ArrowLeftRight,
+  Clock,
+  MapPin,
+  StickyNote,
+  CheckCircle2,
+  Briefcase
+} from 'lucide-react';
+import {
+  EmployeeItem,
+  JobdeskItem,
+  LeaveRecord,
+  RosterChangeRequest,
+  ScheduleAssignment,
+  ShiftMasterItem
+} from '../../types';
+import {
+  getAgentPillStyle,
+  getContrastTextColor,
+  getJobdeskBadgeStyle,
+  getShiftBadgeStyle,
+  isOffShiftCode
+} from '../../utils/codeStyles';
+import { formatDateDMY, getTodayIso, parseLocalDate } from '../../utils/dateUtils';
+
+export interface PersonalStatusViewProps {
+  employee: EmployeeItem | null;
+  fallbackName?: string;
+  fallbackEmployeeNo?: string;
+  schedules: ScheduleAssignment[];
+  shifts: ShiftMasterItem[];
+  jobdesks: JobdeskItem[];
+  requests: RosterChangeRequest[];
+  leaves: LeaveRecord[];
+  holidays: Record<string, string>;
+  currentYear: number;
+  currentMonth: number; // 0-indexed
+  monthName: string;
+  publishedOnly?: boolean;
+  compact?: boolean;
+}
+
+const DAY_NAMES_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const DAY_NAMES_FULL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+const countLeaveDays = (startDate: string, endDate: string): number => {
+  if (!startDate || !endDate) return 0;
+  const start = parseLocalDate(startDate);
+  const end = parseLocalDate(endDate);
+  const diff = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+  return diff >= 0 ? diff + 1 : 0;
+};
+
+const formatLeaveTypeLabel = (type: string): string => {
+  if (type === 'Cuti Tahunan') return 'Cuti';
+  if (type === 'Izin Sakit') return 'Sakit';
+  if (type === 'Izin Khusus') return 'Ijin Personal';
+  return type;
+};
+
+const formatRequestTypeLabel = (type: string): string => {
+  if (type === 'Shift Exchange') return 'Tukar Shift';
+  if (type === 'Change Shift') return 'Request Ganti Shift';
+  return type;
+};
+
+const getStatusBadgeClass = (status: string): string => {
+  if (status === 'Approved') {
+    return 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50';
+  }
+  if (status === 'Rejected') {
+    return 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/50';
+  }
+  if (status === 'Cancelled') {
+    return 'bg-slate-100 text-slate-500 border border-slate-200 dark:bg-white/5 dark:text-gray-400 dark:border-white/10';
+  }
+  return 'bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50';
+};
+
+export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
+  employee,
+  fallbackName,
+  fallbackEmployeeNo,
+  schedules,
+  shifts,
+  jobdesks,
+  requests,
+  leaves,
+  holidays,
+  currentYear,
+  currentMonth,
+  monthName,
+  publishedOnly = false,
+  compact = false
+}) => {
+  const todayIso = getTodayIso();
+  const todayDate = parseLocalDate(todayIso);
+  const todayLabel = `${DAY_NAMES_FULL[todayDate.getDay()]}, ${formatDateDMY(todayIso)}`;
+
+  const employeeIdentifiers = useMemo(() => {
+    const ids = new Set<string>();
+    if (employee?.id) ids.add(employee.id);
+    if (employee?.employeeNo) ids.add(employee.employeeNo);
+    if (fallbackEmployeeNo) ids.add(fallbackEmployeeNo);
+    return ids;
+  }, [employee, fallbackEmployeeNo]);
+
+  const employeeNameLower = (employee?.name || fallbackName || '').trim().toLowerCase();
+
+  const matchesEmployee = (empId?: string, empCode?: string, empName?: string): boolean => {
+    if (empId && employeeIdentifiers.has(empId)) return true;
+    if (empCode && employeeIdentifiers.has(empCode)) return true;
+    if (employeeNameLower && empName && empName.trim().toLowerCase() === employeeNameLower) return true;
+    return false;
+  };
+
+  const visibleSchedules = useMemo(() => {
+    return schedules.filter((s) => {
+      if (publishedOnly && s.publicationStatus !== 'Published') return false;
+      return matchesEmployee(s.employeeId, s.employeeCode, s.employeeName);
+    });
+  }, [schedules, publishedOnly, employeeIdentifiers, employeeNameLower]);
+
+  // 1. Today's assignment
+  const todayAssignment = useMemo(() => {
+    return visibleSchedules.find((s) => s.date === todayIso) || null;
+  }, [visibleSchedules, todayIso]);
+
+  const todayShiftObj = useMemo(() => {
+    if (!todayAssignment) return null;
+    return shifts.find((sh) => sh.code === todayAssignment.shiftCode) || null;
+  }, [todayAssignment, shifts]);
+
+  const todayJobdeskObj = useMemo(() => {
+    if (!todayAssignment?.jobdeskCode) return null;
+    return jobdesks.find((jd) => jd.code === todayAssignment.jobdeskCode) || null;
+  }, [todayAssignment, jobdesks]);
+
+  const isTodayOff = todayAssignment ? isOffShiftCode(todayAssignment.shiftCode, shifts) : false;
+
+  // 2 & 3. Monthly working & off data
+  const monthRange = useMemo(() => {
+    const startIso = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-01`;
+    const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
+    const endIso = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(totalDays).padStart(2, '0')}`;
+    return { startIso, endIso, totalDays };
+  }, [currentYear, currentMonth]);
+
+  const monthlyStats = useMemo(() => {
+    const monthItems = visibleSchedules
+      .filter((s) => s.date >= monthRange.startIso && s.date <= monthRange.endIso)
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    const workingDays: ScheduleAssignment[] = [];
+    const offDays: ScheduleAssignment[] = [];
+    const holidayWorkDays: Array<ScheduleAssignment & { reason: string }> = [];
+    const shiftCounts: Record<string, number> = {};
+    const jobdeskCounts: Record<string, number> = {};
+    const agentCounts: Record<string, number> = {};
+
+    monthItems.forEach((item) => {
+      const off = isOffShiftCode(item.shiftCode, shifts);
+      if (off) {
+        offDays.push(item);
+      } else {
+        workingDays.push(item);
+        shiftCounts[item.shiftCode] = (shiftCounts[item.shiftCode] || 0) + 1;
+        if (item.jobdeskCode) {
+          jobdeskCounts[item.jobdeskCode] = (jobdeskCounts[item.jobdeskCode] || 0) + 1;
+        }
+        if (item.agent) {
+          agentCounts[item.agent] = (agentCounts[item.agent] || 0) + 1;
+        }
+        const holidayName = holidays[item.date];
+        const isSunday = parseLocalDate(item.date).getDay() === 0;
+        if (holidayName || isSunday) {
+          holidayWorkDays.push({
+            ...item,
+            reason: holidayName || 'Hari Minggu'
+          });
+        }
+      }
+    });
+
+    const shiftEntries = Object.entries(shiftCounts).sort(([a], [b]) =>
+      a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' })
+    );
+    const jobdeskEntries = Object.entries(jobdeskCounts).sort(([a], [b]) =>
+      a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' })
+    );
+    const agentEntries = Object.entries(agentCounts).sort(([a], [b]) =>
+      a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' })
+    );
+
+    return {
+      workingDays,
+      offDays,
+      holidayWorkDays,
+      shiftEntries,
+      jobdeskEntries,
+      agentEntries
+    };
+  }, [visibleSchedules, monthRange, shifts, holidays]);
+
+  // 4. Personal Leaves (Cuti, Sakit, Ijin Personal)
+  const personalLeaves = useMemo(() => {
+    const mine = leaves
+      .filter((l) => matchesEmployee(l.employeeId, l.employeeId, l.employeeName))
+      .sort((a, b) => b.startDate.localeCompare(a.startDate));
+
+    const inMonth = mine.filter(
+      (l) => l.endDate >= monthRange.startIso && l.startDate <= monthRange.endIso
+    );
+
+    const sumApprovedDays = (type: string, list: LeaveRecord[]) =>
+      list
+        .filter((l) => l.type === type && l.status === 'Approved')
+        .reduce((acc, l) => acc + countLeaveDays(l.startDate, l.endDate), 0);
+
+    const countByType = (type: string, list: LeaveRecord[]) =>
+      list.filter((l) => l.type === type).length;
+
+    return {
+      all: mine,
+      inMonth,
+      cutiDaysMonth: sumApprovedDays('Cuti Tahunan', inMonth),
+      sakitDaysMonth: sumApprovedDays('Izin Sakit', inMonth),
+      ijinDaysMonth: sumApprovedDays('Izin Khusus', inMonth),
+      cutiCountAll: countByType('Cuti Tahunan', mine),
+      sakitCountAll: countByType('Izin Sakit', mine),
+      ijinCountAll: countByType('Izin Khusus', mine)
+    };
+  }, [leaves, employeeIdentifiers, employeeNameLower, monthRange]);
+
+  // 5. Personal Shift Requests (Tukar Shift & Request Shift)
+  const personalRequests = useMemo(() => {
+    const mine = requests
+      .filter(
+        (r) =>
+          r.requestType !== 'Jobdesk Change' &&
+          (matchesEmployee(r.requesterEmployeeId, r.requesterEmployeeId, r.requesterName) ||
+            matchesEmployee(r.replacementEmployeeId, r.replacementEmployeeId, r.replacementName))
+      )
+      .sort((a, b) => (b.workDate || '').localeCompare(a.workDate || ''));
+
+    const exchangeCount = mine.filter((r) => r.requestType === 'Shift Exchange').length;
+    const changeShiftCount = mine.filter((r) => r.requestType === 'Change Shift').length;
+
+    return {
+      all: mine,
+      exchangeCount,
+      changeShiftCount
+    };
+  }, [requests, employeeIdentifiers, employeeNameLower]);
+
+  const cardPad = compact ? 'p-4' : 'p-5';
+
+  return (
+    <div className="space-y-4">
+      {/* 1. STATUS HARI INI */}
+      <div className={`bg-white dark:bg-[#18181A] ${cardPad} rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded-md bg-[#F9C900] text-[#0F172A] text-[10px] font-black uppercase tracking-wider">
+                Hari Ini
+              </span>
+              <h2 className="text-sm font-black text-[#0F172A] dark:text-white">
+                Status Penugasan Hari Ini
+              </h2>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5 font-mono">
+              {todayLabel}
+              {holidays[todayIso] ? ` • ${holidays[todayIso]}` : ''}
+            </p>
+          </div>
+
+          {todayAssignment?.location && !isTodayOff && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-[11px] font-bold text-slate-700 dark:text-gray-200">
+              <MapPin className="w-3.5 h-3.5 text-[#E5B800]" />
+              <span>{todayAssignment.location}</span>
+            </span>
+          )}
+        </div>
+
+        {!todayAssignment ? (
+          <div className="p-4 rounded-xl bg-slate-50/80 dark:bg-white/[0.03] border border-dashed border-slate-200 dark:border-white/10 text-center text-xs text-slate-500 dark:text-gray-400">
+            Belum ada jadwal yang tercatat untuk hari ini ({formatDateDMY(todayIso)}).
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* Shift Hari Ini */}
+            <div className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                Shift Hari Ini
+              </div>
+              <div className="mt-2 flex items-center gap-2 flex-wrap">
+                {todayShiftObj ? (
+                  <span
+                    style={{
+                      backgroundColor: todayShiftObj.color || '#0284C7',
+                      color: getContrastTextColor(todayShiftObj.color || '#0284C7')
+                    }}
+                    className="px-2.5 py-1 rounded-lg text-xs font-mono font-black shadow-2xs"
+                  >
+                    {todayAssignment.shiftCode}
+                  </span>
+                ) : (
+                  <span className={`px-2.5 py-1 rounded-lg text-xs font-mono font-black ${getShiftBadgeStyle(todayAssignment.shiftCode).badge}`}>
+                    {todayAssignment.shiftCode}
+                  </span>
+                )}
+                <span className="text-xs font-bold text-slate-700 dark:text-gray-200">
+                  {todayShiftObj?.name || (isTodayOff ? 'Hari Libur' : todayAssignment.shiftCode)}
+                </span>
+              </div>
+              <div className="mt-1.5 text-[11px] font-mono text-slate-500 dark:text-gray-400 flex items-center gap-1">
+                <Clock className="w-3 h-3" />
+                <span>
+                  {isTodayOff
+                    ? 'Off Day / Tidak Dinas'
+                    : todayShiftObj
+                    ? `${todayShiftObj.startTime} - ${todayShiftObj.endTime}${todayShiftObj.endDayOffset > 0 ? ' (+1)' : ''}`
+                    : '-'}
+                </span>
+              </div>
+            </div>
+
+            {/* Daily Job */}
+            <div className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                Daily Job
+              </div>
+              <div className="mt-2 flex items-center gap-2 flex-wrap">
+                {isTodayOff ? (
+                  <span className="text-xs font-semibold text-slate-400 italic">Libur / OFF</span>
+                ) : todayAssignment.jobdeskCode ? (
+                  <>
+                    <span
+                      className={`px-2.5 py-1 rounded-lg text-xs font-mono font-black shadow-2xs ${
+                        getJobdeskBadgeStyle(todayAssignment.jobdeskCode).badge
+                      }`}
+                    >
+                      {todayAssignment.jobdeskCode}
+                    </span>
+                    <span className="text-xs font-bold text-slate-700 dark:text-gray-200 truncate">
+                      {todayJobdeskObj?.name || todayAssignment.jobdeskCode}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs text-slate-400 italic">Belum ditentukan</span>
+                )}
+              </div>
+            </div>
+
+            {/* Agent */}
+            <div className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                Agent
+              </div>
+              <div className="mt-2 flex items-center gap-2 flex-wrap">
+                {isTodayOff ? (
+                  <span className="text-xs font-semibold text-slate-400 italic">Libur / OFF</span>
+                ) : todayAssignment.agent ? (
+                  <span
+                    className={`px-3 py-1 rounded-full text-xs font-mono font-black shadow-2xs ${
+                      getAgentPillStyle(todayAssignment.agent).bg
+                    }`}
+                  >
+                    {todayAssignment.agent}
+                  </span>
+                ) : (
+                  <span className="text-xs text-slate-400 italic">Belum ditentukan</span>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {todayAssignment?.note && (
+          <div className="flex items-start gap-2 px-3 py-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 text-xs text-amber-900 dark:text-amber-200">
+            <StickyNote className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+            <span>
+              <strong>Catatan:</strong> {todayAssignment.note}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* 2 & 3. DATA MASUK & LIBUR SEBULAN */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Data Masuk Sebulan */}
+        <div className={`bg-white dark:bg-[#18181A] ${cardPad} rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5 flex flex-col`}>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-black text-[#0F172A] dark:text-white flex items-center gap-1.5">
+                <Briefcase className="w-4 h-4 text-[#E5B800]" />
+                <span>Data Masuk ({monthName})</span>
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-gray-400">
+                Rekap hari dinas aktif, shift, jobdesk, dan agent
+              </p>
+            </div>
+            <div className="text-right">
+              <div className="text-2xl font-black font-mono text-[#0F172A] dark:text-white leading-none">
+                {monthlyStats.workingDays.length}
+              </div>
+              <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400">Hari Masuk</div>
+            </div>
+          </div>
+
+          {/* Breakdown Shift, Jobdesk, Agent */}
+          <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/10">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mb-1.5">
+                Rincian Shift
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {monthlyStats.shiftEntries.length === 0 ? (
+                  <span className="text-xs text-slate-400 italic">-</span>
+                ) : (
+                  monthlyStats.shiftEntries.map(([code, count]) => {
+                    const sh = shifts.find((s) => s.code === code);
+                    return (
+                      <span
+                        key={code}
+                        style={
+                          sh
+                            ? {
+                                backgroundColor: sh.color || '#0284C7',
+                                color: getContrastTextColor(sh.color || '#0284C7')
+                              }
+                            : undefined
+                        }
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold shadow-2xs ${
+                          !sh ? getShiftBadgeStyle(code).badge : ''
+                        }`}
+                      >
+                        {code} = {count}
+                      </span>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mb-1.5">
+                  Total Jobdesk
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {monthlyStats.jobdeskEntries.length === 0 ? (
+                    <span className="text-xs text-slate-400 italic">-</span>
+                  ) : (
+                    monthlyStats.jobdeskEntries.map(([code, count]) => (
+                      <span
+                        key={code}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold shadow-2xs ${
+                          getJobdeskBadgeStyle(code).badge
+                        }`}
+                      >
+                        {code} = {count}
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mb-1.5">
+                  Total Agent
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {monthlyStats.agentEntries.length === 0 ? (
+                    <span className="text-xs text-slate-400 italic">-</span>
+                  ) : (
+                    monthlyStats.agentEntries.map(([ag, count]) => (
+                      <span
+                        key={ag}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold shadow-2xs ${
+                          getAgentPillStyle(ag).bg
+                        }`}
+                      >
+                        {ag} = {count}
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Tabel Tanggal Masuk (Gaya Dashboard Personnel Roster Directory) */}
+          <div className="pt-2 border-t border-slate-100 dark:border-white/10 flex-1 flex flex-col min-h-0">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mb-1.5">
+              Daftar Tanggal Masuk ({monthlyStats.workingDays.length})
+            </div>
+            <div className="max-h-64 overflow-auto border border-slate-200/80 dark:border-white/10 rounded-xl">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#202023] text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10">
+                  <tr>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Tanggal</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Shift</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Jobdesk</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Agent</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                  {monthlyStats.workingDays.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-6 text-center text-xs text-slate-400 italic">
+                        Belum ada jadwal masuk pada {monthName}.
+                      </td>
+                    </tr>
+                  ) : (
+                    monthlyStats.workingDays.map((item) => {
+                      const dObj = parseLocalDate(item.date);
+                      const isHoliday = Boolean(holidays[item.date]);
+                      return (
+                        <tr
+                          key={item.id}
+                          className="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
+                        >
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <div className="font-mono font-bold text-[#0F172A] dark:text-white">
+                              {formatDateDMY(item.date)} ({DAY_NAMES_SHORT[dObj.getDay()]})
+                            </div>
+                            {isHoliday && (
+                              <span className="mt-0.5 inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-600 text-white">
+                                {holidays[item.date]}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-md text-[10px] font-bold font-mono ${
+                                getShiftBadgeStyle(item.shiftCode).badge
+                              }`}
+                            >
+                              {item.shiftCode}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            {item.jobdeskCode ? (
+                              <span
+                                className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-md text-[10px] font-extrabold font-mono ${
+                                  getJobdeskBadgeStyle(item.jobdeskCode).badge
+                                }`}
+                              >
+                                {item.jobdeskCode}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            {item.agent ? (
+                              <span
+                                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-black font-mono shadow-2xs ${
+                                  getAgentPillStyle(item.agent).bg
+                                }`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${getAgentPillStyle(item.agent).dot}`} />
+                                <span>{item.agent}</span>
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        {/* Data Libur Sebulan (Calendar View) */}
+        <div className={`bg-white dark:bg-[#18181A] ${cardPad} rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5 flex flex-col`}>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-black text-[#0F172A] dark:text-white flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-[#E5B800]" />
+                <span>Data Libur ({monthName})</span>
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-gray-400">
+                Kalender jadwal libur / OFF & dinas di hari libur
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-right">
+              <div>
+                <div className="text-2xl font-black font-mono text-[#0F172A] dark:text-white leading-none">
+                  {monthlyStats.offDays.length}
+                </div>
+                <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400">Hari Libur</div>
+              </div>
+              <div className="pl-3 border-l border-slate-200 dark:border-white/10">
+                <div className="text-2xl font-black font-mono text-[#0F172A] dark:text-white leading-none">
+                  {monthlyStats.holidayWorkDays.length}
+                </div>
+                <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400">Kerja di Libur</div>
+              </div>
+            </div>
+          </div>
+
+          {(() => {
+            const offByDate = new Map<string, ScheduleAssignment>();
+            monthlyStats.offDays.forEach((item) => offByDate.set(item.date, item));
+            const holidayWorkByDate = new Map<string, ScheduleAssignment & { reason: string }>();
+            monthlyStats.holidayWorkDays.forEach((item) => holidayWorkByDate.set(item.date, item));
+
+            // Monday-first calendar grid (Sen .. Min)
+            const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
+            const startOffset = (firstDayOfMonth.getDay() + 6) % 7; // Mon=0 .. Sun=6
+            const cells: Array<{ dayNum: number; iso: string; isSunday: boolean } | null> = [];
+            for (let i = 0; i < startOffset; i++) cells.push(null);
+            for (let dayNum = 1; dayNum <= monthRange.totalDays; dayNum++) {
+              const iso = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+              const isSunday = new Date(currentYear, currentMonth, dayNum).getDay() === 0;
+              cells.push({ dayNum, iso, isSunday });
+            }
+            while (cells.length % 7 !== 0) cells.push(null);
+
+            const weekHeaders = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+            return (
+              <div className="pt-2 border-t border-slate-100 dark:border-white/10 flex-1 flex flex-col justify-between gap-3">
+                <div className="w-full border border-slate-200/80 dark:border-white/10 rounded-xl p-2.5 bg-slate-50/40 dark:bg-white/[0.02]">
+                  {/* Weekday Header */}
+                  <div className="grid grid-cols-7 gap-1 mb-1.5">
+                    {weekHeaders.map((day, idx) => (
+                      <div
+                        key={day}
+                        className={`text-center text-[10px] font-extrabold uppercase tracking-wider py-1 ${
+                          idx === 6
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-slate-500 dark:text-gray-400'
+                        }`}
+                      >
+                        {day}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Calendar Days Grid */}
+                  <div className="grid grid-cols-7 gap-1">
+                    {cells.map((cell, idx) => {
+                      if (!cell) {
+                        return (
+                          <div
+                            key={`empty-${idx}`}
+                            className="h-11 rounded-lg bg-transparent"
+                            aria-hidden="true"
+                          />
+                        );
+                      }
+
+                      const offItem = offByDate.get(cell.iso);
+                      const holidayWorkItem = holidayWorkByDate.get(cell.iso);
+                      const holidayName = holidays[cell.iso];
+                      const isTodayCell = cell.iso === todayIso;
+                      const isRedDay = cell.isSunday || Boolean(holidayName);
+
+                      const tooltipParts: string[] = [formatDateDMY(cell.iso)];
+                      if (holidayName) tooltipParts.push(holidayName);
+                      if (offItem) tooltipParts.push(`Libur (${offItem.shiftCode})`);
+                      if (holidayWorkItem) tooltipParts.push(`Kerja di Libur (${holidayWorkItem.shiftCode})`);
+
+                      return (
+                        <div
+                          key={cell.iso}
+                          title={tooltipParts.join(' • ')}
+                          className={`h-11 rounded-lg border px-1 py-1 flex flex-col items-center justify-between transition-colors ${
+                            offItem
+                              ? 'bg-slate-200/80 dark:bg-white/15 border-slate-300 dark:border-white/25'
+                              : holidayWorkItem
+                              ? 'bg-[#F9C900]/20 dark:bg-[#F9C900]/15 border-[#E5B800]/70'
+                              : isRedDay
+                              ? 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-200/70 dark:border-rose-900/40'
+                              : 'bg-white dark:bg-[#18181A] border-slate-200/70 dark:border-white/10'
+                          } ${isTodayCell ? 'ring-2 ring-[#F9C900] ring-offset-1 dark:ring-offset-[#18181A]' : ''}`}
+                        >
+                          <span
+                            className={`text-[11px] font-mono font-extrabold leading-none ${
+                              isRedDay
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-slate-800 dark:text-gray-100'
+                            }`}
+                          >
+                            {cell.dayNum}
+                          </span>
+
+                          {offItem ? (
+                            <span className="px-1 py-0.2 rounded text-[8.5px] font-mono font-black leading-none bg-[#111111] text-white dark:bg-white dark:text-[#111111] max-w-full truncate">
+                              {offItem.shiftCode}
+                            </span>
+                          ) : holidayWorkItem ? (
+                            <span className="px-1 py-0.2 rounded text-[8.5px] font-mono font-black leading-none bg-[#F9C900] text-[#0F172A] max-w-full truncate">
+                              {holidayWorkItem.shiftCode}
+                            </span>
+                          ) : holidayName ? (
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                          ) : (
+                            <span className="h-2" />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Legend */}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10px] font-semibold text-slate-500 dark:text-gray-400 px-0.5">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-slate-300 dark:bg-white/25 border border-slate-400/60" />
+                    <span>Libur / OFF</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#F9C900]/40 border border-[#E5B800]" />
+                    <span>Kerja di Libur</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-rose-100 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-700" />
+                    <span>Minggu / Libur Nasional</span>
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      </div>
+
+      {/* 4 & 5. CUTI/SAKIT/IJIN PERSONAL & TUKAR SHIFT / REQUEST SHIFT */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* 4. Cuti, Sakit & Ijin Personal */}
+        <div className={`bg-white dark:bg-[#18181A] ${cardPad} rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5`}>
+          <div>
+            <h3 className="text-sm font-black text-[#0F172A] dark:text-white flex items-center gap-1.5">
+              <CalendarOff className="w-4 h-4 text-[#E5B800]" />
+              <span>Cuti, Sakit & Ijin Personal</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-gray-400">
+              Hari disetujui bulan {monthName} & riwayat pengajuan
+            </p>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+              <div className="text-lg font-black font-mono text-[#0F172A] dark:text-white leading-none">
+                {personalLeaves.cutiDaysMonth}
+              </div>
+              <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
+                Cuti ({personalLeaves.cutiCountAll}x)
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+              <div className="text-lg font-black font-mono text-[#0F172A] dark:text-white leading-none">
+                {personalLeaves.sakitDaysMonth}
+              </div>
+              <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
+                Sakit ({personalLeaves.sakitCountAll}x)
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+              <div className="text-lg font-black font-mono text-[#0F172A] dark:text-white leading-none">
+                {personalLeaves.ijinDaysMonth}
+              </div>
+              <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
+                Ijin ({personalLeaves.ijinCountAll}x)
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 dark:border-white/10">
+            <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 pr-1">
+              {personalLeaves.all.length === 0 ? (
+                <div className="py-5 text-center text-xs text-slate-400 italic">
+                  Belum ada riwayat cuti, sakit, atau ijin personal.
+                </div>
+              ) : (
+                personalLeaves.all.map((lv) => (
+                  <div key={lv.id} className="py-2.5 flex items-start justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-gray-200 text-[10px] font-bold">
+                          {formatLeaveTypeLabel(lv.type)}
+                        </span>
+                        <span className="font-mono font-bold text-slate-800 dark:text-white">
+                          {formatDateDMY(lv.startDate)}
+                          {lv.endDate !== lv.startDate ? ` → ${formatDateDMY(lv.endDate)}` : ''}
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          ({countLeaveDays(lv.startDate, lv.endDate)} hr)
+                        </span>
+                      </div>
+                      {lv.reason && (
+                        <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-0.5 truncate">
+                          {lv.reason}
+                        </p>
+                      )}
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${getStatusBadgeClass(lv.status)}`}>
+                      {lv.status}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 5. Tukar Shift & Request Shift */}
+        <div className={`bg-white dark:bg-[#18181A] ${cardPad} rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5`}>
+          <div>
+            <h3 className="text-sm font-black text-[#0F172A] dark:text-white flex items-center gap-1.5">
+              <ArrowLeftRight className="w-4 h-4 text-[#E5B800]" />
+              <span>Tukar Shift & Request Shift</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-gray-400">
+              Riwayat tukar shift dan request ganti shift
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-center">
+            <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+              <div className="text-lg font-black font-mono text-[#0F172A] dark:text-white leading-none">
+                {personalRequests.exchangeCount}
+              </div>
+              <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
+                Tukar Shift
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
+              <div className="text-lg font-black font-mono text-[#0F172A] dark:text-white leading-none">
+                {personalRequests.changeShiftCount}
+              </div>
+              <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
+                Ganti Shift
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 dark:border-white/10">
+            <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 pr-1">
+              {personalRequests.all.length === 0 ? (
+                <div className="py-5 text-center text-xs text-slate-400 italic">
+                  Belum ada riwayat tukar shift atau request shift.
+                </div>
+              ) : (
+                personalRequests.all.map((req) => {
+                  const isRequester = matchesEmployee(
+                    req.requesterEmployeeId,
+                    req.requesterEmployeeId,
+                    req.requesterName
+                  );
+                  return (
+                    <div key={req.id} className="py-2.5 flex items-start justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-gray-200 text-[10px] font-bold">
+                            {formatRequestTypeLabel(req.requestType)}
+                          </span>
+                          <span className="font-mono font-bold text-slate-800 dark:text-white">
+                            {req.swapDate && req.swapDate !== req.workDate
+                              ? `${formatDateDMY(req.workDate)} ⇄ ${formatDateDMY(req.swapDate)}`
+                              : formatDateDMY(req.workDate)}
+                          </span>
+                          <span className="text-[10px] font-semibold text-slate-500 dark:text-gray-400">
+                            ({isRequester ? 'Pemohon' : 'Pengganti'})
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-600 dark:text-gray-300 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                          {(() => {
+                            const reqSched = schedules.find(
+                              (s) =>
+                                s.date === req.workDate &&
+                                (s.employeeId === req.requesterEmployeeId ||
+                                  s.employeeCode === req.requesterEmployeeId ||
+                                  (s.employeeName || '').trim().toLowerCase() === (req.requesterName || '').trim().toLowerCase())
+                            );
+                            const repSched = schedules.find(
+                              (s) =>
+                                s.date === req.workDate &&
+                                ((req.replacementEmployeeId &&
+                                  (s.employeeId === req.replacementEmployeeId ||
+                                    s.employeeCode === req.replacementEmployeeId)) ||
+                                  (req.replacementName &&
+                                    (s.employeeName || '').trim().toLowerCase() ===
+                                      req.replacementName.trim().toLowerCase()))
+                            );
+                            const currShift = (req.currentShift && req.currentShift !== '-' ? req.currentShift : reqSched?.shiftCode) || '-';
+                            const repShift = (req.replacementCurrentShift && req.replacementCurrentShift !== '-' ? req.replacementCurrentShift : repSched?.shiftCode) || '-';
+
+                            return req.requestType === 'Shift Exchange' ? (
+                              <span>
+                                {req.requesterName} ({currShift}) ⇄ {req.replacementName || '-'} ({repShift})
+                              </span>
+                            ) : (
+                              <span>
+                                {currShift} → <strong>{req.requestedShift || '-'}</strong>
+                              </span>
+                            );
+                          })()}
+                        </div>
+                        {req.reason && (
+                          <p className="text-[11px] text-slate-400 mt-0.5 truncate">{req.reason}</p>
+                        )}
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 inline-flex items-center gap-1 ${getStatusBadgeClass(req.status)}`}>
+                        {req.status === 'Approved' && <CheckCircle2 className="w-3 h-3" />}
+                        <span>{req.status}</span>
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

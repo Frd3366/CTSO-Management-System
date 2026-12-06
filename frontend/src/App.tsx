@@ -19,6 +19,7 @@ function lazyNamed<T extends Record<string, any>>(
 const Landing = lazyNamed(() => import('./pages/Landing'), 'Landing');
 const Login = lazyNamed(() => import('./pages/Login'), 'Login');
 const Dashboard = lazyNamed(() => import('./pages/Dashboard'), 'Dashboard');
+const MyStatus = lazyNamed(() => import('./pages/MyStatus'), 'MyStatus');
 const ShiftSchedule = lazyNamed(() => import('./pages/ShiftSchedule'), 'ShiftSchedule');
 const JobdeskView = lazyNamed(() => import('./pages/JobdeskView'), 'JobdeskView');
 const AgentDashboard = lazyNamed(() => import('./pages/AgentDashboard'), 'AgentDashboard');
@@ -89,6 +90,7 @@ export const App: React.FC = () => {
                   }
                 >
                   <Route path="dashboard" element={<Dashboard />} />
+                  <Route path="my-status" element={<MyStatus />} />
                   <Route path="schedule" element={<ShiftSchedule />} />
                   <Route path="jobdesk" element={<JobdeskView />} />
                   <Route path="agents" element={<AgentDashboard />} />

@@ -67,7 +67,6 @@ export const AgentDashboard: React.FC = () => {
   const [sortMode, setSortMode] = useState<EmployeeSortMode>('default');
   const [customAgents, setCustomAgents] = useState<string[]>(() => getStoredAgents());
   const [holidays, setHolidays] = useState<HolidayRecord>(() => getStoredHolidays());
-  const [matrixNewAgentInput, setMatrixNewAgentInput] = useState<string>('');
   const [isAddAgentModalOpen, setIsAddAgentModalOpen] = useState<boolean>(false);
   const [newAgentModalInput, setNewAgentModalInput] = useState<string>('');
 
@@ -563,34 +562,14 @@ export const AgentDashboard: React.FC = () => {
               </div>
 
               {canManageAgent && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const trimmed = matrixNewAgentInput.trim();
-                    if (!trimmed) {
-                      handleOpenAddAgentModal();
-                      return;
-                    }
-                    handleAddAgent(trimmed);
-                    setMatrixNewAgentInput('');
-                  }}
-                  className="flex items-center gap-2 shrink-0"
+                <button
+                  type="button"
+                  onClick={handleOpenAddAgentModal}
+                  className="px-3 py-1.5 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer shrink-0 self-start lg:self-auto"
                 >
-                  <input
-                    type="text"
-                    value={matrixNewAgentInput}
-                    onChange={(e) => setMatrixNewAgentInput(e.target.value)}
-                    placeholder="Nama Agent baru (cth: Agent 5)"
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#F9C900] w-48 sm:w-56"
-                  />
-                  <button
-                    type="submit"
-                    className="px-3 py-1.5 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Agent</span>
-                  </button>
-                </form>
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Agent</span>
+                </button>
               )}
             </div>
 

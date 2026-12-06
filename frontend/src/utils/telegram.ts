@@ -57,10 +57,10 @@ export const getTelegramRequestEmoji = (jenis: string): string => {
 
 export const buildTelegramMessage = (data: TelegramAlertData): string => {
   const emoji = getTelegramRequestEmoji(data.jenis);
+  const cleanName = (data.nama || '').replace(/\s*\([^)]*\)\s*$/, '').trim() || data.nama;
   return (
-    `${emoji} <b>Pengajuan Baru CTSO</b>\n\n` +
-    `Pemohon : <code>${data.nama}</code>\n` +
-    `Jenis : <code>${data.jenis}</code>\n` +
+    `${emoji} <b>${data.jenis}</b>\n\n` +
+    `Pemohon : <code>${cleanName}</code>\n` +
     `Tanggal : <code>${data.date}</code>`
   );
 };

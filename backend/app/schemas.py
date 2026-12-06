@@ -138,6 +138,11 @@ class RosterRequestCreate(BaseModel):
     replacement_employee_id: Optional[str] = None
     replacement_name: Optional[str] = None
     work_date: str
+    swap_date: Optional[str] = None
+    current_shift: Optional[str] = None
+    replacement_current_shift: Optional[str] = None
+    swap_current_shift: Optional[str] = None
+    swap_replacement_current_shift: Optional[str] = None
     requested_shift: Optional[str] = None
     requested_jobdesk: Optional[str] = None
     reason: str

@@ -36,6 +36,7 @@ export const AppLayout: React.FC = () => {
   const getPageTitle = () => {
     const p = location.pathname;
     if (p === '/dashboard' || p === '/') return 'Dashboard';
+    if (p === '/my-status') return 'My Status';
     if (p === '/schedule') return 'Shift Schedule';
     if (p === '/jobdesk') return 'Jobdesk Matrix';
     if (p === '/agents') return 'Agents';
