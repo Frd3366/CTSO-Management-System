@@ -574,12 +574,19 @@ export const AgentDashboard: React.FC = () => {
             </div>
 
             {/* 2D Frozen Matrix Table */}
+            {(() => {
+              const isMonthly = agentScope === 'monthly';
+              return (
             <div className="bg-white dark:bg-[#18181A] rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.03)] overflow-hidden">
               <div className="overflow-auto max-h-[70vh]">
                 <table className="w-full text-left border-separate border-spacing-0 text-xs">
                   <thead className="text-slate-700 dark:text-gray-300 font-bold">
                     <tr>
-                      <th className="py-3 px-4 min-w-[200px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
+                      <th
+                        className={`${
+                          isMonthly ? 'py-2 px-3 min-w-[148px] max-w-[168px]' : 'py-3 px-4 min-w-[200px]'
+                        } sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]`}
+                      >
                         Karyawan CTSO ({filteredEmployees.length})
                       </th>
                       {matrixDays.map((d) => {
@@ -588,8 +595,10 @@ export const AgentDashboard: React.FC = () => {
                         return (
                           <th
                             key={d.iso}
-                            title={hasHoliday ? holidays[d.iso] : undefined}
-                            className={`py-3 px-3 text-center min-w-[144px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
+                            title={hasHoliday ? `${d.dayNumber} ${d.monthName} • ${holidays[d.iso]}` : `${d.dayNumber} ${d.monthName}`}
+                            className={`${
+                              isMonthly ? 'py-1.5 px-0.5 min-w-[56px]' : 'py-3 px-3 min-w-[144px]'
+                            } text-center sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
                               d.isToday
                                 ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
                                 : hasHoliday
@@ -600,7 +609,9 @@ export const AgentDashboard: React.FC = () => {
                             }`}
                           >
                             <div
-                              className={`text-[10px] uppercase font-bold ${
+                              className={`${
+                                isMonthly ? 'text-[8.5px] leading-none' : 'text-[10px]'
+                              } uppercase font-bold ${
                                 isSunday || hasHoliday
                                   ? 'text-rose-600 dark:text-rose-400'
                                   : 'text-slate-400 dark:text-gray-400'
@@ -609,16 +620,24 @@ export const AgentDashboard: React.FC = () => {
                               {d.dayName}
                             </div>
                             <div
-                              className={`text-sm font-extrabold font-mono ${
+                              className={`${
+                                isMonthly ? 'text-[11px] font-black leading-tight mt-0.5' : 'text-sm font-extrabold'
+                              } font-mono ${
                                 isSunday || hasHoliday
                                   ? 'text-rose-900 dark:text-rose-300'
                                   : 'text-slate-900 dark:text-white'
                               }`}
                             >
-                              {d.dayNumber} {d.monthName}
+                              {isMonthly ? d.dayNumber : `${d.dayNumber} ${d.monthName}`}
                             </div>
                             {hasHoliday && (
-                              <div className="mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-600 text-white truncate max-w-[110px] mx-auto shadow-2xs">
+                              <div
+                                className={`${
+                                  isMonthly
+                                    ? 'mt-0.5 px-1 py-0.2 text-[7.5px] max-w-[50px]'
+                                    : 'mt-1 px-1.5 py-0.5 text-[9px] max-w-[110px]'
+                                } rounded font-bold bg-rose-600 text-white truncate mx-auto shadow-2xs`}
+                              >
                                 {holidays[d.iso]}
                               </div>
                             )}
@@ -633,11 +652,15 @@ export const AgentDashboard: React.FC = () => {
                         key={emp.id}
                         className="group hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors"
                       >
-                        <td className="py-2.5 px-4 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors">
-                          <div className="font-bold text-slate-900 dark:text-white">
+                        <td
+                          className={`${
+                            isMonthly ? 'py-1 px-3 max-w-[168px]' : 'py-2.5 px-4'
+                          } sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors`}
+                        >
+                          <div className={`${isMonthly ? 'text-[11px] leading-tight truncate' : ''} font-bold text-slate-900 dark:text-white`}>
                             {emp.name}
                           </div>
-                          <div className="text-[10px] text-slate-400 dark:text-gray-400 font-mono">
+                          <div className={`${isMonthly ? 'text-[9px] truncate' : 'text-[10px]'} text-slate-400 dark:text-gray-400 font-mono`}>
                             {emp.employeeNo}
                           </div>
                         </td>
@@ -689,7 +712,9 @@ export const AgentDashboard: React.FC = () => {
                                   );
                                 }
                               }}
-                              className={`relative py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
+                              className={`relative ${
+                                isMonthly ? 'p-[1.5px]' : 'py-2 px-2'
+                              } text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                                 day.isToday
                                   ? 'bg-orange-50/20 dark:bg-amber-500/5'
                                   : hasHoliday
@@ -701,7 +726,9 @@ export const AgentDashboard: React.FC = () => {
                             >
                               {noteBadge && (
                                 <span
-                                  className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full z-[1] ${noteBadge.dotClass}`}
+                                  className={`absolute ${
+                                    isMonthly ? 'top-1 right-1 w-1.5 h-1.5' : 'top-1 right-1 w-2.5 h-2.5'
+                                  } rounded-full z-[1] ${noteBadge.dotClass}`}
                                   title={noteBadge.cleanText}
                                   aria-label={noteBadge.cleanText}
                                 />
@@ -709,51 +736,97 @@ export const AgentDashboard: React.FC = () => {
 
                               {assignment ? (
                                 isOffShiftCode(assignment.shiftCode, shifts) ? (
-                                  <div
-                                    className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${
-                                      getShiftBadgeStyle(assignment.shiftCode).card
-                                    }`}
-                                  >
-                                    <div>
-                                      {assignment.shiftCode === 'OFF'
-                                        ? 'WEEKLY DAY OFF'
-                                        : assignment.shiftCode}
-                                    </div>
-                                  </div>
-                                ) : assignment.agent ? (
-                                  <div
-                                    className={`px-2.5 py-2 rounded-xl border-0 flex items-center justify-between gap-2 transition-all shadow-2xs ${
-                                      getAgentPillStyle(assignment.agent).bg
-                                    }`}
-                                  >
-                                    <span className="font-mono font-black text-[11px] tracking-tight inline-flex items-center gap-1 min-w-0">
-                                      <span
-                                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                          getAgentPillStyle(assignment.agent).dot
-                                        }`}
-                                      />
-                                      <span className="truncate">{assignment.agent}</span>
-                                    </span>
-                                    <span
-                                      className={`px-2 py-0.5 rounded-full text-[9px] font-bold font-mono text-center whitespace-nowrap leading-tight shrink-0 shadow-2xs ${
-                                        getShiftBadgeStyle(assignment.shiftCode).badge
+                                  isMonthly ? (
+                                    <div
+                                      title={assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}
+                                      className={`h-8 w-full px-1 rounded-[5px] border-0 flex items-center justify-center text-center font-black uppercase transition-all ${
+                                        getShiftBadgeStyle(assignment.shiftCode).card
                                       }`}
                                     >
-                                      {assignment.shiftCode}
-                                    </span>
-                                  </div>
+                                      <div className="font-mono font-black text-[8.5px] tracking-tighter leading-none whitespace-nowrap truncate">
+                                        {assignment.shiftCode === 'OFF' ? 'DAY OFF' : assignment.shiftCode}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div
+                                      className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${
+                                        getShiftBadgeStyle(assignment.shiftCode).card
+                                      }`}
+                                    >
+                                      <div>
+                                        {assignment.shiftCode === 'OFF'
+                                          ? 'WEEKLY DAY OFF'
+                                          : assignment.shiftCode}
+                                      </div>
+                                    </div>
+                                  )
+                                ) : assignment.agent ? (
+                                  isMonthly ? (
+                                    <div
+                                      title={`${assignment.agent} • Shift: ${assignment.shiftCode}${assignment.jobdeskCode ? ` • Jobdesk: ${assignment.jobdeskCode}` : ''}`}
+                                      className={`h-8 w-full px-1 rounded-[5px] border-0 flex items-center justify-center text-center transition-all shadow-2xs ${
+                                        getAgentPillStyle(assignment.agent).bg
+                                      }`}
+                                    >
+                                      <span className="font-mono font-black text-[8.5px] tracking-tight leading-none whitespace-nowrap truncate">
+                                        {assignment.agent}
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <div
+                                      className={`px-2.5 py-2 rounded-xl border-0 flex items-center justify-between gap-2 transition-all shadow-2xs ${
+                                        getAgentPillStyle(assignment.agent).bg
+                                      }`}
+                                    >
+                                      <span className="font-mono font-black text-[11px] tracking-tight inline-flex items-center gap-1 min-w-0">
+                                        <span
+                                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                            getAgentPillStyle(assignment.agent).dot
+                                          }`}
+                                        />
+                                        <span className="truncate">{assignment.agent}</span>
+                                      </span>
+                                      <span
+                                        className={`px-2 py-0.5 rounded-full text-[9px] font-bold font-mono text-center whitespace-nowrap leading-tight shrink-0 shadow-2xs ${
+                                          getShiftBadgeStyle(assignment.shiftCode).badge
+                                        }`}
+                                      >
+                                        {assignment.shiftCode}
+                                      </span>
+                                    </div>
+                                  )
                                 ) : assignment.jobdeskCode ? (
+                                  isMonthly ? (
+                                    <div
+                                      className="h-8 w-full px-1 rounded-[5px] border border-dashed border-slate-300/75 dark:border-white/15 bg-slate-50/55 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 opacity-65 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center text-center transition-all"
+                                      title={`${assignment.shiftCode} - ${assignment.jobdeskCode}. Klik untuk alokasi Agent`}
+                                    >
+                                      <span className="font-mono font-black text-[8.5px] uppercase tracking-tight leading-none whitespace-nowrap truncate">
+                                        {assignment.jobdeskCode}
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <div
+                                      className="py-2 px-2 rounded-xl border border-dashed border-slate-300/75 dark:border-white/15 bg-slate-50/55 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 opacity-65 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex flex-col items-center justify-center text-center transition-all"
+                                      title={`${assignment.shiftCode} - ${assignment.jobdeskCode}. Klik untuk alokasi Agent`}
+                                    >
+                                      <div className="font-mono font-black text-[10px] uppercase tracking-tight whitespace-nowrap">
+                                        {assignment.shiftCode} - {assignment.jobdeskCode}
+                                      </div>
+                                      <div className="mt-1 px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[9px] font-bold flex items-center gap-1">
+                                        <Plus className="w-2.5 h-2.5" />
+                                        <span>Isi Agent</span>
+                                      </div>
+                                    </div>
+                                  )
+                                ) : isMonthly ? (
                                   <div
-                                    className="py-2 px-2 rounded-xl border border-dashed border-slate-300/75 dark:border-white/15 bg-slate-50/55 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 opacity-65 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex flex-col items-center justify-center text-center transition-all"
-                                    title={`${assignment.shiftCode} - ${assignment.jobdeskCode}. Klik untuk alokasi Agent`}
+                                    className="h-8 w-full flex items-center justify-center"
+                                    title="Belum ada Jobdesk"
                                   >
-                                    <div className="font-mono font-black text-[10px] uppercase tracking-tight whitespace-nowrap">
-                                      {assignment.shiftCode} - {assignment.jobdeskCode}
-                                    </div>
-                                    <div className="mt-1 px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[9px] font-bold flex items-center gap-1">
-                                      <Plus className="w-2.5 h-2.5" />
-                                      <span>Isi Agent</span>
-                                    </div>
+                                    <span className="w-4 h-4 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-[10px] flex items-center justify-center transition-all">
+                                      +
+                                    </span>
                                   </div>
                                 ) : (
                                   <div
@@ -764,17 +837,43 @@ export const AgentDashboard: React.FC = () => {
                                   </div>
                                 )
                               ) : isSunday || hasHoliday ? (
+                                isMonthly ? (
+                                  <div
+                                    className={`h-8 w-full px-1 rounded-[5px] border-0 flex items-center justify-center text-center font-black uppercase transition-all opacity-90 ${
+                                      getShiftBadgeStyle('OFF').card
+                                    }`}
+                                    title={
+                                      hasHoliday
+                                        ? `Libur Nasional: ${holidays[day.iso]}`
+                                        : 'Hari Minggu — Weekly Day Off otomatis'
+                                    }
+                                  >
+                                    <div className="font-mono font-black text-[8.5px] tracking-tighter leading-none whitespace-nowrap">
+                                      DAY OFF
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div
+                                    className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center opacity-90 ${
+                                      getShiftBadgeStyle('OFF').card
+                                    }`}
+                                    title={
+                                      hasHoliday
+                                        ? `Libur Nasional: ${holidays[day.iso]}`
+                                        : 'Hari Minggu — Weekly Day Off otomatis'
+                                    }
+                                  >
+                                    <div>WEEKLY DAY OFF</div>
+                                  </div>
+                                )
+                              ) : isMonthly ? (
                                 <div
-                                  className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center opacity-90 ${
-                                    getShiftBadgeStyle('OFF').card
-                                  }`}
-                                  title={
-                                    hasHoliday
-                                      ? `Libur Nasional: ${holidays[day.iso]}`
-                                      : 'Hari Minggu — Weekly Day Off otomatis'
-                                  }
+                                  className="h-8 w-full flex items-center justify-center"
+                                  title="Belum ada jadwal shift"
                                 >
-                                  <div>WEEKLY DAY OFF</div>
+                                  <span className="w-4 h-4 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-[10px] flex items-center justify-center transition-all">
+                                    +
+                                  </span>
                                 </div>
                               ) : (
                                 <div
@@ -793,6 +892,8 @@ export const AgentDashboard: React.FC = () => {
                 </table>
               </div>
             </div>
+              );
+            })()}
           </div>
         );
       })()}
