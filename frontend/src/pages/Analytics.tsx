@@ -840,19 +840,21 @@ export const Analytics: React.FC = () => {
   // SECTION 1: EMPLOYEE ANALYSIS DATA
   // ==========================================
   const employeeAnalysisData = useMemo(() => {
-    const relevantEmployees = employees.filter((emp) => {
-      if (locationFilter !== 'All' && emp.defaultLocation !== locationFilter) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          emp.name.toLowerCase().includes(q) ||
-          emp.employeeNo.toLowerCase().includes(q) ||
-          (emp.role || '').toLowerCase().includes(q) ||
-          (emp.teamName || '').toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
+    const relevantEmployees = employees
+      .filter((emp) => {
+        if (locationFilter !== 'All' && emp.defaultLocation !== locationFilter) return false;
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          return (
+            emp.name.toLowerCase().includes(q) ||
+            emp.employeeNo.toLowerCase().includes(q) ||
+            (emp.role || '').toLowerCase().includes(q) ||
+            (emp.teamName || '').toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }));
 
     return relevantEmployees.map((emp) => {
       // Find all assignments for this employee in the month
@@ -1409,55 +1411,6 @@ export const Analytics: React.FC = () => {
                         </div>
                         <EmployeeShiftLineChart empId={emp.id} points={linePoints} />
                       </div>
-
-                      {/* Total Kode Jobdesk & Agent */}
-                      <div className="grid grid-cols-1 gap-2.5 pt-2 border-t border-slate-100 dark:border-white/10">
-                        <div>
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mb-1.5">
-                            Total Kode Jobdesk
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {jobdeskEntries.length === 0 ? (
-                              <span className="text-[11px] text-slate-400 italic">-</span>
-                            ) : (
-                              jobdeskEntries.map(({ jd, count }) => (
-                                <span
-                                  key={jd.code}
-                                  className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold shadow-2xs inline-flex items-center ${
-                                    getJobdeskBadgeStyle(jd.code).badge
-                                  }`}
-                                  title={`${jd.name}: ${count} kali`}
-                                >
-                                  {jd.code} = {count}
-                                </span>
-                              ))
-                            )}
-                          </div>
-                        </div>
-
-                        <div>
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mb-1.5">
-                            Total Kode Agent
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {agentEntries.length === 0 ? (
-                              <span className="text-[11px] text-slate-400 italic">-</span>
-                            ) : (
-                              agentEntries.map(([agentName, count]) => (
-                                <span
-                                  key={agentName}
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold shadow-2xs inline-flex items-center ${
-                                    getAgentPillStyle(agentName).bg
-                                  }`}
-                                  title={`${agentName}: ${count} kali`}
-                                >
-                                  {agentName} = {count}
-                                </span>
-                              ))
-                            )}
-                          </div>
-                        </div>
-                      </div>
                     </div>
                   );
                 })}
@@ -1476,6 +1429,7 @@ export const Analytics: React.FC = () => {
         const activeDaysList = dailyShiftingData.filter((d) => d.totalWorking > 0 || d.totalOff > 0);
         const visibleDays = showOnlyActiveDays ? activeDaysList : dailyShiftingData;
         const totalWorkingMonth = dailyShiftingData.reduce((sum, d) => sum + d.totalWorking, 0);
+        const totalOffMonth = dailyShiftingData.reduce((sum, d) => sum + d.totalOff, 0);
         const maxDailyWorking = Math.max(1, ...dailyShiftingData.map((d) => d.totalWorking));
 
         const shiftTotals: Record<string, number> = {};
@@ -1491,8 +1445,7 @@ export const Analytics: React.FC = () => {
           agentTotals[ag] = dailyShiftingData.reduce((s, d) => s + (d.agentCounts[ag] || 0), 0);
         });
 
-        const neutralCountBadgeClass =
-          'inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-slate-100/90 dark:bg-white/10 text-[#0F172A] dark:text-white text-[11px] font-black transition-transform group-hover:scale-105';
+        const plainCountClass = 'text-xs font-black font-mono text-[#0F172A] dark:text-white';
 
         return (
           <div className="space-y-4">
@@ -1548,70 +1501,50 @@ export const Analytics: React.FC = () => {
                       </th>
                       <th
                         rowSpan={2}
-                        className="py-3 px-3 text-center min-w-[96px] sticky top-0 z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10 text-slate-800 dark:text-gray-200"
+                        className="py-3 px-3 text-center min-w-[84px] sticky top-0 z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10 text-slate-800 dark:text-gray-200 whitespace-nowrap"
                       >
-                        Dinas Aktif
+                        Staff Aktif
                       </th>
-
-                      {/* Separator Gap before Kode Shift */}
                       <th
                         rowSpan={2}
-                        aria-hidden="true"
-                        className="w-3.5 min-w-[14px] p-0 sticky top-0 z-20 bg-slate-100/90 dark:bg-[#141417] border-x border-b border-slate-200/90 dark:border-white/10"
-                      />
+                        className="py-3 px-3 text-center min-w-[84px] sticky top-0 z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-l border-b border-slate-200 dark:border-white/10 text-slate-800 dark:text-gray-200 whitespace-nowrap"
+                      >
+                        Libur / OFF
+                      </th>
 
-                      {/* Group: Kode Shift */}
+                      {/* Group: Shift */}
                       {workingShiftsMaster.length > 0 && (
                         <th
                           colSpan={workingShiftsMaster.length}
-                          className="py-2 px-3 text-center text-[10px] uppercase tracking-wider font-black text-slate-700 dark:text-gray-200 bg-[#F8FAFC] dark:bg-[#1E1E22] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10"
+                          className="py-2 px-3 text-center text-[10px] uppercase tracking-wider font-black text-slate-700 dark:text-gray-200 bg-[#F8FAFC] dark:bg-[#1E1E22] sticky top-0 z-20 border-l border-b border-slate-200 dark:border-white/10"
                         >
-                          Kode Shift
+                          Shift
                         </th>
                       )}
 
-                      {/* Separator Gap before Kode Jobdesk */}
+                      {/* Group: Jobdesk */}
                       {jobdesks.length > 0 && (
-                        <>
-                          <th
-                            rowSpan={2}
-                            aria-hidden="true"
-                            className="w-3.5 min-w-[14px] p-0 sticky top-0 z-20 bg-slate-100/90 dark:bg-[#141417] border-x border-b border-slate-200/90 dark:border-white/10"
-                          />
-                          <th
-                            colSpan={jobdesks.length}
-                            className="py-2 px-3 text-center text-[10px] uppercase tracking-wider font-black text-slate-700 dark:text-gray-200 bg-[#F8FAFC] dark:bg-[#1E1E22] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10"
-                          >
-                            Kode Jobdesk
-                          </th>
-                        </>
+                        <th
+                          colSpan={jobdesks.length}
+                          className="py-2 px-3 text-center text-[10px] uppercase tracking-wider font-black text-slate-700 dark:text-gray-200 bg-[#F8FAFC] dark:bg-[#1E1E22] sticky top-0 z-20 border-l border-b border-slate-200 dark:border-white/10"
+                        >
+                          Jobdesk
+                        </th>
                       )}
 
-                      {/* Separator Gap before Agent */}
+                      {/* Group: Agent */}
                       {hasAgents && (
-                        <>
-                          <th
-                            rowSpan={2}
-                            aria-hidden="true"
-                            className="w-3.5 min-w-[14px] p-0 sticky top-0 z-20 bg-slate-100/90 dark:bg-[#141417] border-x border-b border-slate-200/90 dark:border-white/10"
-                          />
-                          <th
-                            colSpan={allAgents.length}
-                            className="py-2 px-3 text-center text-[10px] uppercase tracking-wider font-black text-slate-700 dark:text-gray-200 bg-[#F8FAFC] dark:bg-[#1E1E22] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10"
-                          >
-                            Agent
-                          </th>
-                        </>
+                        <th
+                          colSpan={allAgents.length}
+                          className="py-2 px-3 text-center text-[10px] uppercase tracking-wider font-black text-slate-700 dark:text-gray-200 bg-[#F8FAFC] dark:bg-[#1E1E22] sticky top-0 z-20 border-l border-b border-slate-200 dark:border-white/10"
+                        >
+                          Agent
+                        </th>
                       )}
 
                       <th
                         rowSpan={2}
-                        aria-hidden="true"
-                        className="w-3.5 min-w-[14px] p-0 sticky top-0 z-20 bg-slate-100/90 dark:bg-[#141417] border-x border-b border-slate-200/90 dark:border-white/10"
-                      />
-                      <th
-                        rowSpan={2}
-                        className="py-3 px-3 text-center min-w-[68px] sticky top-0 z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10"
+                        className="py-3 px-3 text-center min-w-[68px] sticky top-0 z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-l border-b border-slate-200 dark:border-white/10"
                       >
                         Aksi
                       </th>
@@ -1619,10 +1552,12 @@ export const Analytics: React.FC = () => {
 
                     {/* Individual Code Sub-Header Row */}
                     <tr>
-                      {workingShiftsMaster.map((sh) => (
+                      {workingShiftsMaster.map((sh, idx) => (
                         <th
                           key={`sh-h-${sh.code}`}
-                          className="py-2 px-2 text-center min-w-[70px] sticky top-[33px] z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10"
+                          className={`py-2 px-2 text-center min-w-[68px] sticky top-[33px] z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10 ${
+                            idx === 0 ? 'border-l' : ''
+                          }`}
                           title={sh.name}
                         >
                           <span
@@ -1637,10 +1572,12 @@ export const Analytics: React.FC = () => {
                         </th>
                       ))}
 
-                      {jobdesks.map((jd) => (
+                      {jobdesks.map((jd, idx) => (
                         <th
                           key={`jd-h-${jd.code}`}
-                          className="py-2 px-2 text-center min-w-[66px] sticky top-[33px] z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10"
+                          className={`py-2 px-2 text-center min-w-[64px] sticky top-[33px] z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10 ${
+                            idx === 0 ? 'border-l' : ''
+                          }`}
                           title={jd.name}
                         >
                           <span
@@ -1653,10 +1590,12 @@ export const Analytics: React.FC = () => {
                         </th>
                       ))}
 
-                      {allAgents.map((agentName) => (
+                      {allAgents.map((agentName, idx) => (
                         <th
                           key={`ag-h-${agentName}`}
-                          className="py-2 px-2 text-center min-w-[82px] sticky top-[33px] z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10"
+                          className={`py-2 px-2 text-center min-w-[80px] sticky top-[33px] z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10 ${
+                            idx === 0 ? 'border-l' : ''
+                          }`}
                         >
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold whitespace-nowrap shadow-2xs ${
@@ -1675,12 +1614,11 @@ export const Analytics: React.FC = () => {
                       <tr>
                         <td
                           colSpan={
-                            2 +
-                            1 +
+                            3 +
                             workingShiftsMaster.length +
-                            (jobdesks.length > 0 ? jobdesks.length + 1 : 0) +
-                            (hasAgents ? allAgents.length + 1 : 0) +
-                            2
+                            jobdesks.length +
+                            (hasAgents ? allAgents.length : 0) +
+                            1
                           }
                           className="py-10 text-center text-xs text-slate-400 italic"
                         >
@@ -1750,26 +1688,19 @@ export const Analytics: React.FC = () => {
                               </div>
                             </td>
 
-                            {/* 2. Dinas Aktif + Mini Bar */}
+                            {/* 2. Staff Aktif */}
                             <td className="py-2.5 px-3 text-center border-b border-slate-100 dark:border-white/5">
                               <div className="flex flex-col items-center gap-1">
-                                <div className="flex items-center gap-1.5">
-                                  <span
-                                    className={`text-sm font-black font-mono ${
-                                      d.totalWorking > 0
-                                        ? 'text-[#0F172A] dark:text-white'
-                                        : 'text-slate-300 dark:text-slate-600'
-                                    }`}
-                                  >
-                                    {d.totalWorking}
-                                  </span>
-                                  {d.totalOff > 0 && (
-                                    <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-gray-400 whitespace-nowrap">
-                                      {d.totalOff} OFF
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="w-14 h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+                                <span
+                                  className={`text-sm font-black font-mono ${
+                                    d.totalWorking > 0
+                                      ? 'text-[#0F172A] dark:text-white'
+                                      : 'text-slate-300 dark:text-slate-600'
+                                  }`}
+                                >
+                                  {d.totalWorking}
+                                </span>
+                                <div className="w-12 h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
                                   <div
                                     className="h-full rounded-full bg-[#F9C900] transition-all"
                                     style={{ width: `${d.totalWorking > 0 ? Math.max(18, barWidthPct) : 0}%` }}
@@ -1778,25 +1709,30 @@ export const Analytics: React.FC = () => {
                               </div>
                             </td>
 
-                            {/* Separator Gap */}
-                            <td
-                              aria-hidden="true"
-                              className="w-3.5 min-w-[14px] p-0 bg-slate-100/75 dark:bg-white/[0.03] border-x border-b border-slate-200/70 dark:border-white/10"
-                            />
+                            {/* 3. Libur / OFF */}
+                            <td className="py-2.5 px-3 text-center border-l border-b border-slate-100 dark:border-white/5 font-mono">
+                              {d.totalOff > 0 ? (
+                                <span className="text-sm font-black text-slate-600 dark:text-gray-300">
+                                  {d.totalOff}
+                                </span>
+                              ) : (
+                                <span className="text-slate-300/80 dark:text-slate-700 select-none">&middot;</span>
+                              )}
+                            </td>
 
-                            {/* 3. Individual Shift Code Columns */}
-                            {workingShiftsMaster.map((sh) => {
+                            {/* 4. Individual Shift Columns */}
+                            {workingShiftsMaster.map((sh, idx) => {
                               const count = d.shiftCounts[sh.code] || 0;
                               return (
                                 <td
                                   key={`sh-c-${d.iso}-${sh.code}`}
-                                  className="py-2.5 px-2 text-center border-b border-slate-100 dark:border-white/5 font-mono"
+                                  className={`py-2.5 px-2 text-center border-b border-slate-100 dark:border-white/5 font-mono ${
+                                    idx === 0 ? 'border-l border-l-slate-200/80 dark:border-l-white/10' : ''
+                                  }`}
                                   title={count > 0 ? `${sh.code} (${sh.name}): ${count} personel` : undefined}
                                 >
                                   {count > 0 ? (
-                                    <span className={neutralCountBadgeClass}>
-                                      {count}
-                                    </span>
+                                    <span className={plainCountClass}>{count}</span>
                                   ) : (
                                     <span className="text-slate-300/80 dark:text-slate-700 select-none">&middot;</span>
                                   )}
@@ -1804,68 +1740,50 @@ export const Analytics: React.FC = () => {
                               );
                             })}
 
-                            {/* Separator Gap + Individual Jobdesk Code Columns */}
-                            {jobdesks.length > 0 && (
-                              <>
-                                <td
-                                  aria-hidden="true"
-                                  className="w-3.5 min-w-[14px] p-0 bg-slate-100/75 dark:bg-white/[0.03] border-x border-b border-slate-200/70 dark:border-white/10"
-                                />
-                                {jobdesks.map((jd) => {
-                                  const count = d.jobdeskCounts[jd.code] || 0;
-                                  return (
-                                    <td
-                                      key={`jd-c-${d.iso}-${jd.code}`}
-                                      className="py-2.5 px-2 text-center border-b border-slate-100 dark:border-white/5 font-mono"
-                                      title={count > 0 ? `${jd.code} (${jd.name}): ${count} personel` : undefined}
-                                    >
-                                      {count > 0 ? (
-                                        <span className={neutralCountBadgeClass}>
-                                          {count}
-                                        </span>
-                                      ) : (
-                                        <span className="text-slate-300/80 dark:text-slate-700 select-none">&middot;</span>
-                                      )}
-                                    </td>
-                                  );
-                                })}
-                              </>
-                            )}
+                            {/* 5. Individual Jobdesk Columns */}
+                            {jobdesks.length > 0 &&
+                              jobdesks.map((jd, idx) => {
+                                const count = d.jobdeskCounts[jd.code] || 0;
+                                return (
+                                  <td
+                                    key={`jd-c-${d.iso}-${jd.code}`}
+                                    className={`py-2.5 px-2 text-center border-b border-slate-100 dark:border-white/5 font-mono ${
+                                      idx === 0 ? 'border-l border-l-slate-200/80 dark:border-l-white/10' : ''
+                                    }`}
+                                    title={count > 0 ? `${jd.code} (${jd.name}): ${count} personel` : undefined}
+                                  >
+                                    {count > 0 ? (
+                                      <span className={plainCountClass}>{count}</span>
+                                    ) : (
+                                      <span className="text-slate-300/80 dark:text-slate-700 select-none">&middot;</span>
+                                    )}
+                                  </td>
+                                );
+                              })}
 
-                            {/* Separator Gap + Individual Agent Columns */}
-                            {hasAgents && (
-                              <>
-                                <td
-                                  aria-hidden="true"
-                                  className="w-3.5 min-w-[14px] p-0 bg-slate-100/75 dark:bg-white/[0.03] border-x border-b border-slate-200/70 dark:border-white/10"
-                                />
-                                {allAgents.map((agentName) => {
-                                  const count = d.agentCounts[agentName] || 0;
-                                  return (
-                                    <td
-                                      key={`ag-c-${d.iso}-${agentName}`}
-                                      className="py-2.5 px-2 text-center border-b border-slate-100 dark:border-white/5 font-mono"
-                                      title={count > 0 ? `${agentName}: ${count} personel` : undefined}
-                                    >
-                                      {count > 0 ? (
-                                        <span className={neutralCountBadgeClass}>
-                                          {count}
-                                        </span>
-                                      ) : (
-                                        <span className="text-slate-300/80 dark:text-slate-700 select-none">&middot;</span>
-                                      )}
-                                    </td>
-                                  );
-                                })}
-                              </>
-                            )}
+                            {/* 6. Individual Agent Columns */}
+                            {hasAgents &&
+                              allAgents.map((agentName, idx) => {
+                                const count = d.agentCounts[agentName] || 0;
+                                return (
+                                  <td
+                                    key={`ag-c-${d.iso}-${agentName}`}
+                                    className={`py-2.5 px-2 text-center border-b border-slate-100 dark:border-white/5 font-mono ${
+                                      idx === 0 ? 'border-l border-l-slate-200/80 dark:border-l-white/10' : ''
+                                    }`}
+                                    title={count > 0 ? `${agentName}: ${count} personel` : undefined}
+                                  >
+                                    {count > 0 ? (
+                                      <span className={plainCountClass}>{count}</span>
+                                    ) : (
+                                      <span className="text-slate-300/80 dark:text-slate-700 select-none">&middot;</span>
+                                    )}
+                                  </td>
+                                );
+                              })}
 
-                            {/* Separator Gap + Aksi */}
-                            <td
-                              aria-hidden="true"
-                              className="w-3.5 min-w-[14px] p-0 bg-slate-100/75 dark:bg-white/[0.03] border-x border-b border-slate-200/70 dark:border-white/10"
-                            />
-                            <td className="py-2.5 px-3 text-center border-b border-slate-100 dark:border-white/5">
+                            {/* 7. Aksi */}
+                            <td className="py-2.5 px-3 text-center border-l border-l-slate-200/80 dark:border-l-white/10 border-b border-slate-100 dark:border-white/5">
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1893,55 +1811,42 @@ export const Analytics: React.FC = () => {
                       <td className="py-3 px-3 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs">
                         {totalWorkingMonth}
                       </td>
-                      <td
-                        aria-hidden="true"
-                        className="w-3.5 min-w-[14px] p-0 sticky bottom-0 z-20 bg-slate-200/80 dark:bg-[#141417] border-x border-t-2 border-slate-200 dark:border-white/15"
-                      />
-                      {workingShiftsMaster.map((sh) => (
+                      <td className="py-3 px-3 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-l border-t-2 border-slate-200 dark:border-white/15 text-xs text-slate-600 dark:text-gray-300">
+                        {totalOffMonth}
+                      </td>
+                      {workingShiftsMaster.map((sh, idx) => (
                         <td
                           key={`sh-tot-${sh.code}`}
-                          className="py-3 px-2 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs text-[#0F172A] dark:text-white"
+                          className={`py-3 px-2 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs text-[#0F172A] dark:text-white ${
+                            idx === 0 ? 'border-l' : ''
+                          }`}
                         >
                           {shiftTotals[sh.code] || 0}
                         </td>
                       ))}
-                      {jobdesks.length > 0 && (
-                        <>
+                      {jobdesks.length > 0 &&
+                        jobdesks.map((jd, idx) => (
                           <td
-                            aria-hidden="true"
-                            className="w-3.5 min-w-[14px] p-0 sticky bottom-0 z-20 bg-slate-200/80 dark:bg-[#141417] border-x border-t-2 border-slate-200 dark:border-white/15"
-                          />
-                          {jobdesks.map((jd) => (
-                            <td
-                              key={`jd-tot-${jd.code}`}
-                              className="py-3 px-2 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs text-[#0F172A] dark:text-white"
-                            >
-                              {jobdeskTotals[jd.code] || 0}
-                            </td>
-                          ))}
-                        </>
-                      )}
-                      {hasAgents && (
-                        <>
+                            key={`jd-tot-${jd.code}`}
+                            className={`py-3 px-2 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs text-[#0F172A] dark:text-white ${
+                              idx === 0 ? 'border-l' : ''
+                            }`}
+                          >
+                            {jobdeskTotals[jd.code] || 0}
+                          </td>
+                        ))}
+                      {hasAgents &&
+                        allAgents.map((agentName, idx) => (
                           <td
-                            aria-hidden="true"
-                            className="w-3.5 min-w-[14px] p-0 sticky bottom-0 z-20 bg-slate-200/80 dark:bg-[#141417] border-x border-t-2 border-slate-200 dark:border-white/15"
-                          />
-                          {allAgents.map((agentName) => (
-                            <td
-                              key={`ag-tot-${agentName}`}
-                              className="py-3 px-2 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs text-[#0F172A] dark:text-white"
-                            >
-                              {agentTotals[agentName] || 0}
-                            </td>
-                          ))}
-                        </>
-                      )}
-                      <td
-                        aria-hidden="true"
-                        className="w-3.5 min-w-[14px] p-0 sticky bottom-0 z-20 bg-slate-200/80 dark:bg-[#141417] border-x border-t-2 border-slate-200 dark:border-white/15"
-                      />
-                      <td className="py-3 px-3 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-[10px] font-sans text-slate-400">
+                            key={`ag-tot-${agentName}`}
+                            className={`py-3 px-2 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs text-[#0F172A] dark:text-white ${
+                              idx === 0 ? 'border-l' : ''
+                            }`}
+                          >
+                            {agentTotals[agentName] || 0}
+                          </td>
+                        ))}
+                      <td className="py-3 px-3 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-l border-t-2 border-slate-200 dark:border-white/15 text-[10px] font-sans text-slate-400">
                         —
                       </td>
                     </tr>

@@ -45,12 +45,10 @@ export const AppLayout: React.FC = () => {
     if (p === '/reports') return 'Operational Reports';
     if (p === '/history') return 'Schedule History';
     if (p.includes('/employees')) return 'Employee Directory';
-    if (p.includes('/users')) return 'User Accounts';
-    if (p.includes('/shift-master')) return 'Schedule Master';
-    if (p.includes('/jobdesk-master')) return 'Jobdesk Master Catalog';
-    if (p.includes('/permissions')) return 'Role & Permissions';
+    if (p.includes('/users') || p.includes('/permissions')) return 'User & Role Accounts';
+    if (p.includes('/shift-master') || p.includes('/jobdesk-master')) return 'Schedule & Jobdesk Master';
     if (p.includes('/announcements')) return 'Announcements';
-    if (p.includes('/activity-logs')) return 'Activity Audit Trail';
+    if (p.includes('/logging') || p.includes('/activity-logs') || p.includes('/schedule-history')) return 'Logging';
     if (p.includes('/settings')) return 'Profile Settings';
     return 'Operations';
   };

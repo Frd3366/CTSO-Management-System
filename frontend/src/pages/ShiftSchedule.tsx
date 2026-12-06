@@ -992,7 +992,7 @@ export const ShiftSchedule: React.FC = () => {
             <table className="w-full text-left border-separate border-spacing-0 text-xs">
               <thead className="text-slate-700 dark:text-gray-300 font-bold">
                 <tr>
-                  <th className="py-3 px-4 min-w-[200px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white font-bold shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
+                  <th className="py-2 px-3 min-w-[148px] max-w-[168px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white font-bold shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
                     Karyawan CTSO ({filteredEmployees.length})
                   </th>
                   {monthlyDays.map((d) => {
@@ -1006,7 +1006,7 @@ export const ShiftSchedule: React.FC = () => {
                             handleOpenHolidayModal(d.iso);
                           }
                         }}
-                        className={`py-2 px-1.5 text-center min-w-[78px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
+                        className={`py-1.5 px-0.5 text-center min-w-[56px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
                           canManageSchedule ? 'cursor-pointer hover:opacity-95' : ''
                         } ${
                           d.isToday
@@ -1017,10 +1017,16 @@ export const ShiftSchedule: React.FC = () => {
                             ? 'bg-rose-50 dark:bg-[#2A161D] text-rose-800 dark:text-rose-300 border-x border-rose-200/80 dark:border-rose-900/40'
                             : 'bg-slate-50 dark:bg-[#1E1E22] hover:bg-slate-100 dark:hover:bg-[#26262B]'
                         }`}
-                        title={canManageSchedule ? 'Klik untuk atur / ubah Catatan Hari Besar' : undefined}
+                        title={
+                          holidayName
+                            ? `${d.dayNumber} ${d.monthName} • ${holidayName}`
+                            : canManageSchedule
+                            ? `${d.dayNumber} ${d.monthName} — Klik untuk atur Catatan Hari Besar`
+                            : `${d.dayNumber} ${d.monthName}`
+                        }
                       >
                         <div
-                          className={`text-[9px] uppercase font-bold ${
+                          className={`text-[8.5px] uppercase font-bold leading-none ${
                             isSunday || holidayName
                               ? 'text-rose-600 dark:text-rose-400 font-extrabold'
                               : 'text-slate-400 dark:text-gray-400'
@@ -1029,16 +1035,16 @@ export const ShiftSchedule: React.FC = () => {
                           {d.dayName}
                         </div>
                         <div
-                          className={`text-xs font-extrabold font-mono ${
+                          className={`text-[11px] font-black font-mono leading-tight mt-0.5 ${
                             isSunday || holidayName
                               ? 'text-rose-900 dark:text-rose-300'
                               : 'text-slate-900 dark:text-white'
                           }`}
                         >
-                          {d.dayNumber} {d.monthName}
+                          {d.dayNumber}
                         </div>
                         {holidayName && (
-                          <div className="mt-0.5 px-1 py-0.5 rounded text-[8px] font-bold bg-rose-600 text-white truncate max-w-[70px] mx-auto shadow-2xs">
+                          <div className="mt-0.5 px-1 py-0.2 rounded text-[7.5px] font-bold bg-rose-600 text-white truncate max-w-[50px] mx-auto shadow-2xs">
                             {holidayName}
                           </div>
                         )}
@@ -1050,9 +1056,9 @@ export const ShiftSchedule: React.FC = () => {
               <tbody>
                 {filteredEmployees.map((emp) => (
                   <tr key={emp.id} className="group hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
-                    <td className="py-1.5 px-3 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 font-bold text-slate-900 dark:text-white shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors">
-                      <div className="text-[11px] leading-tight">{emp.name}</div>
-                      <div className="text-[9.5px] text-slate-400 font-mono font-normal">{emp.employeeNo}</div>
+                    <td className="py-1 px-3 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 font-bold text-slate-900 dark:text-white shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors max-w-[168px]">
+                      <div className="text-[11px] leading-tight truncate">{emp.name}</div>
+                      <div className="text-[9px] text-slate-400 font-mono font-normal truncate">{emp.employeeNo}</div>
                     </td>
                     {monthlyDays.map((d) => {
                       const assignment = visibleSchedules.find(
@@ -1074,7 +1080,7 @@ export const ShiftSchedule: React.FC = () => {
                             if (assignment) handleOpenEdit(assignment);
                             else if (canManageSchedule) handleOpenAdd(emp.id, d.iso);
                           }}
-                          className={`relative py-1 px-1 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
+                          className={`relative py-0.5 px-0.5 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             d.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
                               : hasHoliday
@@ -1086,7 +1092,7 @@ export const ShiftSchedule: React.FC = () => {
                         >
                           {noteBadge && (
                             <span
-                              className={`absolute top-0.5 right-0.5 w-2 h-2 rounded-full z-[1] ${noteBadge.dotClass}`}
+                              className={`absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full z-[1] ${noteBadge.dotClass}`}
                               title={noteBadge.cleanText}
                               aria-label={noteBadge.cleanText}
                             />
@@ -1095,7 +1101,7 @@ export const ShiftSchedule: React.FC = () => {
                             isOffShiftCode(assignment.shiftCode, shifts) ? (
                               <div
                                 title={assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}
-                                className={`py-1 px-1.5 rounded-lg border-0 flex items-center justify-center text-center font-black text-[9px] tracking-tight uppercase transition-all ${
+                                className={`py-0.5 px-1 rounded-md border-0 flex items-center justify-center text-center font-black uppercase transition-all ${
                                   getShiftBadgeStyle(assignment.shiftCode).card
                                 } ${
                                   assignment.publicationStatus === 'Draft'
@@ -1103,14 +1109,14 @@ export const ShiftSchedule: React.FC = () => {
                                     : ''
                                 }`}
                               >
-                                <div className="font-mono font-black text-[8.5px] text-center w-full leading-tight truncate">
+                                <div className="font-mono font-black text-[8px] tracking-tighter text-center w-full leading-tight whitespace-nowrap truncate">
                                   {assignment.shiftCode === 'OFF' ? 'DAY OFF' : assignment.shiftCode}
                                 </div>
                               </div>
                             ) : (
                               <div
                                 title={`${assignment.shiftCode} (${getShiftHours(assignment.shiftCode)}) • ${assignment.location || 'Badung'}`}
-                                className={`py-1 px-1.5 rounded-lg border-0 flex items-center justify-center text-center transition-all ${
+                                className={`py-0.5 px-1 rounded-md border-0 flex items-center justify-center text-center transition-all ${
                                   getShiftBadgeStyle(assignment.shiftCode).card
                                 } ${
                                   assignment.publicationStatus === 'Draft'
@@ -1118,25 +1124,25 @@ export const ShiftSchedule: React.FC = () => {
                                     : ''
                                 }`}
                               >
-                                <div className="font-mono font-black text-[9.5px] text-center w-full uppercase tracking-tight leading-tight whitespace-nowrap truncate">
+                                <div className="font-mono font-black text-[8.5px] text-center w-full uppercase tracking-tight leading-tight whitespace-nowrap truncate">
                                   {assignment.shiftCode}
                                 </div>
                               </div>
                             )
                           ) : isSunday || hasHoliday ? (
                             <div
-                              className={`py-1 px-1.5 rounded-lg border-0 flex items-center justify-center text-center font-black text-[8.5px] tracking-tight uppercase transition-all opacity-90 ${
+                              className={`py-0.5 px-1 rounded-md border-0 flex items-center justify-center text-center font-black uppercase transition-all opacity-90 ${
                                 getShiftBadgeStyle('OFF').card
                               }`}
                               title={hasHoliday ? `Libur Nasional: ${holidays[d.iso]} (Klik untuk ubah)` : 'Hari Minggu — Weekly Day Off otomatis (Klik untuk ubah)'}
                             >
-                              <div className="font-mono font-black text-[8.5px] text-center w-full leading-tight">
+                              <div className="font-mono font-black text-[8px] tracking-tighter text-center w-full leading-tight whitespace-nowrap">
                                 DAY OFF
                               </div>
                             </div>
                           ) : (
                             <div
-                              className="w-5 h-5 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-[11px] flex items-center justify-center mx-auto transition-all"
+                              className="w-4 h-4 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-[10px] flex items-center justify-center mx-auto transition-all"
                               title="Tambah Shift"
                             >
                               +

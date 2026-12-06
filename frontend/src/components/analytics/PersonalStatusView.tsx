@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Calendar,
   CalendarOff,
@@ -7,7 +7,9 @@ import {
   MapPin,
   StickyNote,
   CheckCircle2,
-  Briefcase
+  Briefcase,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import {
   EmployeeItem,
@@ -99,6 +101,8 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
   const todayIso = getTodayIso();
   const todayDate = parseLocalDate(todayIso);
   const todayLabel = `${DAY_NAMES_FULL[todayDate.getDay()]}, ${formatDateDMY(todayIso)}`;
+  const [showFullMonthPage, setShowFullMonthPage] = useState(false);
+  const [fullMonthFilter, setFullMonthFilter] = useState<'all' | 'working'>('all');
 
   const employeeIdentifiers = useMemo(() => {
     const ids = new Set<string>();
@@ -257,6 +261,189 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
   }, [requests, employeeIdentifiers, employeeNameLower]);
 
   const cardPad = compact ? 'p-4' : 'p-5';
+
+  // Full 1-month daily rows (1..totalDays) for dedicated full-month table view
+  const fullMonthRows = useMemo(() => {
+    const byDate = new Map<string, ScheduleAssignment>();
+    visibleSchedules
+      .filter((s) => s.date >= monthRange.startIso && s.date <= monthRange.endIso)
+      .forEach((s) => byDate.set(s.date, s));
+
+    const rows: Array<{
+      iso: string;
+      dayNum: number;
+      dayShort: string;
+      isSunday: boolean;
+      holidayName?: string;
+      assignment?: ScheduleAssignment;
+      isOff: boolean;
+    }> = [];
+
+    for (let dayNum = 1; dayNum <= monthRange.totalDays; dayNum++) {
+      const iso = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+      const dObj = parseLocalDate(iso);
+      const assignment = byDate.get(iso);
+      const isOff = assignment ? isOffShiftCode(assignment.shiftCode, shifts) : false;
+      rows.push({
+        iso,
+        dayNum,
+        dayShort: DAY_NAMES_SHORT[dObj.getDay()],
+        isSunday: dObj.getDay() === 0,
+        holidayName: holidays[iso],
+        assignment,
+        isOff
+      });
+    }
+    return rows;
+  }, [visibleSchedules, monthRange, currentYear, currentMonth, shifts, holidays]);
+
+  if (showFullMonthPage) {
+    const displayedRows =
+      fullMonthFilter === 'working'
+        ? fullMonthRows.filter((r) => r.assignment && !r.isOff)
+        : fullMonthRows;
+
+    return (
+      <div className="space-y-4 animate-fade-in">
+        <div className={`bg-white dark:bg-[#18181A] ${cardPad} rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-4`}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowFullMonthPage(false)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 hover:bg-[#F9C900] hover:border-[#E5B800] hover:text-[#0F172A] text-slate-700 dark:text-gray-200 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Kembali</span>
+              </button>
+              <div>
+                <h2 className="text-sm font-black text-[#0F172A] dark:text-white">
+                  Daftar Tanggal Masuk — {monthName}
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-gray-400">
+                  {employee?.name || fallbackName || 'Karyawan'} • Full {monthRange.totalDays} Hari ({monthlyStats.workingDays.length} hari masuk)
+                </p>
+              </div>
+            </div>
+
+            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-[#222226] border border-slate-200/80 dark:border-white/10 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setFullMonthFilter('all')}
+                className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                  fullMonthFilter === 'all'
+                    ? 'bg-white dark:bg-[#18181A] text-[#0F172A] dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
+                }`}
+              >
+                Full 1 Bulan ({monthRange.totalDays})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFullMonthFilter('working')}
+                className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                  fullMonthFilter === 'working'
+                    ? 'bg-[#F9C900] text-[#0F172A] shadow-xs'
+                    : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
+                }`}
+              >
+                Hari Masuk ({monthlyStats.workingDays.length})
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto border border-slate-200/80 dark:border-white/10 rounded-xl">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#F8FAFC] dark:bg-[#202023] text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10">
+                <tr>
+                  <th className="py-2.5 px-3 whitespace-nowrap">Tanggal</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">Shift</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">Jobdesk</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">Agent</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                {displayedRows.map((row) => {
+                  const item = row.assignment;
+                  const isTodayRow = row.iso === todayIso;
+                  return (
+                    <tr
+                      key={row.iso}
+                      className={`transition-colors ${
+                        isTodayRow
+                          ? 'bg-[#F9C900]/10 dark:bg-[#F9C900]/10'
+                          : row.holidayName || row.isSunday
+                          ? 'bg-rose-50/30 dark:bg-rose-950/15'
+                          : 'hover:bg-slate-50 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="font-mono font-bold text-[#0F172A] dark:text-white flex items-center gap-1.5">
+                          <span>
+                            {formatDateDMY(row.iso)} ({row.dayShort})
+                          </span>
+                          {isTodayRow && (
+                            <span className="px-1.5 py-0.2 rounded text-[8.5px] font-black bg-[#F9C900] text-[#0F172A]">
+                              HARI INI
+                            </span>
+                          )}
+                        </div>
+                        {row.holidayName && (
+                          <span className="mt-0.5 inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-600 text-white">
+                            {row.holidayName}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {item ? (
+                          <span
+                            className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-md text-[10px] font-bold font-mono ${
+                              getShiftBadgeStyle(item.shiftCode).badge
+                            }`}
+                          >
+                            {item.shiftCode}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {item?.jobdeskCode && !row.isOff ? (
+                          <span
+                            className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-md text-[10px] font-extrabold font-mono ${
+                              getJobdeskBadgeStyle(item.jobdeskCode).badge
+                            }`}
+                          >
+                            {item.jobdeskCode}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {item?.agent && !row.isOff ? (
+                          <span
+                            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-black font-mono shadow-2xs ${
+                              getAgentPillStyle(item.agent).bg
+                            }`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${getAgentPillStyle(item.agent).dot}`} />
+                            <span>{item.agent}</span>
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -496,8 +683,18 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
 
           {/* Tabel Tanggal Masuk (Gaya Dashboard Personnel Roster Directory) */}
           <div className="pt-2 border-t border-slate-100 dark:border-white/10 flex-1 flex flex-col min-h-0">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mb-1.5">
-              Daftar Tanggal Masuk ({monthlyStats.workingDays.length})
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                Daftar Tanggal Masuk ({monthlyStats.workingDays.length})
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFullMonthPage(true)}
+                className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#8C6700] dark:text-[#F9C900] hover:underline cursor-pointer"
+              >
+                <span>Lihat Full 1 Bulan</span>
+                <ChevronRight className="w-3 h-3" />
+              </button>
             </div>
             <div className="max-h-64 overflow-auto border border-slate-200/80 dark:border-white/10 rounded-xl">
               <table className="w-full text-left text-xs">

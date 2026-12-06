@@ -24,14 +24,11 @@ const ShiftSchedule = lazyNamed(() => import('./pages/ShiftSchedule'), 'ShiftSch
 const JobdeskView = lazyNamed(() => import('./pages/JobdeskView'), 'JobdeskView');
 const AgentDashboard = lazyNamed(() => import('./pages/AgentDashboard'), 'AgentDashboard');
 const RequestsAndLeaves = lazyNamed(() => import('./pages/RequestsAndLeaves'), 'RequestsAndLeaves');
-const ShiftMaster = lazyNamed(() => import('./pages/ShiftMaster'), 'ShiftMaster');
-const JobdeskMaster = lazyNamed(() => import('./pages/JobdeskMaster'), 'JobdeskMaster');
+const ScheduleJobdeskMaster = lazyNamed(() => import('./pages/ScheduleJobdeskMaster'), 'ScheduleJobdeskMaster');
 const EmployeeManagement = lazyNamed(() => import('./pages/EmployeeManagement'), 'EmployeeManagement');
-const UserManagement = lazyNamed(() => import('./pages/UserManagement'), 'UserManagement');
-const RolePermission = lazyNamed(() => import('./pages/RolePermission'), 'RolePermission');
+const UserRoleAccounts = lazyNamed(() => import('./pages/UserRoleAccounts'), 'UserRoleAccounts');
 const AnnouncementManagement = lazyNamed(() => import('./pages/AnnouncementManagement'), 'AnnouncementManagement');
-const ActivityLogList = lazyNamed(() => import('./pages/ActivityLogList'), 'ActivityLogList');
-const ScheduleHistory = lazyNamed(() => import('./pages/ScheduleHistory'), 'ScheduleHistory');
+const Logging = lazyNamed(() => import('./pages/Logging'), 'Logging');
 const Reports = lazyNamed(() => import('./pages/Reports'), 'Reports');
 const Analytics = lazyNamed(() => import('./pages/Analytics'), 'Analytics');
 const SettingsProfile = lazyNamed(() => import('./pages/SettingsProfile'), 'SettingsProfile');
@@ -103,12 +100,12 @@ export const App: React.FC = () => {
                   {/* Management & Master Data with Role Gating */}
                   <Route path="management/employees" element={<EmployeeManagement />} />
                   
-                  {/* Restricted for Employee: User Accounts, Role Permissions, Activity Logs, Schedule History */}
+                  {/* Restricted for Employee: User & Role Accounts, Logging */}
                   <Route
                     path="management/users"
                     element={
                       <ProtectedRoute allowedRoles={['Admin']}>
-                        <UserManagement />
+                        <UserRoleAccounts />
                       </ProtectedRoute>
                     }
                   />
@@ -116,7 +113,7 @@ export const App: React.FC = () => {
                     path="management/shift-master"
                     element={
                       <ProtectedRoute allowedRoles={['Admin', 'SPV']}>
-                        <ShiftMaster />
+                        <ScheduleJobdeskMaster />
                       </ProtectedRoute>
                     }
                   />
@@ -124,7 +121,7 @@ export const App: React.FC = () => {
                     path="management/jobdesk-master"
                     element={
                       <ProtectedRoute allowedRoles={['Admin', 'SPV']}>
-                        <JobdeskMaster />
+                        <Navigate to="/management/shift-master?tab=jobdesk-master" replace />
                       </ProtectedRoute>
                     }
                   />
@@ -132,7 +129,7 @@ export const App: React.FC = () => {
                     path="management/permissions"
                     element={
                       <ProtectedRoute allowedRoles={['Admin']}>
-                        <RolePermission />
+                        <Navigate to="/management/users?tab=permissions" replace />
                       </ProtectedRoute>
                     }
                   />
@@ -145,10 +142,18 @@ export const App: React.FC = () => {
                     }
                   />
                   <Route
+                    path="management/logging"
+                    element={
+                      <ProtectedRoute allowedRoles={['Admin', 'SPV']}>
+                        <Logging />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
                     path="management/activity-logs"
                     element={
                       <ProtectedRoute allowedRoles={['Admin', 'SPV']}>
-                        <ActivityLogList />
+                        <Navigate to="/management/logging?tab=activity-logs" replace />
                       </ProtectedRoute>
                     }
                   />
@@ -156,7 +161,7 @@ export const App: React.FC = () => {
                     path="management/schedule-history"
                     element={
                       <ProtectedRoute allowedRoles={['Admin', 'SPV']}>
-                        <ScheduleHistory />
+                        <Navigate to="/management/logging?tab=schedule-history" replace />
                       </ProtectedRoute>
                     }
                   />
