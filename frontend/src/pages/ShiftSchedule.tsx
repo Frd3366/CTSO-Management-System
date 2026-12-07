@@ -440,7 +440,7 @@ export const ShiftSchedule: React.FC = () => {
       dates,
       bulkShiftCode,
       undefined,
-      isBulkOff ? undefined : 'Badung'
+      isBulkOff ? undefined : bulkLocation
     );
 
     if (res.count > 0) {
@@ -1491,58 +1491,91 @@ export const ShiftSchedule: React.FC = () => {
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">Kode Shift</label>
-            <select
-              value={bulkShiftCode}
-              onChange={(e) => setBulkShiftCode(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white"
-            >
-              {shifts.map((s) => (
-                <option key={s.id} value={s.code} className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </select>
-          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">Kode Shift</label>
+              <select
+                value={bulkShiftCode}
+                onChange={(e) => setBulkShiftCode(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white"
+              >
+                {shifts.map((s) => (
+                  <option key={s.id} value={s.code} className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">
-              Pilih Karyawan Target ({bulkEmployeeIds.length} dipilih)
-            </label>
-            <div className="max-h-40 overflow-y-auto border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-[#202023]/50 rounded-xl p-2 grid grid-cols-2 gap-1.5">
-              {employees
-                .filter((e) => e.status === 'active')
-                .sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }))
-                .map((e) => {
-                const isChecked = bulkEmployeeIds.includes(e.id);
-                return (
-                  <label
-                    key={e.id}
-                    className={`flex items-center gap-2 p-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
-                      isChecked
-                        ? 'bg-[#F9C900]/20 dark:bg-[#F9C900]/15 border border-[#F9C900]/40 font-semibold text-slate-900 dark:text-white'
-                        : 'hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-gray-300'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={(ev) => {
-                        if (ev.target.checked) {
-                          setBulkEmployeeIds((prev) => [...prev, e.id]);
-                        } else {
-                          setBulkEmployeeIds((prev) => prev.filter((id) => id !== e.id));
-                        }
-                      }}
-                      className="rounded text-[#F9C900] focus:ring-[#F9C900]"
-                    />
-                    <span className="truncate">{e.name}</span>
-                  </label>
-                );
-              })}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">
+                Hub / Branch
+              </label>
+              <select
+                value={bulkLocation}
+                onChange={(e) => setBulkLocation(e.target.value as WorkLocation)}
+                disabled={isOffShiftCode(bulkShiftCode, shifts)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <option value="Badung" className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">
+                  Badung
+                </option>
+                <option value="Denpasar" className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">
+                  Denpasar
+                </option>
+              </select>
             </div>
           </div>
+
+          {(() => {
+            const activeEmployeesSorted = employees
+              .filter((e) => e.status === 'active')
+              .sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }));
+            const allActiveIds = activeEmployeesSorted.map((e) => e.id);
+            const selectedValue =
+              bulkEmployeeIds.length === 0
+                ? ''
+                : bulkEmployeeIds.length === allActiveIds.length && allActiveIds.length > 1
+                ? '__ALL__'
+                : bulkEmployeeIds[0];
+
+            return (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">
+                  Pilih Karyawan
+                </label>
+                <select
+                  value={selectedValue}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (!val) {
+                      setBulkEmployeeIds([]);
+                    } else if (val === '__ALL__') {
+                      setBulkEmployeeIds(allActiveIds);
+                    } else {
+                      setBulkEmployeeIds([val]);
+                    }
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white"
+                  required
+                >
+                  <option value="" className="bg-white dark:bg-[#202023] text-slate-500 dark:text-gray-400">
+                    -- Pilih Karyawan --
+                  </option>
+                  {activeEmployeesSorted.length > 1 && (
+                    <option value="__ALL__" className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white font-bold">
+                      Semua Karyawan Aktif ({activeEmployeesSorted.length})
+                    </option>
+                  )}
+                  {activeEmployeesSorted.map((e) => (
+                    <option key={e.id} value={e.id} className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">
+                      {e.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            );
+          })()}
 
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
             <button
