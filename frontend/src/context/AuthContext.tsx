@@ -144,7 +144,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const STORAGE_KEY_PREFIX = 'ctso_cms_clean_v1_';
-const SESSION_DURATION_MS = 2 * 60 * 60 * 1000; // 2 Jam (7,200,000 ms)
+const SESSION_DURATION_MS = 24 * 60 * 60 * 1000; // 24 Jam (86,400,000 ms)
 
 // Purge any legacy demo cached state from browser localStorage
 if (typeof window !== 'undefined' && window.localStorage) {
@@ -213,7 +213,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     pendingSavesRef.current.set(key, { data, timer });
   }, []);
 
-  // State initialization: Check if active session exists and is still within 2 hours
+  // State initialization: Check if active session exists and is still within 24 hours
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     try {
       const savedUserStr = localStorage.getItem(STORAGE_KEY_PREFIX + 'user');
@@ -1100,7 +1100,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return true;
   }, [currentUser, addActivityLog]);
 
-  // Session 2-Hour Timeout Monitor (PRD Security Policy)
+  // Session 24-Hour Timeout Monitor (PRD Security Policy)
   useEffect(() => {
     if (!currentUser) return;
 

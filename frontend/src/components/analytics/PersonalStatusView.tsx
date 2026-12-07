@@ -448,7 +448,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
   return (
     <div className="space-y-4">
       {/* 1. STATUS HARI INI */}
-      <div className={`bg-white dark:bg-[#18181A] ${cardPad} rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5`}>
+      <div className={`bg-white dark:bg-[#18181A] ${cardPad} rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-2.5`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
@@ -459,7 +459,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 Status Penugasan Hari Ini
               </h2>
             </div>
-            <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5 font-mono">
+            <p className="text-xs text-slate-500 dark:text-gray-400 mt-2 font-mono leading-none">
               {todayLabel}
               {holidays[todayIso] ? ` • ${holidays[todayIso]}` : ''}
             </p>

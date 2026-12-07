@@ -2,6 +2,11 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
+  isScheduleActivityLog,
+  getActivityLogCategory,
+  getActivityCategoryLabel
+} from '../utils/logCategories';
+import {
   Search,
   ShieldCheck,
   Download,
@@ -13,7 +18,7 @@ import {
 const PAGE_SIZE = 100;
 const MAX_LOG_RETENTION = 1000;
 
-export const ActivityLogList: React.FC = () => {
+export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ headerTabs }) => {
   const { activityLogs, currentUser } = useAuth();
   const { showToast } = useToast();
 
@@ -22,9 +27,11 @@ export const ActivityLogList: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState('All');
   const [currentPage, setCurrentPage] = useState(1);
 
-  // PRD 11.1: Admin can see ALL logs; SPV sees team scope (100 rows/page, max 1000 retained)
+  // Activity Log: ONLY Account (login/logout/profile/user updates) & Management sidebar (Admin & SPV)
   const visibleLogs = useMemo(() => {
-    let list = activityLogs.slice(0, MAX_LOG_RETENTION);
+    let list = activityLogs
+      .filter((log) => !isScheduleActivityLog(log))
+      .slice(0, MAX_LOG_RETENTION);
 
     if (currentUser?.role === 'SPV') {
       const allowedTeamIds = ['team_core', 'team_fop'];
@@ -32,7 +39,7 @@ export const ActivityLogList: React.FC = () => {
     }
 
     return list.filter((log) => {
-      if (entityFilter !== 'All' && log.entityType !== entityFilter) return false;
+      if (entityFilter !== 'All' && getActivityLogCategory(log) !== entityFilter) return false;
       if (roleFilter !== 'All' && log.actorRole !== roleFilter) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -88,11 +95,12 @@ export const ActivityLogList: React.FC = () => {
       <div className="bg-white dark:bg-[#18181A] px-4 py-3.5 rounded-xl border border-slate-200/90 dark:border-white/10 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-black text-[#111111] dark:text-[#F2F4F7] tracking-tight">
-            Activity Logs
+            Activity Log
           </h1>
           <p className="text-[11px] text-[#647084] dark:text-gray-400 mt-0.5">
-            Permanent audit trail tracking user logins, data mutations, approvals, and administrative actions (100 baris/halaman, maks 1000 log).
+            Log aktivitas akun (login, logout, perbarui data) serta aksi Management sidebar untuk Admin & SPV (100 baris/halaman, maks 1000 log).
           </p>
+          {headerTabs}
         </div>
 
         <div className="flex items-center gap-2">
@@ -128,14 +136,12 @@ export const ActivityLogList: React.FC = () => {
             onChange={(e) => setEntityFilter(e.target.value)}
             className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-black/20"
           >
-            <option value="All">Semua Entitas</option>
-            <option value="auth">Autentikasi (Auth)</option>
-            <option value="schedule">Jadwal & Roster</option>
-            <option value="request">Request Shifting</option>
-            <option value="leave">Cuti / Izin</option>
-            <option value="employee">Karyawan</option>
-            <option value="permission">Permission</option>
-            <option value="announcement">Pengumuman</option>
+            <option value="All">Semua Kategori</option>
+            <option value="auth">Akun (Login / Logout / Profil)</option>
+            <option value="employee">Management: Employees</option>
+            <option value="master">Management: Schedule & Jobdesk Master</option>
+            <option value="permission">Management: Role & Permissions</option>
+            <option value="announcement">Management: Announcements</option>
             <option value="history">Penghapusan Histori</option>
           </select>
 
@@ -211,7 +217,7 @@ export const ActivityLogList: React.FC = () => {
                     </td>
                     <td className="py-1.5 px-3 whitespace-nowrap">
                       <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300">
-                        {log.entityType}
+                        {getActivityCategoryLabel(getActivityLogCategory(log))}
                       </span>
                     </td>
                     <td className="py-1.5 px-3 text-slate-700 dark:text-slate-300 text-[11px]">

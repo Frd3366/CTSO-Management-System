@@ -23,7 +23,7 @@ import {
   History
 } from 'lucide-react';
 
-export const RolePermission: React.FC = () => {
+export const RolePermission: React.FC<{ headerTabs?: React.ReactNode }> = ({ headerTabs }) => {
   const {
     spvPermissions,
     updateSpvPermissions,
@@ -102,6 +102,7 @@ export const RolePermission: React.FC = () => {
           <p className="text-xs text-[#647084] dark:text-gray-400 mt-1">
             Configure granular feature permissions, security rules, and team scopes for SPV and Employee roles.
           </p>
+          {headerTabs}
         </div>
 
         {isAdmin && (

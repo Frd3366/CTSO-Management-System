@@ -56,7 +56,7 @@ function formatRealTimeLastLogin(raw?: string, nowMs?: number): { primary: strin
   return { primary: `${formatted} WITA`, relative };
 }
 
-export const UserManagement: React.FC = () => {
+export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ headerTabs }) => {
   const { users: accounts, addUser, updateUser, deleteUser, employees, addEmployee, updateEmployee, currentUser } = useAuth();
   const { showToast } = useToast();
 
@@ -456,6 +456,7 @@ export const UserManagement: React.FC = () => {
           <p className="text-xs text-[#647084] dark:text-gray-400 mt-1">
             Kelola akun login sistem, perizinan hak akses (Admin, SPV, Employee), dan kredensial kata sandi.
           </p>
+          {headerTabs}
         </div>
 
         {isAdmin && (

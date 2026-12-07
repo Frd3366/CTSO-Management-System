@@ -15,7 +15,7 @@ import {
   AlertTriangle
 } from 'lucide-react';
 
-export const JobdeskMaster: React.FC = () => {
+export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ headerTabs }) => {
   const { jobdesks, addJobdesk, updateJobdesk, deleteJobdesk, currentUser } = useAuth();
   const { showToast } = useToast();
 
@@ -125,6 +125,7 @@ export const JobdeskMaster: React.FC = () => {
           <p className="text-xs text-[#647084] dark:text-gray-400 mt-1">
             Master task catalog for operational roles. Exactly one jobdesk per employee per working day.
           </p>
+          {headerTabs}
         </div>
 
         {isAdmin && (

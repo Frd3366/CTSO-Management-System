@@ -4,6 +4,8 @@ import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { getShiftBadgeStyle, getJobdeskBadgeStyle } from '../utils/codeStyles';
+import { isScheduleActivityLog } from '../utils/logCategories';
+import { ActivityLogItem, ScheduleHistoryItem } from '../types';
 import {
   FileSpreadsheet,
   Trash2,
@@ -24,13 +26,14 @@ import {
 const PAGE_SIZE = 100;
 const MAX_LOG_RETENTION = 1000;
 
-export const ScheduleHistory: React.FC = () => {
-  const { scheduleHistories, employees, currentUser, deleteScheduleHistories } = useAuth();
+export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ headerTabs }) => {
+  const { scheduleHistories, activityLogs, employees, currentUser, deleteScheduleHistories } = useAuth();
   const { showToast } = useToast();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [employeeFilter, setEmployeeFilter] = useState('All');
   const [actionFilter, setActionFilter] = useState('All');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'schedule' | 'request' | 'leave'>('all');
   const [currentPage, setCurrentPage] = useState(1);
 
   // Permanent Delete Modal State (Admin Only - PRD Section 11.3)
@@ -44,27 +47,119 @@ export const ScheduleHistory: React.FC = () => {
   // Permission check: Only Admin can access deletion (PRD 11.3)
   const isAdmin = currentUser?.role === 'Admin';
 
+  type UnifiedScheduleLogEntry =
+    | {
+        kind: 'history';
+        id: string;
+        category: 'schedule';
+        action: string;
+        timestamp: number;
+        history: ScheduleHistoryItem;
+      }
+    | {
+        kind: 'activity';
+        id: string;
+        category: 'schedule' | 'request' | 'leave';
+        action: string;
+        timestamp: number;
+        log: ActivityLogItem;
+      };
+
+  // Combine Schedule History snapshots + all Schedule/Request/Leave activity logs
+  const unifiedScheduleLogs = useMemo<UnifiedScheduleLogEntry[]>(() => {
+    const historyEntries: UnifiedScheduleLogEntry[] = scheduleHistories.map((h) => ({
+      kind: 'history',
+      id: `hist_${h.id}`,
+      category: 'schedule',
+      action: h.action,
+      timestamp: h.timestamp || 0,
+      history: h
+    }));
+
+    // Exclude individual CREATE/UPDATE/DELETE_ROSTER duplicates when scheduleHistories already stores the rich before->after snapshot
+    const duplicateRosterActions = new Set(['CREATE_ROSTER', 'UPDATE_ROSTER', 'DELETE_ROSTER']);
+    const hasHistorySnapshots = scheduleHistories.length > 0;
+
+    const activityEntries: UnifiedScheduleLogEntry[] = activityLogs
+      .filter((log) => {
+        if (!isScheduleActivityLog(log)) return false;
+        const act = (log.action || '').toUpperCase();
+        if (hasHistorySnapshots && duplicateRosterActions.has(act)) return false;
+        return true;
+      })
+      .map((log) => {
+        const act = (log.action || '').toUpperCase();
+        const cat: 'schedule' | 'request' | 'leave' =
+          act.includes('LEAVE') || log.entityType === 'leave'
+            ? 'leave'
+            : act.includes('REQUEST') || act.includes('REPLACEMENT') || log.entityType === 'request'
+            ? 'request'
+            : 'schedule';
+        return {
+          kind: 'activity',
+          id: `act_${log.id}`,
+          category: cat,
+          action: log.action,
+          timestamp: log.timestamp || 0,
+          log
+        };
+      });
+
+    return [...historyEntries, ...activityEntries]
+      .sort((a, b) => b.timestamp - a.timestamp)
+      .slice(0, MAX_LOG_RETENTION);
+  }, [scheduleHistories, activityLogs]);
+
   const filteredHistories = useMemo(() => {
-    return scheduleHistories
-      .slice(0, MAX_LOG_RETENTION)
-      .filter((h) => {
-        if (employeeFilter !== 'All' && h.employeeId !== employeeFilter) return false;
-        if (actionFilter !== 'All' && h.action !== actionFilter) return false;
+    const selectedEmpName =
+      employeeFilter !== 'All'
+        ? (employees.find((e) => e.id === employeeFilter)?.name || '').toLowerCase()
+        : '';
+
+    return unifiedScheduleLogs.filter((entry) => {
+      if (categoryFilter !== 'all' && entry.category !== categoryFilter) return false;
+      if (actionFilter !== 'All' && entry.action !== actionFilter) return false;
+
+      if (entry.kind === 'history') {
+        const h = entry.history;
+        if (employeeFilter !== 'All' && h.employeeId !== employeeFilter && h.employeeName.toLowerCase() !== selectedEmpName) {
+          return false;
+        }
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
           return (
             h.employeeName.toLowerCase().includes(q) ||
             h.changedByName.toLowerCase().includes(q) ||
-            h.workDate.includes(q)
+            h.workDate.includes(q) ||
+            h.action.toLowerCase().includes(q)
           );
         }
         return true;
-      });
-  }, [scheduleHistories, employeeFilter, actionFilter, searchQuery]);
+      }
+
+      const log = entry.log;
+      if (employeeFilter !== 'All' && selectedEmpName) {
+        const matchEmp =
+          log.actorName.toLowerCase().includes(selectedEmpName) ||
+          log.description.toLowerCase().includes(selectedEmpName);
+        if (!matchEmp) return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return (
+          log.actorName.toLowerCase().includes(q) ||
+          log.description.toLowerCase().includes(q) ||
+          log.action.toLowerCase().includes(q) ||
+          log.createdAt.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [unifiedScheduleLogs, categoryFilter, employeeFilter, actionFilter, searchQuery, employees]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [employeeFilter, actionFilter, searchQuery]);
+  }, [categoryFilter, employeeFilter, actionFilter, searchQuery]);
 
   const totalPages = Math.max(1, Math.ceil(filteredHistories.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -146,12 +241,13 @@ export const ScheduleHistory: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-black text-[#111111] dark:text-[#F2F4F7] tracking-tight">
-              Schedule History
+              Schedule Log
             </h1>
           </div>
           <p className="text-xs text-[#647084] dark:text-gray-400 mt-1">
-            Historical before/after snapshots of roster mutations, shift exchanges, and administrative revisions.
+            Semua log perubahan jadwal (roster, bulk deploy, publish, swap) serta pengajuan request shift dan cuti/izin.
           </p>
+          {headerTabs}
         </div>
 
         {isAdmin && (
@@ -172,6 +268,18 @@ export const ScheduleHistory: React.FC = () => {
       {/* Filter Strip */}
       <div className="bg-white dark:bg-[#18181A] p-3.5 rounded-xl border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
         <div className="flex flex-wrap items-center gap-2">
+          {/* Category Filter */}
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value as any)}
+            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-black/20"
+          >
+            <option value="all">Semua Kategori</option>
+            <option value="schedule">Jadwal / Roster</option>
+            <option value="request">Request Shift</option>
+            <option value="leave">Cuti & Izin</option>
+          </select>
+
           {/* Action Filter */}
           <select
             value={actionFilter}
@@ -184,6 +292,15 @@ export const ScheduleHistory: React.FC = () => {
             <option value="PUBLISH">PUBLISH</option>
             <option value="SWAP">SWAP</option>
             <option value="DELETE">DELETE</option>
+            <option value="CREATE_REQUEST">CREATE_REQUEST</option>
+            <option value="APPROVE_REQUEST">APPROVE_REQUEST</option>
+            <option value="REJECT_REQUEST">REJECT_REQUEST</option>
+            <option value="CANCEL_REQUEST">CANCEL_REQUEST</option>
+            <option value="DELETE_REQUEST">DELETE_REQUEST</option>
+            <option value="CREATE_LEAVE">CREATE_LEAVE</option>
+            <option value="APPROVE_LEAVE">APPROVE_LEAVE</option>
+            <option value="REJECT_LEAVE">REJECT_LEAVE</option>
+            <option value="DELETE_LEAVE">DELETE_LEAVE</option>
           </select>
 
           {/* Employee Filter */}
@@ -232,9 +349,49 @@ export const ScheduleHistory: React.FC = () => {
       ) : (
         <div className="space-y-3">
           <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/10 overflow-hidden shadow-2xs">
-            {paginatedHistories.map((h) => (
+            {paginatedHistories.map((entry) => {
+              if (entry.kind === 'activity') {
+                const log = entry.log;
+                const catLabel =
+                  entry.category === 'leave'
+                    ? 'Cuti & Izin'
+                    : entry.category === 'request'
+                    ? 'Request Shift'
+                    : 'Jadwal';
+                return (
+                  <div
+                    key={entry.id}
+                    className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0 flex-1">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-black border font-mono shrink-0 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-700/50">
+                        {log.action}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-gray-300 shrink-0">
+                        {catLabel}
+                      </span>
+                      <span className="text-slate-700 dark:text-slate-200 text-xs">
+                        {log.description}
+                      </span>
+                    </div>
+
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shrink-0">
+                      <User className="w-3 h-3 text-slate-400 dark:text-slate-500" />
+                      <span>
+                        <strong className="text-slate-700 dark:text-slate-300">{log.actorName}</strong>
+                        <span className="ml-1 text-[10px] text-slate-400">({log.actorRole})</span>
+                      </span>
+                      <span>&bull;</span>
+                      <span className="font-mono text-[10px]">{log.createdAt}</span>
+                    </div>
+                  </div>
+                );
+              }
+
+              const h = entry.history;
+              return (
             <div
-              key={h.id}
+              key={entry.id}
               className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs"
             >
               {/* Left & Center: Action, Employee, Date, and Inline Before -> After */}
@@ -318,7 +475,8 @@ export const ScheduleHistory: React.FC = () => {
                 <span className="font-mono text-[10px]">{h.changedAt}</span>
               </div>
             </div>
-          ))}
+              );
+            })}
           </div>
 
           {/* Pagination Bar (100 rows per page) */}

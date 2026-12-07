@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { ModernTimePicker } from '../components/common/ModernTimePicker';
 
-export const ShiftMaster: React.FC = () => {
+export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ headerTabs }) => {
   const { shifts, addShift, updateShift, deleteShift, currentUser } = useAuth();
   const { showToast } = useToast();
   const { theme } = useTheme();
@@ -149,6 +149,7 @@ export const ShiftMaster: React.FC = () => {
           <p className="text-xs text-[#647084] dark:text-gray-400 mt-1">
             Configure schedule codes, working hours, day offsets (+1 for overnight shift), color themes, and active status.
           </p>
+          {headerTabs}
         </div>
 
         {isAdmin && (
