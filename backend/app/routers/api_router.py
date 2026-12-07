@@ -96,6 +96,7 @@ def get_employees(db: Session = Depends(get_db)):
             "name": e.name,
             "nickname": e.nickname or "",
             "gender": e.gender or "male",
+            "religion": e.religion or "",
             "role": e.role,
             "level": e.level or "Junior",
             "status": e.status,
@@ -131,6 +132,7 @@ def create_employee(
     data["name"] = clean_name
     data["nickname"] = clean_nickname
     data["gender"] = (req.gender or "male").strip().lower() if req.gender else "male"
+    data["religion"] = (req.religion or "").strip() or None
     if clean_email:
         data["email"] = clean_email
     emp = EmployeeModel(**data)
@@ -430,6 +432,16 @@ def create_schedule(
     if is_off:
         payload["location"] = None
         payload["jobdesk_code"] = None
+        payload["agent"] = None
+
+    effective_jobdesk = (payload.get("jobdesk_code") or "").strip().upper()
+    if effective_jobdesk == "CT1":
+        if (payload.get("agent") or "").strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Aturan operasional: Jobdesk CT1 tidak dapat diberikan Agent."
+            )
+        payload["agent"] = None
 
     exist = None
     if payload.get("id"):
@@ -452,7 +464,7 @@ def create_schedule(
         exist.shift_code = req.shift_code
         exist.jobdesk_code = None if is_off else (req.jobdesk_code or None)
         exist.location = None if is_off else (req.location or None)
-        exist.agent = req.agent or None
+        exist.agent = None if (is_off or effective_jobdesk == "CT1") else (req.agent or None)
         exist.publication_status = req.publication_status or exist.publication_status
         if req.note is not None:
             exist.note = req.note
@@ -479,7 +491,7 @@ def create_schedule(
         exist.shift_code = req.shift_code
         exist.jobdesk_code = None if is_off else (req.jobdesk_code or None)
         exist.location = None if is_off else (req.location or None)
-        exist.agent = req.agent or None
+        exist.agent = None if (is_off or effective_jobdesk == "CT1") else (req.agent or None)
         exist.publication_status = req.publication_status or exist.publication_status
         if req.note is not None:
             exist.note = req.note
@@ -524,6 +536,15 @@ def update_schedule(
     if _is_off_shift_code(sched.shift_code, db):
         sched.location = None
         sched.jobdesk_code = None
+        sched.agent = None
+
+    if (sched.jobdesk_code or "").strip().upper() == "CT1":
+        if "agent" in data and (data.get("agent") or "").strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Aturan operasional: Jobdesk CT1 tidak dapat diberikan Agent."
+            )
+        sched.agent = None
 
     sched.updated_at = datetime.utcnow()
     db.commit()
@@ -996,6 +1017,7 @@ def pull_all_data(db: Session = Depends(get_db)):
             "name": e.name,
             "nickname": e.nickname or "",
             "gender": e.gender or "male",
+            "religion": e.religion or "",
             "role": e.role,
             "level": e.level or "Junior",
             "status": e.status,
@@ -1173,6 +1195,8 @@ def push_all_data(
                     exist.nickname = (emp_data.get("nickname") or "").strip() or None
                 if "gender" in emp_data and emp_data.get("gender"):
                     exist.gender = (emp_data.get("gender") or "male").strip().lower()
+                if "religion" in emp_data:
+                    exist.religion = (emp_data.get("religion") or "").strip() or None
                 exist.role = emp_data.get("role", exist.role)
                 if emp_data.get("level") is not None:
                     exist.level = emp_data.get("level")
@@ -1187,6 +1211,7 @@ def push_all_data(
                     name=emp_data.get("name", ""),
                     nickname=(emp_data.get("nickname") or "").strip() or None,
                     gender=(emp_data.get("gender") or "male").strip().lower(),
+                    religion=(emp_data.get("religion") or "").strip() or None,
                     role=emp_data.get("role", "Employee"),
                     level=emp_data.get("level", "Junior"),
                     status=emp_data.get("status", "active"),

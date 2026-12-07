@@ -35,6 +35,16 @@ const EMPLOYEE_LEVEL_OPTIONS = [
   'Intership'
 ] as const;
 
+const EMPLOYEE_RELIGION_OPTIONS = [
+  'Islam',
+  'Kristen Protestan',
+  'Katolik',
+  'Hindu',
+  'Buddha',
+  'Konghucu',
+  'Lainnya'
+] as const;
+
 export const EmployeeManagement: React.FC = () => {
   const { employees, teams, currentUser, addEmployee, updateEmployee, deleteEmployee, users, addUser, updateUser, deleteUser } = useAuth();
   const { showToast } = useToast();
@@ -57,6 +67,7 @@ export const EmployeeManagement: React.FC = () => {
   const [formName, setFormName] = useState('');
   const [formNickname, setFormNickname] = useState('');
   const [formGender, setFormGender] = useState<'male' | 'female'>('male');
+  const [formReligion, setFormReligion] = useState<string>('');
   const [formLevel, setFormLevel] = useState<string>('Junior');
   const [formEmail, setFormEmail] = useState('');
   const [formPhone, setFormPhone] = useState('');
@@ -77,7 +88,8 @@ export const EmployeeManagement: React.FC = () => {
         (e.nickname || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (e.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (e.employeeNo || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (e.level || '').toLowerCase().includes(searchTerm.toLowerCase());
+        (e.level || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (e.religion || '').toLowerCase().includes(searchTerm.toLowerCase());
       const matchStatus = statusFilter === 'All' || e.status === statusFilter;
       return matchSearch && matchStatus;
     });
@@ -94,6 +106,7 @@ export const EmployeeManagement: React.FC = () => {
     setFormName('');
     setFormNickname('');
     setFormGender('male');
+    setFormReligion('');
     setFormLevel('Junior');
     setFormEmail('');
     setFormPhone('');
@@ -115,6 +128,7 @@ export const EmployeeManagement: React.FC = () => {
     setFormName(emp.name);
     setFormNickname(emp.nickname || '');
     setFormGender(emp.gender === 'female' ? 'female' : 'male');
+    setFormReligion(emp.religion || '');
     const validLevel = EMPLOYEE_LEVEL_OPTIONS.includes(emp.level as any) ? emp.level : 'Junior';
     setFormLevel(validLevel);
     setFormEmail(emp.email);
@@ -223,6 +237,7 @@ export const EmployeeManagement: React.FC = () => {
         name: cleanName,
         nickname: cleanNickname,
         gender: formGender,
+        religion: formReligion,
         level: formLevel,
         email: cleanEmail,
         phone: formPhone,
@@ -257,6 +272,7 @@ export const EmployeeManagement: React.FC = () => {
         name: cleanName,
         nickname: cleanNickname,
         gender: formGender,
+        religion: formReligion,
         level: formLevel,
         email: cleanEmail,
         phone: formPhone,
@@ -418,6 +434,7 @@ export const EmployeeManagement: React.FC = () => {
                 <th className="py-3 px-4">Nama Lengkap</th>
                 <th className="py-3 px-4">Nama Panggilan</th>
                 <th className="py-3 px-4">Gender</th>
+                <th className="py-3 px-4">Agama</th>
                 <th className="py-3 px-4">Level</th>
                 <th className="py-3 px-4">Role Akun</th>
                 <th className="py-3 px-4">Kontak</th>
@@ -428,7 +445,7 @@ export const EmployeeManagement: React.FC = () => {
             <tbody className="divide-y divide-slate-100 dark:divide-white/5">
               {filteredEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan={isAdmin ? 9 : 8} className="py-8 text-center text-slate-400 dark:text-gray-500">
+                  <td colSpan={isAdmin ? 10 : 9} className="py-8 text-center text-slate-400 dark:text-gray-500">
                     Tidak ada karyawan yang sesuai filter.
                   </td>
                 </tr>
@@ -454,6 +471,9 @@ export const EmployeeManagement: React.FC = () => {
                       >
                         {emp.gender === 'female' ? 'Perempuan' : 'Laki-laki'}
                       </span>
+                    </td>
+                    <td className="py-3 px-4 text-slate-700 dark:text-gray-300 font-medium">
+                      {emp.religion?.trim() || <span className="text-slate-400 dark:text-gray-600">-</span>}
                     </td>
                     <td className="py-3 px-4 text-slate-700 dark:text-gray-300 font-medium">
                       {emp.level || 'Junior'}
@@ -563,7 +583,7 @@ export const EmployeeManagement: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Nama Panggilan</label>
               <input
@@ -583,6 +603,21 @@ export const EmployeeManagement: React.FC = () => {
               >
                 <option value="male">Laki-laki</option>
                 <option value="female">Perempuan</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Agama</label>
+              <select
+                value={formReligion}
+                onChange={(e) => setFormReligion(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#18181A] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:border-[#F9C900]"
+              >
+                <option value="">-- Pilih Agama --</option>
+                {EMPLOYEE_RELIGION_OPTIONS.map((rel) => (
+                  <option key={rel} value={rel}>
+                    {rel}
+                  </option>
+                ))}
               </select>
             </div>
             <div>

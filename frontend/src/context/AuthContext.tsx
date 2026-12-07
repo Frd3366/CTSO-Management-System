@@ -251,6 +251,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           nickname: emp.nickname || prev.nickname || '',
           phone: emp.phone && emp.phone !== '-' ? emp.phone : prev.phone || '-',
           gender: emp.gender || prev.gender || 'male',
+          religion: emp.religion ?? prev.religion ?? '',
           level: emp.level || prev.level || 'Junior'
         };
       } else {
@@ -472,6 +473,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     teamName: undefined,
                     nickname: se.nickname ?? localMatch?.nickname ?? '',
                     gender: se.gender || localMatch?.gender || 'male',
+                    religion: se.religion ?? localMatch?.religion ?? '',
                     level: se.level || localMatch?.level || 'Junior'
                   };
                 })
@@ -1366,12 +1368,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { success: false, error: validation.error };
       }
 
+      const isCt1Jobdesk = (normalizedJobdesk || '').trim().toUpperCase() === 'CT1';
+      if (isCt1Jobdesk && (assignment.agent || '').trim()) {
+        return {
+          success: false,
+          error: 'Aturan operasional: Jobdesk CT1 tidak dapat diberikan Agent.'
+        };
+      }
+
       const emp = employees.find((e) => e.id === assignment.employeeId);
       const newId = `sch_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
       const newRecord: ScheduleAssignment = {
         ...assignment,
         jobdeskCode: normalizedJobdesk,
         location: normalizedLocation,
+        agent: isCt1Jobdesk ? undefined : assignment.agent,
         publicationStatus: 'Published',
         id: newId,
         employeeName: emp?.name || assignment.employeeName,
@@ -1458,6 +1469,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       const location = isOff ? undefined : (updates.location !== undefined ? updates.location : current.location);
       const publicationStatus = updates.publicationStatus || current.publicationStatus;
+      const isCt1Jobdesk = (jobdeskCode || '').trim().toUpperCase() === 'CT1';
+
+      if (isCt1Jobdesk && 'agent' in updates && (updates.agent || '').trim()) {
+        return {
+          success: false,
+          error: 'Aturan operasional: Jobdesk CT1 tidak dapat diberikan Agent.'
+        };
+      }
+
+      const resolvedAgent =
+        isOff || isCt1Jobdesk
+          ? undefined
+          : 'agent' in updates
+            ? (updates.agent || undefined)
+            : current.agent;
 
       const validation = validateAssignment(empId, date, shiftCode, jobdeskCode, location, publicationStatus, id);
       if (!validation.valid) {
@@ -1487,7 +1513,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             shiftCode,
             jobdeskCode: afterSnapshot.jobdeskCode,
             location: afterSnapshot.location,
-            agent: 'agent' in updates ? (updates.agent || undefined) : s.agent,
+            agent: resolvedAgent,
             publicationStatus,
             updatedAt: getNowWITAString(),
             updatedBy: currentUser?.name
@@ -1510,7 +1536,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         shift_code: shiftCode,
         jobdesk_code: afterSnapshot.jobdeskCode || null,
         location: afterSnapshot.location || null,
-        agent: updates.agent !== undefined ? (updates.agent || null) : (current.agent || null),
+        agent: resolvedAgent || null,
         publication_status: publicationStatus,
         note: updates.note !== undefined ? (updates.note || null) : (current.note || null)
       }).catch((err) => {
@@ -2764,6 +2790,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             name: employee.name,
             nickname: employee.nickname?.trim() || null,
             gender: employee.gender || 'male',
+            religion: employee.religion?.trim() || null,
             role: employee.role,
             level: employee.level || 'Junior',
             status: employee.status || 'active',
@@ -2880,6 +2907,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             name: employee.name,
             ...(employee.nickname !== undefined ? { nickname: employee.nickname.trim() || null } : {}),
             ...(employee.gender !== undefined ? { gender: employee.gender } : {}),
+            ...(employee.religion !== undefined ? { religion: employee.religion.trim() || null } : {}),
             role: employee.role,
             level: employee.level,
             status: employee.status,

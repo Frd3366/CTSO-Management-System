@@ -90,6 +90,15 @@ export interface ScheduleAssignment {
   updatedBy?: string;
 }
 
+export type EmployeeReligion =
+  | 'Islam'
+  | 'Kristen Protestan'
+  | 'Katolik'
+  | 'Hindu'
+  | 'Buddha'
+  | 'Konghucu'
+  | 'Lainnya';
+
 // Employee Master (PRD Section 7.1)
 export interface EmployeeItem {
   id: string;
@@ -98,6 +107,7 @@ export interface EmployeeItem {
   name: string;
   nickname?: string;
   gender?: 'male' | 'female';
+  religion?: EmployeeReligion | string;
   level: string; // e.g. Lead Operations, Senior Specialist, Technician, NOC Engineer
   email: string;
   phone: string;

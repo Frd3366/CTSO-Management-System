@@ -13,6 +13,12 @@ import { getStoredHolidays, saveStoredHolidays, HolidayRecord } from '../utils/h
 import { parseLocalDate, formatLocalDateIso, getTodayIso, getWeekAheadIso, formatDateDMY } from '../utils/dateUtils';
 import { getScheduleNoteBadge } from '../utils/scheduleNote';
 import {
+  getFridayMiddayWarning,
+  isFridayDate,
+  isMiddayOrSiangShift,
+  isMuslimMaleEmployee
+} from '../utils/scheduleRules';
+import {
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
@@ -307,6 +313,7 @@ export const ShiftSchedule: React.FC = () => {
 
     const isOff = isOffShiftCode(formShiftCode, shifts);
     const existing = editingId ? schedules.find((s) => s.id === editingId) : null;
+    const fridayWarning = getFridayMiddayWarning(formDate, formShiftCode, emp, shifts);
 
     if (editingId) {
       const res = updateSchedule(editingId, {
@@ -326,7 +333,11 @@ export const ShiftSchedule: React.FC = () => {
         showToast(res.error || 'Gagal menyimpan perubahan.', 'error');
         return;
       }
-      showToast('Perubahan jadwal berhasil disimpan.', 'success');
+      if (fridayWarning) {
+        showToast(fridayWarning, 'warning');
+      } else {
+        showToast('Perubahan jadwal berhasil disimpan.', 'success');
+      }
     } else {
       const res = addSchedule({
         employeeId: emp.id,
@@ -343,7 +354,11 @@ export const ShiftSchedule: React.FC = () => {
         showToast(res.error || 'Validasi jadwal gagal.', 'error');
         return;
       }
-      showToast('Assignment jadwal baru berhasil ditambahkan.', 'success');
+      if (fridayWarning) {
+        showToast(fridayWarning, 'warning');
+      } else {
+        showToast('Assignment jadwal baru berhasil ditambahkan.', 'success');
+      }
     }
 
     setIsManualModalOpen(false);
@@ -435,6 +450,12 @@ export const ShiftSchedule: React.FC = () => {
     }
 
     const isBulkOff = isOffShiftCode(bulkShiftCode, shifts);
+    const hasBulkFriday = dates.some((d) => isFridayDate(d));
+    const bulkAffectedMuslimMales =
+      hasBulkFriday && isMiddayOrSiangShift(bulkShiftCode, shifts)
+        ? employees.filter((emp) => bulkEmployeeIds.includes(emp.id) && isMuslimMaleEmployee(emp))
+        : [];
+
     const res = bulkAssignSchedule(
       bulkEmployeeIds,
       dates,
@@ -444,7 +465,14 @@ export const ShiftSchedule: React.FC = () => {
     );
 
     if (res.count > 0) {
-      showToast(`Bulk Deploy berhasil menetapkan ${res.count} slot jadwal.`, 'success');
+      if (bulkAffectedMuslimMales.length > 0) {
+        showToast(
+          `Bulk Deploy menyimpan ${res.count} slot. Peringatan Hari Jumat: ${bulkAffectedMuslimMales.map((e) => e.name).join(', ')} (Muslim, Laki-laki) mendapat shift Siang / Midday di hari Jumat.`,
+          'warning'
+        );
+      } else {
+        showToast(`Bulk Deploy berhasil menetapkan ${res.count} slot jadwal.`, 'success');
+      }
       setIsBulkModalOpen(false);
     } else {
       showToast(res.errors[0] || 'Gagal menerapkan Bulk Deploy.', 'error');
@@ -677,6 +705,50 @@ export const ShiftSchedule: React.FC = () => {
         onToggle={toggleEmployeeSelection}
         onClear={clearEmployeeSelection}
       />
+
+      {/* Friday Midday / Siang Warning Banner for Muslim Male Employees */}
+      {(() => {
+        const activeDateSet = new Set<string>(
+          viewMode === 'daily'
+            ? [currentDateStr]
+            : viewMode === 'weekly'
+              ? weeklyDays.map((d) => d.iso)
+              : monthlyDays.map((d) => d.iso)
+        );
+        const conflicts = visibleSchedules
+          .filter((s) => activeDateSet.has(s.date))
+          .map((s) => {
+            const emp = employees.find(
+              (e) =>
+                e.id === s.employeeId ||
+                e.employeeNo === s.employeeId ||
+                e.employeeNo === s.employeeCode
+            );
+            const warn = getFridayMiddayWarning(s.date, s.shiftCode, emp, shifts);
+            return warn ? { schedule: s, emp, warn } : null;
+          })
+          .filter((x): x is { schedule: ScheduleAssignment; emp: any; warn: string } => Boolean(x));
+
+        if (conflicts.length === 0) return null;
+
+        return (
+          <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 rounded-2xl p-3.5 flex items-start gap-2.5 text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs leading-relaxed">
+              <div className="font-bold">
+                Peringatan Hari Jumat: Shift Siang / Midday tidak diperbolehkan untuk karyawan Muslim laki-laki ({conflicts.length} jadwal terdeteksi).
+              </div>
+              <div className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">
+                {conflicts
+                  .slice(0, 5)
+                  .map((c) => `${c.schedule.employeeName} (${formatDateDMY(c.schedule.date)} • ${c.schedule.shiftCode})`)
+                  .join(', ')}
+                {conflicts.length > 5 ? ` +${conflicts.length - 5} lainnya` : ''}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* VIEW 1: DAILY KANBAN VIEW (PRD Section 5.2) */}
       {viewMode === 'daily' && (() => {
@@ -1282,6 +1354,18 @@ export const ShiftSchedule: React.FC = () => {
             />
           </div>
 
+          {(() => {
+            const selectedEmp = employees.find((e) => e.id === formEmployeeId);
+            const fridayWarn = getFridayMiddayWarning(formDate, formShiftCode, selectedEmp, shifts);
+            if (!fridayWarn) return null;
+            return (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="font-semibold leading-relaxed">{fridayWarn}</div>
+              </div>
+            );
+          })()}
+
           <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-white/10">
             {editingId ? (
               <button
@@ -1573,6 +1657,24 @@ export const ShiftSchedule: React.FC = () => {
                     </option>
                   ))}
                 </select>
+              </div>
+            );
+          })()}
+
+          {(() => {
+            if (!bulkDaysOfWeek.includes(5) || !isMiddayOrSiangShift(bulkShiftCode, shifts) || bulkEmployeeIds.length === 0) {
+              return null;
+            }
+            const affected = employees.filter(
+              (emp) => bulkEmployeeIds.includes(emp.id) && isMuslimMaleEmployee(emp)
+            );
+            if (affected.length === 0) return null;
+            return (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="leading-relaxed">
+                  <span className="font-bold">Peringatan Hari Jumat:</span> Shift Siang / Midday tidak diperbolehkan untuk karyawan Muslim laki-laki di hari Jumat ({affected.map((e) => e.name).join(', ')}).
+                </div>
               </div>
             );
           })()}

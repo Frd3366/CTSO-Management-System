@@ -312,12 +312,20 @@ export const AgentDashboard: React.FC = () => {
     }
   };
 
+  const isEditingCt1 = (editingItem?.jobdeskCode || '').trim().toUpperCase() === 'CT1';
+
   const handleSaveAssignment = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingItem) return;
 
-    const assignedAgent = formAgent.trim() || undefined;
+    const isCt1 = (editingItem.jobdeskCode || '').trim().toUpperCase() === 'CT1';
+    const assignedAgent = isCt1 ? undefined : (formAgent.trim() || undefined);
     const trimmedNote = formNote.trim() || undefined;
+
+    if (isCt1 && formAgent.trim()) {
+      showToast('Aturan operasional: Jobdesk CT1 tidak dapat diberikan Agent.', 'error');
+      return;
+    }
 
     const res = updateSchedule(editingItem.id, {
       agent: assignedAgent,
@@ -978,12 +986,21 @@ export const AgentDashboard: React.FC = () => {
                 )}
               </div>
 
+              {isEditingCt1 && (
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/50 text-amber-900 dark:text-amber-200 text-[11px] font-semibold">
+                  Aturan operasional: Jobdesk <strong>CT1</strong> tidak dapat diberikan Agent.
+                </div>
+              )}
+
               <select
-                value={formAgent}
+                value={isEditingCt1 ? '' : formAgent}
                 onChange={(e) => setFormAgent(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:border-[#F9C900]"
+                disabled={isEditingCt1}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:border-[#F9C900] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <option value="">-- Tanpa Agent (Kosongkan) --</option>
+                <option value="">
+                  {isEditingCt1 ? '-- CT1 tidak dapat diberikan Agent --' : '-- Tanpa Agent (Kosongkan) --'}
+                </option>
                 {customAgents.map((ag) => (
                   <option key={ag} value={ag}>
                     {ag}
@@ -992,7 +1009,7 @@ export const AgentDashboard: React.FC = () => {
               </select>
 
               {/* Quick Select Chips */}
-              {customAgents.length > 0 && (
+              {!isEditingCt1 && customAgents.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {customAgents.map((ag) => {
                     const isSelected = formAgent === ag;

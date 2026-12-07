@@ -27,6 +27,7 @@ class EmployeeModel(Base):
     name = Column(String, nullable=False)
     nickname = Column(String, nullable=True)
     gender = Column(String, nullable=True, default="male")  # male, female
+    religion = Column(String, nullable=True)  # Islam, Kristen Protestan, Katolik, Hindu, Buddha, Konghucu, Lainnya
     role = Column(String, nullable=False, default="Employee")
     level = Column(String, nullable=True, default="Junior")
     status = Column(String, default="active")  # active, inactive

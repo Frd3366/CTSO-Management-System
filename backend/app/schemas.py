@@ -41,6 +41,7 @@ class EmployeeCreate(BaseModel):
     name: str
     nickname: Optional[str] = None
     gender: Optional[str] = "male"
+    religion: Optional[str] = None
     role: str = "Employee"
     level: Optional[str] = "Junior"
     status: str = "active"
@@ -53,6 +54,7 @@ class EmployeeUpdate(BaseModel):
     name: Optional[str] = None
     nickname: Optional[str] = None
     gender: Optional[str] = None
+    religion: Optional[str] = None
     role: Optional[str] = None
     level: Optional[str] = None
     status: Optional[str] = None
