@@ -25,6 +25,7 @@ class UserCreate(BaseModel):
     password: str
     role: str = "Employee"
     employee_id: Optional[str] = None
+    status: Optional[str] = None
 
 class UserUpdate(BaseModel):
     email: Optional[str] = None

@@ -13,6 +13,7 @@ import {
   Search,
   Filter,
   CheckCircle2,
+  Clock,
   Mail,
   User as UserIcon,
   Phone,
@@ -97,6 +98,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
 
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -151,24 +153,39 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
     return `CTSO-${String(employees.length + 101).padStart(4, '0')}`;
   };
 
-  const filteredAccounts = accounts.filter((a) => {
-    if (roleFilter !== 'All' && a.role !== roleFilter) return false;
-    const q = searchTerm.trim().toLowerCase();
-    if (q) {
-      const linked = findLinkedEmployee(a);
-      const displayEmpId = linked?.employeeNo || a.userId || a.employeeId || '';
-      return (
-        (a.name || '').toLowerCase().includes(q) ||
-        (a.email || '').toLowerCase().includes(q) ||
-        displayEmpId.toLowerCase().includes(q) ||
-        (a.userId || '').toLowerCase().includes(q) ||
-        (a.employeeId || '').toLowerCase().includes(q) ||
-        (linked?.nickname || '').toLowerCase().includes(q) ||
-        (a.role || '').toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  const pendingAccounts = accounts.filter((a) => a.status === 'pending');
+
+  const filteredAccounts = accounts
+    .filter((a) => {
+      if (roleFilter !== 'All' && a.role !== roleFilter) return false;
+      if (statusFilter !== 'All' && (a.status || 'active') !== statusFilter) return false;
+      const q = searchTerm.trim().toLowerCase();
+      if (q) {
+        const linked = findLinkedEmployee(a);
+        const displayEmpId = linked?.employeeNo || a.userId || a.employeeId || '';
+        return (
+          (a.name || '').toLowerCase().includes(q) ||
+          (a.email || '').toLowerCase().includes(q) ||
+          displayEmpId.toLowerCase().includes(q) ||
+          (a.userId || '').toLowerCase().includes(q) ||
+          (a.employeeId || '').toLowerCase().includes(q) ||
+          (linked?.nickname || '').toLowerCase().includes(q) ||
+          (a.role || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const aPending = a.status === 'pending' ? 0 : 1;
+      const bPending = b.status === 'pending' ? 0 : 1;
+      return aPending - bPending;
+    });
+
+  const handleApproveAccount = async (acc: User) => {
+    if (!isAdmin) return;
+    await updateUser(acc.id, { status: 'active' });
+    showToast(`Akun ${acc.name} berhasil di-ACC dan sekarang dapat login.`, 'success');
+  };
 
   const handleOpenAdd = () => {
     if (!isAdmin) {
@@ -236,7 +253,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
           phone: '-',
           defaultLocation: 'Badung',
           defaultJobdesk: undefined,
-          status: formStatus,
+          status: formStatus === 'active' ? 'active' : 'inactive',
           role: formRole,
           joinDate: new Date().toISOString().split('T')[0],
           avatarText: initials
@@ -355,16 +372,6 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
       role: editRole,
       status: editStatus
     });
-
-    if (linkedEmp) {
-      updateEmployee(linkedEmp.id, {
-        name: editName.trim(),
-        email: cleanEmail,
-        employeeNo: finalEmployeeId,
-        role: editRole,
-        status: editStatus
-      });
-    }
 
     showToast(`Role dan data akun ${editName} berhasil diperbarui (Role: ${editRole}).`, 'success');
     setIsEditModalOpen(false);
@@ -496,6 +503,19 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
             <option value="Employee">Employee</option>
           </select>
 
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A] focus:outline-none"
+          >
+            <option value="All">Semua Status</option>
+            <option value="pending">
+              Pending{pendingAccounts.length > 0 ? ` (${pendingAccounts.length})` : ''}
+            </option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -526,6 +546,24 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
         </div>
       </div>
 
+      {/* Pending Approval Alert */}
+      {pendingAccounts.length > 0 && (
+        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-start sm:items-center gap-2.5 text-amber-900 dark:text-amber-200">
+            <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+            <div className="text-xs leading-relaxed">
+              <span className="font-bold">
+                {pendingAccounts.length} akun baru menunggu persetujuan (ACC) Admin.
+              </span>{' '}
+              <span className="text-amber-800 dark:text-amber-300">
+                Akun yang belum di-ACC tidak dapat login ke sistem.
+                {isAdmin ? ' Klik tombol ACC pada baris akun di bawah untuk mengaktifkan.' : ''}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Account Table */}
       <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/90 dark:border-white/10 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
@@ -549,7 +587,14 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                 </tr>
               )}
               {filteredAccounts.map((acc) => (
-                <tr key={acc.id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
+                <tr
+                  key={acc.id}
+                  className={`transition-colors ${
+                    acc.status === 'pending'
+                      ? 'bg-amber-50/50 dark:bg-amber-950/15 hover:bg-amber-50 dark:hover:bg-amber-950/25'
+                      : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.03]'
+                  }`}
+                >
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-2.5">
                       <div className="w-7 h-7 rounded-lg bg-slate-900 text-[#F9C900] font-bold text-xs flex items-center justify-center">
@@ -601,15 +646,32 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                       className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                         acc.status === 'active'
                           ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40'
+                          : acc.status === 'pending'
+                          ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700/50'
                           : 'bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-gray-400 border border-slate-200 dark:border-white/10'
                       }`}
                     >
-                      {acc.status === 'active' ? 'Active' : 'Inactive'}
+                      {acc.status === 'active'
+                        ? 'Active'
+                        : acc.status === 'pending'
+                        ? 'Pending'
+                        : 'Inactive'}
                     </span>
                   </td>
                   {isAdmin && (
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {acc.status === 'pending' && (
+                          <button
+                            type="button"
+                            onClick={() => handleApproveAccount(acc)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer shadow-xs"
+                            title="Setujui (ACC) akun agar dapat login"
+                          >
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>ACC</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleOpenEditAccount(acc)}
@@ -815,6 +877,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white focus:outline-none focus:border-[#F9C900]"
               >
                 <option value="active">Active</option>
+                <option value="pending">Pending (Belum ACC)</option>
                 <option value="inactive">Inactive</option>
               </select>
             </div>
@@ -910,6 +973,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white focus:outline-none focus:border-[#F9C900]"
               >
                 <option value="active">Active</option>
+                <option value="pending">Pending (Belum ACC)</option>
                 <option value="inactive">Inactive</option>
               </select>
             </div>

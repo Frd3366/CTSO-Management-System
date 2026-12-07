@@ -779,6 +779,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             email: newUser.email,
             password: resolvedPassword,
             role: newUser.role,
+            status: newUser.status,
             employee_id: newUser.userId || newUser.employeeId
           }).then((res) => {
             const backendId = res.data?.user?.id;
@@ -834,9 +835,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const nextEmpEmail = updatedData.email?.trim().toLowerCase() || linkedEmp.email;
         const nextEmpRole = (updatedData.role || linkedEmp.role) as EmployeeItem['role'];
         const nextEmpStatus =
-          updatedData.status === 'active' || updatedData.status === 'inactive'
-            ? updatedData.status
-            : linkedEmp.status;
+          updatedData.status === 'active'
+            ? 'active'
+            : updatedData.status === 'inactive' || updatedData.status === 'pending'
+              ? 'inactive'
+              : linkedEmp.status;
         const nextEmpPhone = updatedData.phone !== undefined ? updatedData.phone : linkedEmp.phone;
         const nextAvatar = nextEmpName
           .split(' ')
@@ -952,7 +955,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }
       }
-      addActivityLog('UPDATE_USER', 'auth', `Data akun ID ${id} diperbarui`);
+      if (prevUser?.status === 'pending' && updatedData.status === 'active') {
+        addActivityLog(
+          'APPROVE_USER',
+          'auth',
+          `Akun ${prevUser.name} (${prevUser.email}) disetujui (ACC) oleh Admin dan kini aktif`
+        );
+      } else {
+        addActivityLog('UPDATE_USER', 'auth', `Data akun ID ${id} diperbarui`);
+      }
       return { success: true };
     },
     [users, employees, addActivityLog]
@@ -1046,7 +1057,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn('Backend register sync warning:', err);
       }
 
-      // Create employee item
+      // Create employee item (inactive until Admin ACC)
       const newEmp: EmployeeItem = {
         id: newEmpId,
         employeeNo: generatedEmpNo,
@@ -1056,14 +1067,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         phone: '-',
         defaultLocation: 'Badung',
         defaultJobdesk: undefined,
-        status: 'active',
+        status: 'inactive',
         role: role,
         joinDate: new Date().toISOString().split('T')[0],
         avatarText: initials
       };
       setEmployees((prev) => [newEmp, ...prev]);
 
-      // Create user
+      // Create user (pending Admin ACC before login is allowed)
       const newUser: User = {
         id: backendUserId || `usr_${Date.now()}`,
         userId: generatedEmpNo,
@@ -1071,7 +1082,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         name: cleanName,
         email: cleanEmail,
         role: role,
-        status: 'active',
+        status: 'pending',
         avatarText: initials,
         phone: '-',
         createdAt: new Date().toISOString(),
@@ -1081,10 +1092,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       setUsers((prev) => [newUser, ...prev]);
 
-      addActivityLog('REGISTER_USER', 'auth', `Pendaftaran mandiri: ${newUser.name} (${cleanEmail}) terdaftar sebagai ${role}`);
+      pushNotification(
+        'Pendaftaran Akun Baru (Menunggu ACC)',
+        `${newUser.name} (${cleanEmail}) telah mendaftar dan menunggu persetujuan Admin untuk aktivasi login.`,
+        'system',
+        'Admin',
+        undefined,
+        '/users'
+      );
+
+      addActivityLog(
+        'REGISTER_USER',
+        'auth',
+        `Pendaftaran mandiri: ${newUser.name} (${cleanEmail}) terdaftar sebagai ${role} (menunggu ACC Admin)`
+      );
       return { success: true, user: newUser };
     },
-    [users, employees, addActivityLog]
+    [users, employees, addActivityLog, pushNotification]
   );
 
   const logout = useCallback(async () => {
@@ -1223,6 +1247,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return {
           success: false,
           error: 'Username / Email atau Kata Sandi salah. Akun tidak ditemukan.'
+        };
+      }
+
+      if (matchedUser.status === 'pending') {
+        return {
+          success: false,
+          error: 'Akun Anda sedang menunggu persetujuan (ACC) dari Admin. Silakan hubungi Admin untuk aktivasi.'
         };
       }
 
@@ -2807,7 +2838,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               name: nextEmpName || u.name,
               email: nextEmpEmail || u.email,
               role: (nextEmpRole as User['role']) || u.role,
-              status: (nextEmpStatus as User['status']) || u.status,
+              status:
+                u.status === 'pending' && nextEmpStatus === 'inactive'
+                  ? 'pending'
+                  : (nextEmpStatus as User['status']) || u.status,
               phone: nextEmpPhone !== undefined ? nextEmpPhone : u.phone,
               avatarText: nextAvatar || u.avatarText
             };
@@ -2829,7 +2863,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             name: nextEmpName || prev.name,
             email: nextEmpEmail || prev.email,
             role: (nextEmpRole as User['role']) || prev.role,
-            status: (nextEmpStatus as User['status']) || prev.status,
+            status:
+              prev.status === 'pending' && nextEmpStatus === 'inactive'
+                ? 'pending'
+                : (nextEmpStatus as User['status']) || prev.status,
             phone: nextEmpPhone !== undefined ? nextEmpPhone : prev.phone,
             avatarText: nextAvatar || prev.avatarText
           };

@@ -14,6 +14,7 @@ class UserModel(Base):
     name = Column(String, nullable=False)
     password_hash = Column(String, nullable=False)
     role = Column(String, nullable=False, default="Employee")  # Admin, SPV, Employee
+    status = Column(String, nullable=False, default="active")  # active, pending, inactive
     employee_id = Column(String, nullable=True)
     last_login = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)

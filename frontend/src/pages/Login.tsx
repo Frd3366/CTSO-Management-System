@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Mail, Lock, ArrowLeft, ArrowRight, UserPlus, LogIn, User as UserIcon, Eye, EyeOff, AlertCircle, X } from 'lucide-react';
+import { Mail, Lock, ArrowLeft, ArrowRight, UserPlus, LogIn, User as UserIcon, Eye, EyeOff, AlertCircle, CheckCircle2, X } from 'lucide-react';
 import cmsLogo from '../assets/cms-logo.jpeg';
 import cloudBg from '../assets/cloud-bg.jpg';
 
@@ -49,6 +49,7 @@ export const Login: React.FC = () => {
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
   const [registerError, setRegisterError] = useState<string | null>(null);
+  const [registerSuccess, setRegisterSuccess] = useState<string | null>(null);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,8 +99,13 @@ export const Login: React.FC = () => {
       const result = await register(regName, regEmail, regPassword, 'Employee');
       if (result.success) {
         setUsername(regEmail.trim().toLowerCase());
-        setPassword(regPassword);
+        setPassword('');
+        setRegName('');
+        setRegEmail('');
+        setRegPassword('');
+        setRegConfirmPassword('');
         setLoginError(null);
+        setRegisterSuccess('Pendaftaran berhasil! Akun Anda sedang menunggu persetujuan (ACC) dari Admin sebelum dapat login.');
         setActiveTab('login');
       } else {
         setRegisterError(result.error || 'Pendaftaran gagal.');
@@ -177,6 +183,26 @@ export const Login: React.FC = () => {
           {activeTab === 'login' ? (
             /* LOGIN FORM */
             <form onSubmit={handleLoginSubmit} className="space-y-4">
+              {registerSuccess && (
+                <div
+                  role="status"
+                  className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start gap-2.5 animate-fade-in"
+                >
+                  <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="flex-1 font-semibold leading-relaxed">
+                    {registerSuccess}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Tutup pesan info"
+                    onClick={() => setRegisterSuccess(null)}
+                    className="p-0.5 text-amber-600 hover:text-amber-900 rounded-md"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+
               {loginError && (
                 <div
                   role="alert"

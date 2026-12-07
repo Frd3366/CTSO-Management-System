@@ -1,6 +1,6 @@
 export type UserRole = 'Admin' | 'SPV' | 'Employee' | 'Administrator' | 'Operator';
 
-export type UserStatus = 'active' | 'inactive' | 'suspended';
+export type UserStatus = 'active' | 'inactive' | 'suspended' | 'pending';
 
 export type WorkLocation = 'Badung' | 'Denpasar';
 

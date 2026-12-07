@@ -983,7 +983,7 @@ def pull_all_data(db: Session = Depends(get_db)):
             "name": u.name,
             "role": u.role,
             "employeeId": u.employee_id,
-            "status": "active",
+            "status": getattr(u, "status", None) or "active",
             "lastLogin": u.last_login.isoformat() + "Z" if u.last_login else None,
             "createdAt": u.created_at.isoformat() if u.created_at else None
         }

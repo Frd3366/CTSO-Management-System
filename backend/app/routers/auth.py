@@ -60,6 +60,18 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
             detail="Email / Username atau password salah."
         )
 
+    user_status = (getattr(user, "status", None) or "active").strip().lower()
+    if user_status == "pending":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Akun Anda sedang menunggu persetujuan (ACC) dari Admin. Silakan hubungi Admin untuk aktivasi."
+        )
+    if user_status != "active":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Akun Anda saat ini tidak aktif. Silakan hubungi Admin."
+        )
+
     # Record real-time login timestamp
     user.last_login = datetime.utcnow()
     db.commit()
@@ -80,6 +92,7 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
             "email": user.email,
             "name": user.name,
             "role": user.role,
+            "status": user.status or "active",
             "employeeId": user.employee_id,
             "lastLogin": user.last_login.isoformat() + "Z" if user.last_login else None
         }
@@ -94,6 +107,7 @@ def get_users(db: Session = Depends(get_db), current_user: UserModel = Depends(g
             "email": u.email,
             "name": u.name,
             "role": u.role,
+            "status": getattr(u, "status", None) or "active",
             "employeeId": u.employee_id,
             "lastLogin": u.last_login.isoformat() + "Z" if u.last_login else None,
             "createdAt": u.created_at.isoformat() if u.created_at else None
@@ -136,7 +150,7 @@ def register(req: UserCreate, db: Session = Depends(get_db)):
         name=clean_name,
         role=safe_role,
         level=safe_level,
-        status="active",
+        status="inactive",
         default_location="Badung",
         email=clean_email
     )
@@ -149,27 +163,23 @@ def register(req: UserCreate, db: Session = Depends(get_db)):
         name=clean_name,
         password_hash=get_password_hash(req.password),
         role=safe_role,
+        status="pending",
         employee_id=emp.employee_no
     )
     db.add(user)
     db.commit()
     db.refresh(user)
 
-    token = create_access_token({
-        "sub": user.id,
-        "email": user.email,
-        "role": user.role,
-        "name": user.name
-    })
-
     return {
-        "access_token": token,
-        "token_type": "bearer",
+        "success": True,
+        "pendingApproval": True,
+        "message": "Pendaftaran berhasil! Akun Anda menunggu persetujuan (ACC) dari Admin sebelum dapat login.",
         "user": {
             "id": user.id,
             "email": user.email,
             "name": user.name,
             "role": user.role,
+            "status": user.status,
             "employeeId": user.employee_id
         }
     }
@@ -203,6 +213,8 @@ def create_user_by_admin(
         existing.name = clean_name
         existing.email = clean_email
         existing.role = requested_role or existing.role
+        if req.status in ("active", "inactive", "pending"):
+            existing.status = req.status
         if clean_emp_id:
             existing.employee_id = clean_emp_id
         if req.password:
@@ -225,11 +237,14 @@ def create_user_by_admin(
     if not req.password or len(req.password) < 8:
         raise HTTPException(status_code=400, detail="Kata sandi minimal 8 karakter.")
 
+    resolved_status = req.status if req.status in ("active", "inactive", "pending") else "active"
+
     user = UserModel(
         email=clean_email,
         name=clean_name,
         password_hash=get_password_hash(req.password),
         role=requested_role,
+        status=resolved_status,
         employee_id=clean_emp_id or None
     )
     db.add(user)
@@ -243,6 +258,7 @@ def create_user_by_admin(
             "email": user.email,
             "name": user.name,
             "role": user.role,
+            "status": user.status or "active",
             "employeeId": user.employee_id
         }
     }
@@ -283,6 +299,8 @@ def update_user_by_admin(
         user.name = clean_name
     if req.role in ("Admin", "SPV", "Employee"):
         user.role = req.role
+    if req.status in ("active", "inactive", "pending"):
+        user.status = req.status
     if clean_emp_id:
         user.employee_id = clean_emp_id
 
@@ -314,8 +332,8 @@ def update_user_by_admin(
                 linked_emp.employee_no = clean_emp_id
         if req.role in ("Admin", "SPV", "Employee"):
             linked_emp.role = req.role
-        if req.status in ("active", "inactive"):
-            linked_emp.status = req.status
+        if req.status in ("active", "inactive", "pending"):
+            linked_emp.status = "active" if req.status == "active" else "inactive"
         if req.phone is not None:
             linked_emp.phone = req.phone
 
@@ -328,6 +346,7 @@ def update_user_by_admin(
             "email": user.email,
             "name": user.name,
             "role": user.role,
+            "status": user.status or "active",
             "employeeId": user.employee_id
         }
     }
