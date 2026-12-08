@@ -25,7 +25,10 @@ export const apiClient = {
       return _healthCache.ok;
     }
     try {
-      const res = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(2000) });
+      const res = await fetch(`${API_BASE}/health`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(2000)
+      });
       if (!res.ok) {
         _healthCache = { ok: false, checkedAt: Date.now() };
         return false;
@@ -48,6 +51,7 @@ export const apiClient = {
   async get<T>(endpoint: string, fallback: T): Promise<T> {
     try {
       const res = await fetch(`${API_BASE}${endpoint}`, {
+        cache: 'no-store',
         headers: getAuthHeaders()
       });
       if (!res.ok) return fallback;
