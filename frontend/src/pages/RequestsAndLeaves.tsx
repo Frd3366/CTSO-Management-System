@@ -6,6 +6,7 @@ import { apiClient } from '../api/client';
 import { RosterChangeRequest, LeaveRecord, RequestType, LeaveType } from '../types';
 import { getShiftBadgeStyle, getJobdeskBadgeStyle } from '../utils/codeStyles';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
+import { getTodayIso } from '../utils/dateUtils';
 import {
   getTelegramConfig,
   saveTelegramConfig,
@@ -81,9 +82,9 @@ export const RequestsAndLeaves: React.FC = () => {
 
   // Shift Request Form State (Location change removed as requested)
   const [newShiftReqType, setNewShiftReqType] = useState<RequestType>('Shift Exchange');
-  const [shiftDate, setShiftDate] = useState('2026-11-16');
+  const [shiftDate, setShiftDate] = useState(() => getTodayIso());
   const [isCrossDaySwap, setIsCrossDaySwap] = useState(false);
-  const [swapDate, setSwapDate] = useState('2026-11-17');
+  const [swapDate, setSwapDate] = useState(() => getTodayIso());
   const [targetEmployeeId, setTargetEmployeeId] = useState('');
   const [requestedShift, setRequestedShift] = useState('Pagi 8');
   const [requestedJobdesk, setRequestedJobdesk] = useState('CT2');
@@ -91,8 +92,8 @@ export const RequestsAndLeaves: React.FC = () => {
 
   // Leave Request Form State (Cuti, Izin Sakit, Izin Khusus)
   const [newLeaveType, setNewLeaveType] = useState<LeaveType>('Cuti Tahunan');
-  const [leaveStartDate, setLeaveStartDate] = useState('2026-11-17');
-  const [leaveEndDate, setLeaveEndDate] = useState('2026-11-18');
+  const [leaveStartDate, setLeaveStartDate] = useState(() => getTodayIso());
+  const [leaveEndDate, setLeaveEndDate] = useState(() => getTodayIso());
   const [leaveReason, setLeaveReason] = useState('');
 
   // Telegram Notification Modal & Config State
@@ -236,7 +237,7 @@ export const RequestsAndLeaves: React.FC = () => {
     }
     setIsTestingTelegram(true);
     try {
-      const todayIso = new Date().toISOString().split('T')[0];
+      const todayIso = getTodayIso();
       const res = await sendTelegramAlert(
         {
           nama: currentUser?.name || 'I Putu Wijaya',

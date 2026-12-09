@@ -38,6 +38,10 @@ import {
   getTodayIso,
   formatDateDMY
 } from '../utils/dateUtils';
+import {
+  getShiftOperationalRank,
+  sortShiftsByOperationalOrder
+} from '../utils/scheduleRules';
 import { WorkLocation } from '../types';
 
 interface EmployeeComboChartProps {
@@ -744,8 +748,8 @@ export const Analytics: React.FC = () => {
   // Role Gate: Only Admin & SPV can access Analytics
   const canAccess = currentUser?.role === 'Admin' || currentUser?.role === 'SPV';
 
-  // Active Tab: 'employee' | 'shifting'
-  const [activeTab, setActiveTab] = useState<'employee' | 'shifting'>('employee');
+  // Active Tab: 'employee' | 'shifting' | 'summary'
+  const [activeTab, setActiveTab] = useState<'employee' | 'shifting' | 'summary'>('employee');
 
   // Month Anchor (Default to current month)
   const [currentDateStr, setCurrentDateStr] = useState<string>(() => getTodayIso());
@@ -754,7 +758,6 @@ export const Analytics: React.FC = () => {
   // Filters
   const [locationFilter, setLocationFilter] = useState<'All' | WorkLocation>('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showOnlyActiveDays, setShowOnlyActiveDays] = useState(false);
 
   // Selected Employee Modal Detail
   const [selectedEmpModal, setSelectedEmpModal] = useState<any | null>(null);
@@ -1277,7 +1280,8 @@ export const Analytics: React.FC = () => {
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: 'employee' as const, label: 'Karyawan', icon: Users },
-            { id: 'shifting' as const, label: 'Shifting Harian', icon: Clock }
+            { id: 'shifting' as const, label: 'Shifting Harian', icon: Clock },
+            { id: 'summary' as const, label: 'Summary', icon: BarChart3 }
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -1317,7 +1321,9 @@ export const Analytics: React.FC = () => {
       {/* TAB 1: EMPLOYEE CARD VIEW (Per Employee)                 */}
       {/* ======================================================== */}
       {activeTab === 'employee' && (() => {
-        const workingShiftsMaster = shifts.filter((s) => !s.isOff && !isOffShiftCode(s.code, shifts));
+        const workingShiftsMaster = sortShiftsByOperationalOrder(
+          shifts.filter((s) => !s.isOff && !isOffShiftCode(s.code, shifts))
+        );
         return (
           <div className="space-y-4">
             {employeeAnalysisData.length === 0 ? (
@@ -1424,434 +1430,461 @@ export const Analytics: React.FC = () => {
       {/* TAB 2: DAILY SHIFTING ANALYSIS VIEW                     */}
       {/* ======================================================== */}
       {activeTab === 'shifting' && (() => {
-        const workingShiftsMaster = shifts.filter((s) => !s.isOff && !isOffShiftCode(s.code, shifts));
+        const workingShiftsMaster = sortShiftsByOperationalOrder(
+          shifts.filter((s) => !s.isOff && !isOffShiftCode(s.code, shifts))
+        );
         const hasAgents = allAgents.length > 0;
-        const activeDaysList = dailyShiftingData.filter((d) => d.totalWorking > 0 || d.totalOff > 0);
-        const visibleDays = showOnlyActiveDays ? activeDaysList : dailyShiftingData;
-        const totalWorkingMonth = dailyShiftingData.reduce((sum, d) => sum + d.totalWorking, 0);
-        const totalOffMonth = dailyShiftingData.reduce((sum, d) => sum + d.totalOff, 0);
-        const maxDailyWorking = Math.max(1, ...dailyShiftingData.map((d) => d.totalWorking));
-
-        const shiftTotals: Record<string, number> = {};
-        workingShiftsMaster.forEach((sh) => {
-          shiftTotals[sh.code] = dailyShiftingData.reduce((s, d) => s + (d.shiftCounts[sh.code] || 0), 0);
-        });
-        const jobdeskTotals: Record<string, number> = {};
-        jobdesks.forEach((jd) => {
-          jobdeskTotals[jd.code] = dailyShiftingData.reduce((s, d) => s + (d.jobdeskCounts[jd.code] || 0), 0);
-        });
-        const agentTotals: Record<string, number> = {};
-        allAgents.forEach((ag) => {
-          agentTotals[ag] = dailyShiftingData.reduce((s, d) => s + (d.agentCounts[ag] || 0), 0);
-        });
-
-        const plainCountClass = 'text-xs font-black font-mono text-[#0F172A] dark:text-white';
+        const visibleDays = dailyShiftingData;
 
         return (
           <div className="space-y-4">
-            {/* Matrix Card */}
-            <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-black text-[#0F172A] dark:text-white tracking-tight">
-                    Distribusi Shifting Harian — {monthName}
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
-                    Klik baris mana saja untuk melihat rincian personel pada tanggal tersebut.
-                  </p>
-                </div>
+            {/* Modern Daily Shift Cards Grid */}
+            {visibleDays.length === 0 ? (
+              <div className="bg-white dark:bg-[#18181A] p-12 rounded-2xl border border-slate-200/80 dark:border-white/10 text-center text-xs text-slate-400 italic shadow-xs">
+                Belum ada jadwal aktif pada bulan ini.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                {visibleDays.map((d) => {
+                  const isEmptyDay = d.totalWorking === 0 && d.totalOff === 0;
+                  const activeJobdesks = jobdesks.filter((jd) => (d.jobdeskCounts[jd.code] || 0) > 0);
+                  const activeAgents = hasAgents
+                    ? allAgents.filter((ag) => (d.agentCounts[ag] || 0) > 0)
+                    : [];
 
-                {/* Quick Filter Toggle */}
-                <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-[#222226] border border-slate-200/80 dark:border-white/10 self-start sm:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => setShowOnlyActiveDays(false)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                      !showOnlyActiveDays
-                        ? 'bg-white dark:bg-[#18181A] text-[#0F172A] dark:text-white shadow-xs'
-                        : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
-                    }`}
-                  >
-                    Semua Hari ({dailyShiftingData.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowOnlyActiveDays(true)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                      showOnlyActiveDays
-                        ? 'bg-[#F9C900] text-[#0F172A] shadow-xs'
-                        : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
-                    }`}
-                  >
-                    Hari Aktif ({activeDaysList.length})
-                  </button>
+                  return (
+                    <button
+                      key={d.iso}
+                      type="button"
+                      onClick={() => setSelectedDayModal(d)}
+                      className={`group text-left rounded-2xl border p-4 transition-all flex flex-col justify-between gap-3 cursor-pointer ${
+                        d.isToday
+                          ? 'bg-[#FFFDF2] dark:bg-[#232014] border-[#F9C900] ring-1 ring-[#F9C900]/40 shadow-sm'
+                          : d.isHoliday || d.isSunday
+                          ? 'bg-rose-50/40 dark:bg-rose-950/15 border-rose-200/80 dark:border-rose-900/40 hover:border-rose-300 dark:hover:border-rose-700/60 shadow-2xs'
+                          : isEmptyDay
+                          ? 'bg-white/70 dark:bg-[#18181A]/70 border-slate-200/70 dark:border-white/10 opacity-75 hover:opacity-100 hover:border-slate-300'
+                          : 'bg-white dark:bg-[#18181A] border-slate-200/80 dark:border-white/10 hover:border-[#F9C900] hover:shadow-md shadow-2xs'
+                      }`}
+                    >
+                      {/* Top: Date Badge + Staff Counters */}
+                      <div className="flex items-start justify-between gap-2.5 w-full">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className={`w-11 h-11 rounded-xl flex flex-col items-center justify-center shrink-0 font-mono leading-none border ${
+                              d.isToday
+                                ? 'bg-[#F9C900] text-[#0F172A] border-[#E5B800] shadow-xs'
+                                : d.isHoliday || d.isSunday
+                                ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/50'
+                                : 'bg-slate-100 dark:bg-white/[0.06] text-slate-800 dark:text-gray-200 border-slate-200/80 dark:border-white/10'
+                            }`}
+                          >
+                            <span className="text-sm font-black">{String(d.dayNumber).padStart(2, '0')}</span>
+                            <span className="text-[9px] font-bold uppercase opacity-80 mt-0.5">{d.dayName}</span>
+                          </div>
+
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs font-black text-[#0F172A] dark:text-white">
+                                {d.fullDayName}
+                              </span>
+                              {d.isToday && (
+                                <span className="px-1.5 py-0.5 rounded-md text-[8.5px] font-black bg-[#F9C900] text-[#0F172A]">
+                                  HARI INI
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
+                              {formatDateDMY(d.iso)}
+                            </div>
+                            {d.holidayName && (
+                              <div className="mt-0.5 inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-600 text-white truncate max-w-[160px]">
+                                {d.holidayName}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-center min-w-[44px]">
+                            <div className="text-xs font-black font-mono text-[#0F172A] dark:text-white leading-none">
+                              {d.totalWorking}
+                            </div>
+                            <div className="text-[8.5px] font-bold text-slate-500 dark:text-gray-400 mt-0.5">
+                              Aktif
+                            </div>
+                          </div>
+                          <div className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/10 text-center min-w-[42px]">
+                            <div className="text-xs font-black font-mono text-slate-600 dark:text-gray-300 leading-none">
+                              {d.totalOff}
+                            </div>
+                            <div className="text-[8.5px] font-bold text-slate-400 dark:text-gray-500 mt-0.5">
+                              Libur
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Stacked Shift-Only Color Bar */}
+                      {(() => {
+                        const shiftTotalForBar = workingShiftsMaster.reduce(
+                          (sum, sh) => sum + (d.shiftCounts[sh.code] || 0),
+                          0
+                        );
+                        return (
+                          <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden flex">
+                            {shiftTotalForBar > 0 &&
+                              workingShiftsMaster.map((sh) => {
+                                const count = d.shiftCounts[sh.code] || 0;
+                                if (count <= 0) return null;
+                                const pct = (count / shiftTotalForBar) * 100;
+                                return (
+                                  <div
+                                    key={`bar-${d.iso}-${sh.code}`}
+                                    style={{
+                                      width: `${pct}%`,
+                                      backgroundColor: sh.color || '#0284C7'
+                                    }}
+                                    title={`Shift ${sh.code}: ${count} personel`}
+                                  />
+                                );
+                              })}
+                          </div>
+                        );
+                      })()}
+
+                      {/* Ordered Shift Pills (Pagi 7 -> Pagi 8 -> Siang -> Sore -> Malam) */}
+                      <div className="space-y-2 w-full">
+                        <div className="grid grid-cols-5 gap-1">
+                          {workingShiftsMaster.map((sh) => {
+                            const count = d.shiftCounts[sh.code] || 0;
+                            return (
+                              <div
+                                key={`pill-${d.iso}-${sh.code}`}
+                                className={`px-1.5 py-1 rounded-lg text-center border transition-colors ${
+                                  count > 0
+                                    ? 'bg-slate-50 dark:bg-white/[0.05] border-slate-200/90 dark:border-white/15'
+                                    : 'bg-transparent border-slate-100 dark:border-white/5 opacity-45'
+                                }`}
+                                title={`${sh.code} (${sh.name}): ${count} personel`}
+                              >
+                                <div className="flex items-center justify-center gap-1">
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: sh.color || '#0284C7' }}
+                                  />
+                                  <span className="text-[9px] font-bold font-mono text-slate-600 dark:text-gray-300 truncate">
+                                    {sh.code}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] font-black font-mono text-[#0F172A] dark:text-white mt-0.5 leading-none">
+                                  {count}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* 2-Row Breakdown: Jobdesk & Agent (Original Brand Colors) */}
+                        {(activeJobdesks.length > 0 || activeAgents.length > 0) && (
+                          <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-white/5">
+                            {activeJobdesks.length > 0 && (
+                              <div className="flex items-start gap-2">
+                                <span className="w-12 shrink-0 pt-1 text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-gray-500">
+                                  Jobdesk
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1 flex-1 min-w-0">
+                                  {activeJobdesks.map((jd) => (
+                                    <span
+                                      key={`jd-chip-${d.iso}-${jd.code}`}
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shadow-2xs ${
+                                        getJobdeskBadgeStyle(jd.code).badge
+                                      }`}
+                                    >
+                                      <span>{jd.code}</span>
+                                      <span className="opacity-85">×{d.jobdeskCounts[jd.code]}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {activeAgents.length > 0 && (
+                              <div className="flex items-start gap-2">
+                                <span className="w-12 shrink-0 pt-1 text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-gray-500">
+                                  Agent
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1 flex-1 min-w-0">
+                                  {activeAgents.map((ag) => (
+                                    <span
+                                      key={`ag-chip-${d.iso}-${ag}`}
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shadow-2xs ${
+                                        getAgentPillStyle(ag).bg
+                                      }`}
+                                    >
+                                      <span>{ag}</span>
+                                      <span className="opacity-85">×{d.agentCounts[ag]}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Footer Link */}
+                      <div className="w-full pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between text-[11px]">
+                        <span className="text-slate-400 dark:text-gray-500 font-medium">
+                          {isEmptyDay ? 'Belum ada roster' : `${d.dayAssignments.length} total penugasan`}
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 font-bold text-slate-600 dark:text-gray-300 group-hover:text-[#0F172A] dark:group-hover:text-[#F9C900] transition-colors">
+                          <span>Lihat Tabel Detail</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* ======================================================== */}
+      {/* TAB 3: MONTHLY SUMMARY PAGE                              */}
+      {/* ======================================================== */}
+      {activeTab === 'summary' && (() => {
+        const workingShiftsMaster = sortShiftsByOperationalOrder(
+          shifts.filter((s) => !s.isOff && !isOffShiftCode(s.code, shifts))
+        );
+        const totalWorkingMonth = dailyShiftingData.reduce((sum, d) => sum + d.totalWorking, 0);
+        const totalOffMonth = dailyShiftingData.reduce((sum, d) => sum + d.totalOff, 0);
+        const totalAllMonth = totalWorkingMonth + totalOffMonth;
+
+        const shiftSummary = workingShiftsMaster.map((sh) => ({
+          code: sh.code,
+          name: sh.name,
+          hours: `${sh.startTime} - ${sh.endTime}`,
+          color: sh.color || '#0284C7',
+          count: dailyShiftingData.reduce((s, d) => s + (d.shiftCounts[sh.code] || 0), 0)
+        }));
+        const maxShiftCount = Math.max(1, ...shiftSummary.map((x) => x.count));
+
+        const jobdeskSummary = jobdesks.map((jd) => ({
+          code: jd.code,
+          name: jd.name,
+          color: jd.color || '#0284C7',
+          count: dailyShiftingData.reduce((s, d) => s + (d.jobdeskCounts[jd.code] || 0), 0)
+        }));
+        const maxJobdeskCount = Math.max(1, ...jobdeskSummary.map((x) => x.count));
+
+        const agentSummary = allAgents.map((ag) => ({
+          name: ag,
+          dotClass: getAgentPillStyle(ag).dot,
+          count: dailyShiftingData.reduce((s, d) => s + (d.agentCounts[ag] || 0), 0)
+        }));
+        const maxAgentCount = Math.max(1, ...agentSummary.map((x) => x.count));
+
+        return (
+          <div className="space-y-4">
+            {/* 1 & 2. Total Masuk & Total Libur */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                    Total Masuk — {monthName}
+                  </div>
+                  <div className="text-3xl font-black font-mono text-[#0F172A] dark:text-white mt-1 leading-none">
+                    {totalWorkingMonth}
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-gray-400 mt-1.5">
+                    {totalAllMonth > 0
+                      ? `${Math.round((totalWorkingMonth / totalAllMonth) * 100)}% dari total ${totalAllMonth} jadwal tercatat`
+                      : 'Belum ada jadwal masuk pada bulan ini'}
+                  </div>
+                </div>
+                <div className="w-11 h-11 rounded-2xl bg-[#F9C900]/15 border border-[#F9C900]/40 flex items-center justify-center shrink-0">
+                  <UserCheck className="w-5 h-5 text-[#B48A00] dark:text-[#F9C900]" />
                 </div>
               </div>
 
-              <div className="overflow-auto max-h-[68vh] border border-slate-200/80 dark:border-white/10 rounded-xl">
-                <table className="w-full text-left border-separate border-spacing-0 text-xs">
-                  <thead className="text-slate-600 dark:text-gray-300 font-bold">
-                    {/* Group Header Row */}
-                    <tr>
-                      <th
-                        rowSpan={2}
-                        className="py-3 px-4 min-w-[185px] sticky left-0 top-0 z-30 bg-[#F8FAFC] dark:bg-[#1E1E22] border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]"
-                      >
-                        Tanggal & Hari
-                      </th>
-                      <th
-                        rowSpan={2}
-                        className="py-3 px-3 text-center min-w-[84px] sticky top-0 z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10 text-slate-800 dark:text-gray-200 whitespace-nowrap"
-                      >
-                        Staff Aktif
-                      </th>
-                      <th
-                        rowSpan={2}
-                        className="py-3 px-3 text-center min-w-[84px] sticky top-0 z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-l border-b border-slate-200 dark:border-white/10 text-slate-800 dark:text-gray-200 whitespace-nowrap"
-                      >
-                        Libur / OFF
-                      </th>
+              <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                    Total Libur — {monthName}
+                  </div>
+                  <div className="text-3xl font-black font-mono text-[#0F172A] dark:text-white mt-1 leading-none">
+                    {totalOffMonth}
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-gray-400 mt-1.5">
+                    {totalAllMonth > 0
+                      ? `${Math.round((totalOffMonth / totalAllMonth) * 100)}% dari total ${totalAllMonth} jadwal tercatat`
+                      : 'Belum ada jadwal libur / OFF pada bulan ini'}
+                  </div>
+                </div>
+                <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 flex items-center justify-center shrink-0">
+                  <CalendarOff className="w-5 h-5 text-slate-500 dark:text-gray-300" />
+                </div>
+              </div>
+            </div>
 
-                      {/* Group: Shift */}
-                      {workingShiftsMaster.length > 0 && (
-                        <th
-                          colSpan={workingShiftsMaster.length}
-                          className="py-2 px-3 text-center text-[10px] uppercase tracking-wider font-black text-slate-700 dark:text-gray-200 bg-[#F8FAFC] dark:bg-[#1E1E22] sticky top-0 z-20 border-l border-b border-slate-200 dark:border-white/10"
-                        >
-                          Shift
-                        </th>
-                      )}
+            {/* 3, 4, 5. Total per Kode: Shift | Jobdesk | Agent */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* 3. Total Shift per Kode */}
+              <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-[#E5B800]" />
+                    <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
+                      Total Shift per Kode
+                    </h3>
+                  </div>
+                  <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-gray-400">
+                    {shiftSummary.reduce((s, x) => s + x.count, 0)}
+                  </span>
+                </div>
 
-                      {/* Group: Jobdesk */}
-                      {jobdesks.length > 0 && (
-                        <th
-                          colSpan={jobdesks.length}
-                          className="py-2 px-3 text-center text-[10px] uppercase tracking-wider font-black text-slate-700 dark:text-gray-200 bg-[#F8FAFC] dark:bg-[#1E1E22] sticky top-0 z-20 border-l border-b border-slate-200 dark:border-white/10"
-                        >
-                          Jobdesk
-                        </th>
-                      )}
-
-                      {/* Group: Agent */}
-                      {hasAgents && (
-                        <th
-                          colSpan={allAgents.length}
-                          className="py-2 px-3 text-center text-[10px] uppercase tracking-wider font-black text-slate-700 dark:text-gray-200 bg-[#F8FAFC] dark:bg-[#1E1E22] sticky top-0 z-20 border-l border-b border-slate-200 dark:border-white/10"
-                        >
-                          Agent
-                        </th>
-                      )}
-
-                      <th
-                        rowSpan={2}
-                        className="py-3 px-3 text-center min-w-[68px] sticky top-0 z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-l border-b border-slate-200 dark:border-white/10"
-                      >
-                        Aksi
-                      </th>
-                    </tr>
-
-                    {/* Individual Code Sub-Header Row */}
-                    <tr>
-                      {workingShiftsMaster.map((sh, idx) => (
-                        <th
-                          key={`sh-h-${sh.code}`}
-                          className={`py-2 px-2 text-center min-w-[68px] sticky top-[33px] z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10 ${
-                            idx === 0 ? 'border-l' : ''
-                          }`}
-                          title={sh.name}
-                        >
-                          <span
+                <div className="space-y-2.5">
+                  {shiftSummary.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-slate-400 italic">
+                      Belum ada master kode shift.
+                    </div>
+                  ) : (
+                    shiftSummary.map((item) => (
+                      <div key={`sum-shift-${item.code}`} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: item.color }}
+                            />
+                            <span className="font-mono font-bold text-[#0F172A] dark:text-white">
+                              {item.code}
+                            </span>
+                            <span className="text-[11px] text-slate-400 dark:text-gray-500 truncate">
+                              {item.hours}
+                            </span>
+                          </div>
+                          <span className="font-mono font-black text-[#0F172A] dark:text-white shrink-0">
+                            {item.count}
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all"
                             style={{
-                              backgroundColor: sh.color || '#0284C7',
-                              color: getContrastTextColor(sh.color || '#0284C7')
+                              width: `${item.count > 0 ? Math.max(4, (item.count / maxShiftCount) * 100) : 0}%`,
+                              backgroundColor: item.color
                             }}
-                            className="inline-block px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold whitespace-nowrap shadow-2xs"
-                          >
-                            {sh.code}
+                          />
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* 4. Total Jobdesk per Kode */}
+              <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-[#E5B800]" />
+                    <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
+                      Total Jobdesk per Kode
+                    </h3>
+                  </div>
+                  <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-gray-400">
+                    {jobdeskSummary.reduce((s, x) => s + x.count, 0)}
+                  </span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {jobdeskSummary.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-slate-400 italic">
+                      Belum ada master kode jobdesk.
+                    </div>
+                  ) : (
+                    jobdeskSummary.map((item) => (
+                      <div key={`sum-jd-${item.code}`} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: item.color }}
+                            />
+                            <span className="font-mono font-bold text-[#0F172A] dark:text-white">
+                              {item.code}
+                            </span>
+                            <span className="text-[11px] text-slate-400 dark:text-gray-500 truncate">
+                              {item.name}
+                            </span>
+                          </div>
+                          <span className="font-mono font-black text-[#0F172A] dark:text-white shrink-0">
+                            {item.count}
                           </span>
-                        </th>
-                      ))}
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all"
+                            style={{
+                              width: `${item.count > 0 ? Math.max(4, (item.count / maxJobdeskCount) * 100) : 0}%`,
+                              backgroundColor: item.color
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
 
-                      {jobdesks.map((jd, idx) => (
-                        <th
-                          key={`jd-h-${jd.code}`}
-                          className={`py-2 px-2 text-center min-w-[64px] sticky top-[33px] z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10 ${
-                            idx === 0 ? 'border-l' : ''
-                          }`}
-                          title={jd.name}
-                        >
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold whitespace-nowrap shadow-2xs ${
-                              getJobdeskBadgeStyle(jd.code).badge
-                            }`}
-                          >
-                            {jd.code}
+              {/* 5. Total Agent per Kode */}
+              <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Tag className="w-4 h-4 text-[#E5B800]" />
+                    <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
+                      Total Agent per Kode
+                    </h3>
+                  </div>
+                  <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-gray-400">
+                    {agentSummary.reduce((s, x) => s + x.count, 0)}
+                  </span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {agentSummary.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-slate-400 italic">
+                      Belum ada alokasi agent pada bulan ini.
+                    </div>
+                  ) : (
+                    agentSummary.map((item) => (
+                      <div key={`sum-ag-${item.name}`} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${item.dotClass}`} />
+                            <span className="font-mono font-bold text-[#0F172A] dark:text-white truncate">
+                              {item.name}
+                            </span>
+                          </div>
+                          <span className="font-mono font-black text-[#0F172A] dark:text-white shrink-0">
+                            {item.count}
                           </span>
-                        </th>
-                      ))}
-
-                      {allAgents.map((agentName, idx) => (
-                        <th
-                          key={`ag-h-${agentName}`}
-                          className={`py-2 px-2 text-center min-w-[80px] sticky top-[33px] z-20 bg-[#F8FAFC] dark:bg-[#1E1E22] border-b border-slate-200 dark:border-white/10 ${
-                            idx === 0 ? 'border-l' : ''
-                          }`}
-                        >
-                          <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold whitespace-nowrap shadow-2xs ${
-                              getAgentPillStyle(agentName).bg
-                            }`}
-                          >
-                            {agentName}
-                          </span>
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {visibleDays.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={
-                            3 +
-                            workingShiftsMaster.length +
-                            jobdesks.length +
-                            (hasAgents ? allAgents.length : 0) +
-                            1
-                          }
-                          className="py-10 text-center text-xs text-slate-400 italic"
-                        >
-                          Belum ada jadwal aktif pada bulan ini.
-                        </td>
-                      </tr>
-                    ) : (
-                      visibleDays.map((d) => {
-                        const barWidthPct = Math.round((d.totalWorking / maxDailyWorking) * 100);
-                        const isEmptyDay = d.totalWorking === 0 && d.totalOff === 0;
-                        return (
-                          <tr
-                            key={d.iso}
-                            onClick={() => setSelectedDayModal(d)}
-                            className={`group cursor-pointer transition-colors ${
-                              d.isToday
-                                ? 'bg-[#F9C900]/10 hover:bg-[#F9C900]/15 dark:bg-[#F9C900]/10 dark:hover:bg-[#F9C900]/15'
-                                : d.isHoliday || d.isSunday
-                                ? 'bg-rose-50/35 hover:bg-rose-50/70 dark:bg-rose-950/15 dark:hover:bg-rose-950/25'
-                                : isEmptyDay
-                                ? 'hover:bg-slate-50/80 dark:hover:bg-white/[0.025] opacity-70 hover:opacity-100'
-                                : 'hover:bg-slate-50/90 dark:hover:bg-white/[0.03]'
-                            }`}
-                          >
-                            {/* 1. Tanggal & Hari (Sticky Left with Calendar Badge) */}
-                            <td
-                              className={`py-2.5 px-3.5 sticky left-0 z-10 border-r border-b border-slate-200/80 dark:border-white/10 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors ${
-                                d.isToday
-                                  ? 'bg-[#FFFBE6] group-hover:bg-[#FFF6CC] dark:bg-[#242116] dark:group-hover:bg-[#2B2718]'
-                                  : d.isHoliday || d.isSunday
-                                  ? 'bg-[#FFF5F6] group-hover:bg-[#FFECEF] dark:bg-[#22171A] dark:group-hover:bg-[#2A1B1F]'
-                                  : 'bg-white group-hover:bg-slate-50 dark:bg-[#18181A] dark:group-hover:bg-[#202024]'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5">
-                                <div
-                                  className={`w-9 h-9 rounded-xl flex flex-col items-center justify-center shrink-0 font-mono leading-none border ${
-                                    d.isToday
-                                      ? 'bg-[#F9C900] text-[#0F172A] border-[#E5B800] shadow-xs'
-                                      : d.isHoliday || d.isSunday
-                                      ? 'bg-rose-100/90 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/50'
-                                      : 'bg-slate-100/90 dark:bg-white/[0.06] text-slate-700 dark:text-gray-200 border-slate-200/80 dark:border-white/10'
-                                  }`}
-                                >
-                                  <span className="text-xs font-black">{String(d.dayNumber).padStart(2, '0')}</span>
-                                  <span className="text-[8.5px] font-bold uppercase opacity-80 mt-0.5">{d.dayName}</span>
-                                </div>
-
-                                <div className="min-w-0">
-                                  <div className="font-extrabold text-[#0F172A] dark:text-white flex items-center gap-1.5 whitespace-nowrap">
-                                    <span>{d.fullDayName}</span>
-                                    {d.isToday && (
-                                      <span className="px-1.5 py-0.5 rounded-md text-[8.5px] font-black bg-[#F9C900] text-[#0F172A]">
-                                        HARI INI
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
-                                    {d.dayNumber} {monthName.split(' ')[0]} {currentYear}
-                                  </div>
-                                  {d.holidayName && (
-                                    <div className="mt-0.5 inline-block px-1.5 py-0.2 rounded text-[8.5px] font-bold bg-rose-600 text-white">
-                                      {d.holidayName}
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            </td>
-
-                            {/* 2. Staff Aktif */}
-                            <td className="py-2.5 px-3 text-center border-b border-slate-100 dark:border-white/5">
-                              <div className="flex flex-col items-center gap-1">
-                                <span
-                                  className={`text-sm font-black font-mono ${
-                                    d.totalWorking > 0
-                                      ? 'text-[#0F172A] dark:text-white'
-                                      : 'text-slate-300 dark:text-slate-600'
-                                  }`}
-                                >
-                                  {d.totalWorking}
-                                </span>
-                                <div className="w-12 h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
-                                  <div
-                                    className="h-full rounded-full bg-[#F9C900] transition-all"
-                                    style={{ width: `${d.totalWorking > 0 ? Math.max(18, barWidthPct) : 0}%` }}
-                                  />
-                                </div>
-                              </div>
-                            </td>
-
-                            {/* 3. Libur / OFF */}
-                            <td className="py-2.5 px-3 text-center border-l border-b border-slate-100 dark:border-white/5 font-mono">
-                              {d.totalOff > 0 ? (
-                                <span className="text-sm font-black text-slate-600 dark:text-gray-300">
-                                  {d.totalOff}
-                                </span>
-                              ) : (
-                                <span className="text-slate-300/80 dark:text-slate-700 select-none">&middot;</span>
-                              )}
-                            </td>
-
-                            {/* 4. Individual Shift Columns */}
-                            {workingShiftsMaster.map((sh, idx) => {
-                              const count = d.shiftCounts[sh.code] || 0;
-                              return (
-                                <td
-                                  key={`sh-c-${d.iso}-${sh.code}`}
-                                  className={`py-2.5 px-2 text-center border-b border-slate-100 dark:border-white/5 font-mono ${
-                                    idx === 0 ? 'border-l border-l-slate-200/80 dark:border-l-white/10' : ''
-                                  }`}
-                                  title={count > 0 ? `${sh.code} (${sh.name}): ${count} personel` : undefined}
-                                >
-                                  {count > 0 ? (
-                                    <span className={plainCountClass}>{count}</span>
-                                  ) : (
-                                    <span className="text-slate-300/80 dark:text-slate-700 select-none">&middot;</span>
-                                  )}
-                                </td>
-                              );
-                            })}
-
-                            {/* 5. Individual Jobdesk Columns */}
-                            {jobdesks.length > 0 &&
-                              jobdesks.map((jd, idx) => {
-                                const count = d.jobdeskCounts[jd.code] || 0;
-                                return (
-                                  <td
-                                    key={`jd-c-${d.iso}-${jd.code}`}
-                                    className={`py-2.5 px-2 text-center border-b border-slate-100 dark:border-white/5 font-mono ${
-                                      idx === 0 ? 'border-l border-l-slate-200/80 dark:border-l-white/10' : ''
-                                    }`}
-                                    title={count > 0 ? `${jd.code} (${jd.name}): ${count} personel` : undefined}
-                                  >
-                                    {count > 0 ? (
-                                      <span className={plainCountClass}>{count}</span>
-                                    ) : (
-                                      <span className="text-slate-300/80 dark:text-slate-700 select-none">&middot;</span>
-                                    )}
-                                  </td>
-                                );
-                              })}
-
-                            {/* 6. Individual Agent Columns */}
-                            {hasAgents &&
-                              allAgents.map((agentName, idx) => {
-                                const count = d.agentCounts[agentName] || 0;
-                                return (
-                                  <td
-                                    key={`ag-c-${d.iso}-${agentName}`}
-                                    className={`py-2.5 px-2 text-center border-b border-slate-100 dark:border-white/5 font-mono ${
-                                      idx === 0 ? 'border-l border-l-slate-200/80 dark:border-l-white/10' : ''
-                                    }`}
-                                    title={count > 0 ? `${agentName}: ${count} personel` : undefined}
-                                  >
-                                    {count > 0 ? (
-                                      <span className={plainCountClass}>{count}</span>
-                                    ) : (
-                                      <span className="text-slate-300/80 dark:text-slate-700 select-none">&middot;</span>
-                                    )}
-                                  </td>
-                                );
-                              })}
-
-                            {/* 7. Aksi */}
-                            <td className="py-2.5 px-3 text-center border-l border-l-slate-200/80 dark:border-l-white/10 border-b border-slate-100 dark:border-white/5">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedDayModal(d);
-                                }}
-                                className="inline-flex items-center gap-0.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 group-hover:border-[#F9C900] group-hover:bg-[#F9C900] group-hover:text-[#0F172A] text-slate-600 dark:text-gray-300 text-[11px] font-bold transition-colors cursor-pointer"
-                              >
-                                <span>Detail</span>
-                                <ChevronRight className="w-3 h-3" />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-
-                  {/* Sticky Monthly Total Footer */}
-                  <tfoot>
-                    <tr className="bg-slate-50 dark:bg-[#1E1E22] font-mono font-black text-[#0F172A] dark:text-white">
-                      <td className="py-3 px-4 sticky left-0 bottom-0 z-30 bg-slate-100 dark:bg-[#222227] border-r border-t-2 border-slate-200 dark:border-white/15 font-sans text-xs uppercase tracking-wider shadow-[2px_-2px_6px_-2px_rgba(15,23,42,0.08)]">
-                        Total {monthName.split(' ')[0]}
-                      </td>
-                      <td className="py-3 px-3 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs">
-                        {totalWorkingMonth}
-                      </td>
-                      <td className="py-3 px-3 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-l border-t-2 border-slate-200 dark:border-white/15 text-xs text-slate-600 dark:text-gray-300">
-                        {totalOffMonth}
-                      </td>
-                      {workingShiftsMaster.map((sh, idx) => (
-                        <td
-                          key={`sh-tot-${sh.code}`}
-                          className={`py-3 px-2 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs text-[#0F172A] dark:text-white ${
-                            idx === 0 ? 'border-l' : ''
-                          }`}
-                        >
-                          {shiftTotals[sh.code] || 0}
-                        </td>
-                      ))}
-                      {jobdesks.length > 0 &&
-                        jobdesks.map((jd, idx) => (
-                          <td
-                            key={`jd-tot-${jd.code}`}
-                            className={`py-3 px-2 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs text-[#0F172A] dark:text-white ${
-                              idx === 0 ? 'border-l' : ''
-                            }`}
-                          >
-                            {jobdeskTotals[jd.code] || 0}
-                          </td>
-                        ))}
-                      {hasAgents &&
-                        allAgents.map((agentName, idx) => (
-                          <td
-                            key={`ag-tot-${agentName}`}
-                            className={`py-3 px-2 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-t-2 border-slate-200 dark:border-white/15 text-xs text-[#0F172A] dark:text-white ${
-                              idx === 0 ? 'border-l' : ''
-                            }`}
-                          >
-                            {agentTotals[agentName] || 0}
-                          </td>
-                        ))}
-                      <td className="py-3 px-3 text-center sticky bottom-0 z-20 bg-slate-100 dark:bg-[#222227] border-l border-t-2 border-slate-200 dark:border-white/15 text-[10px] font-sans text-slate-400">
-                        —
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${item.dotClass}`}
+                            style={{
+                              width: `${item.count > 0 ? Math.max(4, (item.count / maxAgentCount) * 100) : 0}%`
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -1951,43 +1984,90 @@ export const Analytics: React.FC = () => {
               </button>
             </div>
 
-            <div className="max-h-[340px] overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 pr-1">
+            <div className="max-h-[420px] overflow-auto border border-slate-200/80 dark:border-white/10 rounded-xl">
               {selectedDayModal.dayAssignments.length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-500 italic">
                   Tidak ada jadwal tercatat pada tanggal ini.
                 </div>
               ) : (
-                selectedDayModal.dayAssignments.map((item: any, idx: number) => {
-                  const isOff = isOffShift(item.shiftCode);
-                  return (
-                    <div key={idx} className="py-2.5 flex items-center justify-between text-xs gap-3">
-                      <div>
-                        <div className="font-bold text-[#111111] dark:text-white">{item.employeeName}</div>
-                        <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono">
-                          {item.employeeCode} &bull; {item.location || 'Hub'}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${getShiftBadgeStyle(item.shiftCode).badge}`}>
-                          {item.shiftCode}
-                        </span>
-
-                        {item.jobdeskCode && !isOff && (
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold font-mono ${getJobdeskBadgeStyle(item.jobdeskCode).badge}`}>
-                            {item.jobdeskCode}
-                          </span>
-                        )}
-
-                        {item.agent && !isOff && (
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${getAgentPillStyle(item.agent).bg}`}>
-                            {item.agent}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#202023] text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10 sticky top-0 z-10">
+                    <tr>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Karyawan</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Shift</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Jobdesk</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Agent</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                    {[...selectedDayModal.dayAssignments]
+                      .sort((a: any, b: any) => {
+                        const rankDiff =
+                          getShiftOperationalRank(a.shiftCode) - getShiftOperationalRank(b.shiftCode);
+                        if (rankDiff !== 0) return rankDiff;
+                        return (a.employeeName || '').localeCompare(b.employeeName || '', 'id', {
+                          sensitivity: 'base'
+                        });
+                      })
+                      .map((item: any, idx: number) => {
+                        const isOff = isOffShift(item.shiftCode);
+                        return (
+                          <tr
+                            key={item.id || idx}
+                            className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors"
+                          >
+                            <td className="py-2.5 px-3">
+                              <div className="font-bold text-[#111111] dark:text-white">
+                                {item.employeeName}
+                              </div>
+                              <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono">
+                                {item.employeeCode}
+                                {!isOff && item.location ? ` • ${item.location}` : ''}
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-3 whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[10px] font-bold font-mono ${
+                                  getShiftBadgeStyle(item.shiftCode).badge
+                                }`}
+                              >
+                                {item.shiftCode}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 whitespace-nowrap">
+                              {item.jobdeskCode && !isOff ? (
+                                <span
+                                  className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[10px] font-extrabold font-mono ${
+                                    getJobdeskBadgeStyle(item.jobdeskCode).badge
+                                  }`}
+                                >
+                                  {item.jobdeskCode}
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 whitespace-nowrap">
+                              {item.agent && !isOff ? (
+                                <span
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono ${
+                                    getAgentPillStyle(item.agent).bg
+                                  }`}
+                                >
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full ${getAgentPillStyle(item.agent).dot}`}
+                                  />
+                                  <span>{item.agent}</span>
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
               )}
             </div>
 

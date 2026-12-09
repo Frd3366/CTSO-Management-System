@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
+import { getTodayIso } from '../utils/dateUtils';
 import { LeaveType, LeaveStatus } from '../types';
 import {
   CalendarOff,
@@ -31,8 +32,8 @@ export const LeaveManagement: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formEmployeeId, setFormEmployeeId] = useState(currentUser?.employeeId || employees[0]?.id || '');
   const [formType, setFormType] = useState<LeaveType>('Cuti Tahunan');
-  const [formStartDate, setFormStartDate] = useState('2026-11-20');
-  const [formEndDate, setFormEndDate] = useState('2026-11-21');
+  const [formStartDate, setFormStartDate] = useState(() => getTodayIso());
+  const [formEndDate, setFormEndDate] = useState(() => getTodayIso());
   const [formReason, setFormReason] = useState('');
 
   // Permission: PRD 2.4 & 9 (Admin/SPV can approve/reject; Employee can create/cancel own)
@@ -52,8 +53,8 @@ export const LeaveManagement: React.FC = () => {
   const handleOpenCreate = () => {
     setFormEmployeeId(currentUser?.employeeId || employees[0]?.id || '');
     setFormType('Cuti Tahunan');
-    setFormStartDate('2026-11-20');
-    setFormEndDate('2026-11-21');
+    setFormStartDate(getTodayIso());
+    setFormEndDate(getTodayIso());
     setFormReason('');
     setIsModalOpen(true);
   };

@@ -4,6 +4,7 @@ import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
 import { User, UserRole, UserStatus, EmployeeItem } from '../types';
 import { apiClient } from '../api/client';
+import { getTodayIso } from '../utils/dateUtils';
 import {
   UserCog,
   Plus,
@@ -255,7 +256,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
           defaultJobdesk: undefined,
           status: formStatus === 'active' ? 'active' : 'inactive',
           role: formRole,
-          joinDate: new Date().toISOString().split('T')[0],
+          joinDate: getTodayIso(),
           avatarText: initials
         };
         addEmployee(newEmp);

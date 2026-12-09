@@ -55,6 +55,28 @@ export function isMuslimMaleEmployee(
   return isMale && isMuslim;
 }
 
+export function getShiftOperationalRank(code?: string | null): number {
+  const c = (code || '').trim().toLowerCase();
+  if (c === 'pagi 7' || c === 'pagi7') return 1;
+  if (c === 'pagi 8' || c === 'pagi8') return 2;
+  if (c === 'siang' || c === 'midday' || c === 'mid-day') return 3;
+  if (c === 'sore') return 4;
+  if (c === 'malam') return 5;
+  if (c === 'off' || c === 'day off' || c === 'libur') return 6;
+  if (c.includes('cuti')) return 7;
+  if (c.includes('ijin') || c.includes('izin')) return 8;
+  if (c.includes('sakit')) return 9;
+  return 100;
+}
+
+export function sortShiftsByOperationalOrder<T extends { code: string }>(list: T[]): T[] {
+  return [...list].sort((a, b) => {
+    const rankDiff = getShiftOperationalRank(a.code) - getShiftOperationalRank(b.code);
+    if (rankDiff !== 0) return rankDiff;
+    return (a.code || '').localeCompare(b.code || '', 'id', { numeric: true, sensitivity: 'base' });
+  });
+}
+
 export function getFridayMiddayWarning(
   dateStr?: string | null,
   shiftCode?: string | null,

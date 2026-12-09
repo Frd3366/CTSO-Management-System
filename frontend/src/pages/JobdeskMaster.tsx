@@ -2,8 +2,15 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
+import { JobdeskTaskListEditor } from '../components/common/JobdeskTaskListEditor';
 import { JobdeskItem } from '../types';
-import { toCssSlug, getContrastTextColor, parseJobdeskTasks } from '../utils/codeStyles';
+import {
+  toCssSlug,
+  getContrastTextColor,
+  parseJobdeskTaskDetails,
+  serializeJobdeskTaskDetails,
+  JobdeskTaskDetail
+} from '../utils/codeStyles';
 import {
   Layers,
   Plus,
@@ -25,7 +32,7 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
 
   const [formCode, setFormCode] = useState('CT1');
   const [formName, setFormName] = useState('');
-  const [formDescription, setFormDescription] = useState('');
+  const [formTasks, setFormTasks] = useState<JobdeskTaskDetail[]>([]);
   const [formColor, setFormColor] = useState('#EA580C');
   const [formTextColor, setFormTextColor] = useState('#FFFFFF');
   const [formOrder, setFormOrder] = useState<number>(1);
@@ -41,7 +48,7 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
     setEditingId(null);
     setFormCode(`CT${jobdesks.length + 5}`);
     setFormName('');
-    setFormDescription('');
+    setFormTasks([{ title: '', detail: '' }]);
     setFormColor('#EA580C');
     setFormTextColor('#FFFFFF');
     setFormOrder(jobdesks.length + 1);
@@ -57,7 +64,8 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
     setEditingId(jd.id);
     setFormCode(jd.code);
     setFormName(jd.name);
-    setFormDescription(jd.description);
+    const parsedTasks = parseJobdeskTaskDetails(jd.description);
+    setFormTasks(parsedTasks.length > 0 ? parsedTasks : [{ title: '', detail: '' }]);
     setFormColor(jd.color);
     setFormTextColor(jd.textColor || getContrastTextColor(jd.color || '#EA580C'));
     setFormOrder(jd.order);
@@ -67,11 +75,16 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    const serializedDescription = serializeJobdeskTaskDetails(formTasks);
+    if (!serializedDescription) {
+      showToast('Tambahkan minimal 1 task list untuk kode jobdesk ini.', 'error');
+      return;
+    }
     if (editingId) {
       updateJobdesk(editingId, {
         code: formCode,
         name: formName,
-        description: formDescription,
+        description: serializedDescription,
         color: formColor,
         textColor: formTextColor,
         order: formOrder,
@@ -82,7 +95,7 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
       addJobdesk({
         code: formCode,
         name: formName,
-        description: formDescription,
+        description: serializedDescription,
         color: formColor,
         textColor: formTextColor,
         order: formOrder,
@@ -172,17 +185,17 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
                 </span>
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5" aria-label={`Tugas ${jd.code}`}>
-                {parseJobdeskTasks(jd.description).map((task, idx) => (
+                {parseJobdeskTaskDetails(jd.description).map((task, idx) => (
                   <span
                     key={idx}
                     className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-[11px] text-slate-700 dark:text-slate-300 font-medium leading-normal shadow-2xs"
-                    title={task}
+                    title={task.detail ? `${task.title} — ${task.detail}` : task.title}
                   >
                     <span
                       className="w-1.5 h-1.5 rounded-full shrink-0"
                       style={{ backgroundColor: jd.color || '#64748B' }}
                     />
-                    <span>{task}</span>
+                    <span>{task.title}</span>
                   </span>
                 ))}
               </div>
@@ -245,41 +258,11 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
             </div>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">Deskripsi Ruang Lingkup</label>
-              <span className="text-[10px] text-slate-400">Pisahkan dengan koma, titik koma, atau baris baru</span>
-            </div>
-            <textarea
-              rows={3}
-              value={formDescription}
-              onChange={(e) => setFormDescription(e.target.value)}
-              placeholder="cth: Penanganan komplain tingkat 1, validasi tiket insiden, dan dispatch awal"
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-xs text-slate-900 dark:text-white"
-              required
-            />
-            {formDescription.trim() && (
-              <div className="mt-2 p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
-                <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                  Pratinjau Butir Tugas:
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {parseJobdeskTasks(formDescription).map((task, idx) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 text-[11px] text-slate-700 dark:text-slate-300 font-medium shadow-2xs"
-                    >
-                      <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{ backgroundColor: formColor || '#0284C7' }}
-                      />
-                      <span>{task}</span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <JobdeskTaskListEditor
+            tasks={formTasks}
+            onChange={setFormTasks}
+            accentColor={formColor || '#0284C7'}
+          />
 
           <div className="grid grid-cols-2 gap-3 items-center">
             <div>

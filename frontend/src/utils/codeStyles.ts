@@ -321,14 +321,39 @@ export const getJobdeskBadgeStyle = (code?: string, jobdesksList?: JobdeskItem[]
   };
 };
 
+export interface JobdeskTaskDetail {
+  title: string;
+  detail: string;
+}
+
 /**
- * Splits a free-text jobdesk description into clean, structured task capsules.
- * Handles newlines, bullets, semicolons, and commas with conjunctions (dan, serta).
+ * Parses a jobdesk description into structured task items ({ title, detail }).
+ * Supports:
+ * - JSON array format: [{"title":"...","detail":"..."}]
+ * - Newline-separated lines with optional "Title :: Detail" syntax
+ * - Legacy comma/semicolon/bullet separated plain text
  */
-export const parseJobdeskTasks = (desc: string): string[] => {
+export const parseJobdeskTaskDetails = (desc: string): JobdeskTaskDetail[] => {
   if (!desc || typeof desc !== 'string') return [];
   const text = desc.trim();
   if (!text) return [];
+
+  if (text.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed)) {
+        const items = parsed
+          .map((entry: any) => ({
+            title: String(entry?.title ?? entry?.name ?? '').trim(),
+            detail: String(entry?.detail ?? entry?.description ?? '').trim()
+          }))
+          .filter((entry) => entry.title.length > 0);
+        if (items.length > 0) return items;
+      }
+    } catch {
+      // Fallback to plain-text parsing
+    }
+  }
 
   let rawItems: string[] = [];
   if (text.includes('\n')) {
@@ -343,7 +368,45 @@ export const parseJobdeskTasks = (desc: string): string[] => {
   return rawItems
     .map((item) => item.replace(/^[-•*–\u2014\d.)\s]+/, '').trim())
     .filter((item) => item.length > 0)
-    .map((item) => item.charAt(0).toUpperCase() + item.slice(1));
+    .map((item) => {
+      const sepIdx = item.indexOf('::');
+      if (sepIdx > 0) {
+        const rawTitle = item.slice(0, sepIdx).trim();
+        const rawDetail = item.slice(sepIdx + 2).trim();
+        return {
+          title: rawTitle ? rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1) : '',
+          detail: rawDetail
+        };
+      }
+      return {
+        title: item.charAt(0).toUpperCase() + item.slice(1),
+        detail: ''
+      };
+    })
+    .filter((item) => item.title.length > 0);
+};
+
+export const serializeJobdeskTaskDetails = (tasks: JobdeskTaskDetail[]): string => {
+  const cleaned = tasks
+    .map((t) => ({
+      title: (t.title || '').trim(),
+      detail: (t.detail || '').trim()
+    }))
+    .filter((t) => t.title.length > 0);
+
+  if (cleaned.length === 0) return '';
+  const hasAnyDetail = cleaned.some((t) => t.detail.length > 0);
+  if (hasAnyDetail) {
+    return JSON.stringify(cleaned);
+  }
+  return cleaned.map((t) => t.title).join('\n');
+};
+
+/**
+ * Splits a free-text jobdesk description into clean, structured task titles.
+ */
+export const parseJobdeskTasks = (desc: string): string[] => {
+  return parseJobdeskTaskDetails(desc).map((t) => t.title);
 };
 
 export interface AgentColorStyle {

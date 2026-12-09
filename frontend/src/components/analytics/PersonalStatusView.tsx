@@ -27,6 +27,7 @@ import {
   isOffShiftCode
 } from '../../utils/codeStyles';
 import { formatDateDMY, getTodayIso, parseLocalDate } from '../../utils/dateUtils';
+import { getShiftOperationalRank, sortShiftsByOperationalOrder } from '../../utils/scheduleRules';
 
 export interface PersonalStatusViewProps {
   employee: EmployeeItem | null;
@@ -165,10 +166,71 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
     const jobdeskCounts: Record<string, number> = {};
     const agentCounts: Record<string, number> = {};
 
+    const approvedLeaveByDate = new Map<string, { code: string; label: string; source: 'leave' | 'request' }>();
+
+    const toShortLeaveCode = (rawType?: string): string => {
+      const t = (rawType || '').trim().toLowerCase();
+      if (t.includes('sakit')) return 'Sakit';
+      if (t.includes('cuti')) return 'Cuti';
+      if (t.includes('ijin') || t.includes('izin')) return 'Ijin';
+      if (t === 'off' || t.includes('libur')) return 'OFF';
+      return (rawType || 'Libur').trim();
+    };
+
+    // 1. Expand Approved Leaves (Cuti, Izin Sakit, Izin Khusus, etc.) into dates within this month
+    leaves
+      .filter((l) => l.status === 'Approved' && matchesEmployee(l.employeeId, l.employeeId, l.employeeName))
+      .forEach((l) => {
+        if (!l.startDate || !l.endDate) return;
+        const start = parseLocalDate(l.startDate);
+        const end = parseLocalDate(l.endDate);
+        if (isNaN(start.getTime()) || isNaN(end.getTime())) return;
+        const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+        const endDate = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+        while (cur <= endDate) {
+          const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+          if (iso >= monthRange.startIso && iso <= monthRange.endIso) {
+            approvedLeaveByDate.set(iso, {
+              code: toShortLeaveCode(l.type),
+              label: `${l.type} (Approved)`,
+              source: 'leave'
+            });
+          }
+          cur.setDate(cur.getDate() + 1);
+        }
+      });
+
+    // 2. Include Approved Requests that are non-working (Leave / OFF / Cuti / Ijin / Sakit)
+    requests
+      .filter((r) => r.status === 'Approved' && matchesEmployee(r.employeeId, r.employeeId, r.employeeName))
+      .forEach((r) => {
+        if (!r.targetDate || r.targetDate < monthRange.startIso || r.targetDate > monthRange.endIso) return;
+        const isNonWorkingReq =
+          r.type === 'Leave' || isOffShiftCode(r.requestedShift || '', shifts);
+        if (isNonWorkingReq && !approvedLeaveByDate.has(r.targetDate)) {
+          approvedLeaveByDate.set(r.targetDate, {
+            code: toShortLeaveCode(r.requestedShift || r.type),
+            label: `${r.requestedShift || r.type} (Approved)`,
+            source: 'request'
+          });
+        }
+      });
+
+    const offDateMap = new Map<string, { date: string; shiftCode: string; label: string; isApprovedLeave: boolean }>();
+
     monthItems.forEach((item) => {
       const off = isOffShiftCode(item.shiftCode, shifts);
-      if (off) {
+      const approvedLeave = approvedLeaveByDate.get(item.date);
+      if (off || approvedLeave) {
         offDays.push(item);
+        const code = approvedLeave ? approvedLeave.code : item.shiftCode;
+        const label = approvedLeave ? approvedLeave.label : `Libur (${item.shiftCode})`;
+        offDateMap.set(item.date, {
+          date: item.date,
+          shiftCode: code,
+          label,
+          isApprovedLeave: Boolean(approvedLeave)
+        });
       } else {
         workingDays.push(item);
         shiftCounts[item.shiftCode] = (shiftCounts[item.shiftCode] || 0) + 1;
@@ -189,9 +251,23 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
       }
     });
 
-    const shiftEntries = Object.entries(shiftCounts).sort(([a], [b]) =>
-      a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' })
-    );
+    // Add approved leave/off dates that don't yet have a schedule row in this month
+    approvedLeaveByDate.forEach((info, iso) => {
+      if (!offDateMap.has(iso)) {
+        offDateMap.set(iso, {
+          date: iso,
+          shiftCode: info.code,
+          label: info.label,
+          isApprovedLeave: true
+        });
+      }
+    });
+
+    const shiftEntries = Object.entries(shiftCounts).sort(([a], [b]) => {
+      const rankDiff = getShiftOperationalRank(a) - getShiftOperationalRank(b);
+      if (rankDiff !== 0) return rankDiff;
+      return a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' });
+    });
     const jobdeskEntries = Object.entries(jobdeskCounts).sort(([a], [b]) =>
       a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' })
     );
@@ -202,12 +278,13 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
     return {
       workingDays,
       offDays,
+      offDateMap,
       holidayWorkDays,
       shiftEntries,
       jobdeskEntries,
       agentEntries
     };
-  }, [visibleSchedules, monthRange, shifts, holidays]);
+  }, [visibleSchedules, monthRange, shifts, holidays, leaves, requests, employeeIdentifiers, employeeNameLower]);
 
   // 4. Personal Leaves (Cuti, Sakit, Ijin Personal)
   const personalLeaves = useMemo(() => {
@@ -599,87 +676,121 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
             </div>
           </div>
 
-          {/* Breakdown Shift, Jobdesk, Agent */}
-          <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/10">
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mb-1.5">
-                Rincian Shift
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {monthlyStats.shiftEntries.length === 0 ? (
-                  <span className="text-xs text-slate-400 italic">-</span>
-                ) : (
-                  monthlyStats.shiftEntries.map(([code, count]) => {
-                    const sh = shifts.find((s) => s.code === code);
+          {/* Breakdown Shift, Jobdesk, Agent (Match Analytics > Shifting Harian Design) */}
+          {(() => {
+            const workingShiftsMaster = sortShiftsByOperationalOrder(
+              shifts.filter((s) => !s.isOff && !isOffShiftCode(s.code, shifts))
+            );
+            const shiftCountMap = new Map<string, number>(monthlyStats.shiftEntries);
+            const shiftTotalForBar = workingShiftsMaster.reduce(
+              (sum, sh) => sum + (shiftCountMap.get(sh.code) || 0),
+              0
+            );
+
+            return (
+              <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/10">
+                {/* Stacked Shift-Only Color Bar */}
+                <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden flex">
+                  {shiftTotalForBar > 0 &&
+                    workingShiftsMaster.map((sh) => {
+                      const count = shiftCountMap.get(sh.code) || 0;
+                      if (count <= 0) return null;
+                      const pct = (count / shiftTotalForBar) * 100;
+                      return (
+                        <div
+                          key={`my-bar-${sh.code}`}
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: sh.color || '#0284C7'
+                          }}
+                          title={`Shift ${sh.code}: ${count} hari`}
+                        />
+                      );
+                    })}
+                </div>
+
+                {/* Ordered Shift Boxes (Pagi 7 -> Pagi 8 -> Siang -> Sore -> Malam) */}
+                <div className="grid grid-cols-5 gap-1">
+                  {workingShiftsMaster.map((sh) => {
+                    const count = shiftCountMap.get(sh.code) || 0;
                     return (
-                      <span
-                        key={code}
-                        style={
-                          sh
-                            ? {
-                                backgroundColor: sh.color || '#0284C7',
-                                color: getContrastTextColor(sh.color || '#0284C7')
-                              }
-                            : undefined
-                        }
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold shadow-2xs ${
-                          !sh ? getShiftBadgeStyle(code).badge : ''
+                      <div
+                        key={`my-pill-${sh.code}`}
+                        className={`px-1.5 py-1.5 rounded-lg text-center border transition-colors ${
+                          count > 0
+                            ? 'bg-slate-50 dark:bg-white/[0.05] border-slate-200/90 dark:border-white/15'
+                            : 'bg-transparent border-slate-100 dark:border-white/5 opacity-45'
                         }`}
+                        title={`${sh.code} (${sh.name}): ${count} hari`}
                       >
-                        {code} = {count}
-                      </span>
+                        <div className="flex items-center justify-center gap-1">
+                          <span
+                            className="w-1.5 h-1.5 rounded-full shrink-0"
+                            style={{ backgroundColor: sh.color || '#0284C7' }}
+                          />
+                          <span className="text-[9px] font-bold font-mono text-slate-600 dark:text-gray-300 truncate">
+                            {sh.code}
+                          </span>
+                        </div>
+                        <div className="text-xs font-black font-mono text-[#0F172A] dark:text-white mt-0.5 leading-none">
+                          {count}
+                        </div>
+                      </div>
                     );
-                  })
-                )}
-              </div>
-            </div>
+                  })}
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mb-1.5">
-                  Total Jobdesk
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {monthlyStats.jobdeskEntries.length === 0 ? (
-                    <span className="text-xs text-slate-400 italic">-</span>
-                  ) : (
-                    monthlyStats.jobdeskEntries.map(([code, count]) => (
-                      <span
-                        key={code}
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold shadow-2xs ${
-                          getJobdeskBadgeStyle(code).badge
-                        }`}
-                      >
-                        {code} = {count}
-                      </span>
-                    ))
-                  )}
-                </div>
-              </div>
+                {/* 2-Row Breakdown: Jobdesk & Agent (Original Brand Colors) */}
+                <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-white/5">
+                  <div className="flex items-start gap-2">
+                    <span className="w-14 shrink-0 pt-1 text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-gray-500">
+                      Jobdesk
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1 flex-1 min-w-0">
+                      {monthlyStats.jobdeskEntries.length === 0 ? (
+                        <span className="text-xs text-slate-400 italic">-</span>
+                      ) : (
+                        monthlyStats.jobdeskEntries.map(([code, count]) => (
+                          <span
+                            key={code}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shadow-2xs ${
+                              getJobdeskBadgeStyle(code).badge
+                            }`}
+                          >
+                            <span>{code}</span>
+                            <span className="opacity-85">×{count}</span>
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
 
-              <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mb-1.5">
-                  Total Agent
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {monthlyStats.agentEntries.length === 0 ? (
-                    <span className="text-xs text-slate-400 italic">-</span>
-                  ) : (
-                    monthlyStats.agentEntries.map(([ag, count]) => (
-                      <span
-                        key={ag}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold shadow-2xs ${
-                          getAgentPillStyle(ag).bg
-                        }`}
-                      >
-                        {ag} = {count}
-                      </span>
-                    ))
-                  )}
+                  <div className="flex items-start gap-2">
+                    <span className="w-14 shrink-0 pt-1 text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-gray-500">
+                      Agent
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1 flex-1 min-w-0">
+                      {monthlyStats.agentEntries.length === 0 ? (
+                        <span className="text-xs text-slate-400 italic">-</span>
+                      ) : (
+                        monthlyStats.agentEntries.map(([ag, count]) => (
+                          <span
+                            key={ag}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shadow-2xs ${
+                              getAgentPillStyle(ag).bg
+                            }`}
+                          >
+                            <span>{ag}</span>
+                            <span className="opacity-85">×{count}</span>
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Tabel Tanggal Masuk (Gaya Dashboard Personnel Roster Directory) */}
           <div className="pt-2 border-t border-slate-100 dark:border-white/10 flex-1 flex flex-col min-h-0">
@@ -787,13 +898,13 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 <span>Data Libur ({monthName})</span>
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-gray-400">
-                Kalender jadwal libur / OFF & dinas di hari libur
+                Kalender jadwal libur / OFF, cuti/ijin/sakit disetujui (Approved), &amp; dinas di hari libur
               </p>
             </div>
             <div className="flex items-center gap-3 text-right">
               <div>
                 <div className="text-2xl font-black font-mono text-[#0F172A] dark:text-white leading-none">
-                  {monthlyStats.offDays.length}
+                  {monthlyStats.offDateMap.size}
                 </div>
                 <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400">Hari Libur</div>
               </div>
@@ -807,8 +918,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
           </div>
 
           {(() => {
-            const offByDate = new Map<string, ScheduleAssignment>();
-            monthlyStats.offDays.forEach((item) => offByDate.set(item.date, item));
+            const offByDate = monthlyStats.offDateMap;
             const holidayWorkByDate = new Map<string, ScheduleAssignment & { reason: string }>();
             monthlyStats.holidayWorkDays.forEach((item) => holidayWorkByDate.set(item.date, item));
 
@@ -866,7 +976,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
 
                       const tooltipParts: string[] = [formatDateDMY(cell.iso)];
                       if (holidayName) tooltipParts.push(holidayName);
-                      if (offItem) tooltipParts.push(`Libur (${offItem.shiftCode})`);
+                      if (offItem) tooltipParts.push(offItem.label);
                       if (holidayWorkItem) tooltipParts.push(`Kerja di Libur (${holidayWorkItem.shiftCode})`);
 
                       return (
@@ -874,7 +984,9 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                           key={cell.iso}
                           title={tooltipParts.join(' • ')}
                           className={`h-11 rounded-lg border px-1 py-1 flex flex-col items-center justify-between transition-colors ${
-                            offItem
+                            offItem?.isApprovedLeave
+                              ? 'bg-emerald-50 dark:bg-emerald-950/35 border-emerald-300 dark:border-emerald-700/60'
+                              : offItem
                               ? 'bg-slate-200/80 dark:bg-white/15 border-slate-300 dark:border-white/25'
                               : holidayWorkItem
                               ? 'bg-[#F9C900]/20 dark:bg-[#F9C900]/15 border-[#E5B800]/70'
@@ -894,7 +1006,13 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                           </span>
 
                           {offItem ? (
-                            <span className="px-1 py-0.2 rounded text-[8.5px] font-mono font-black leading-none bg-[#111111] text-white dark:bg-white dark:text-[#111111] max-w-full truncate">
+                            <span
+                              className={`px-1 py-0.2 rounded text-[8.5px] font-mono font-black leading-none max-w-full truncate ${
+                                offItem.isApprovedLeave
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-[#111111] text-white dark:bg-white dark:text-[#111111]'
+                              }`}
+                            >
                               {offItem.shiftCode}
                             </span>
                           ) : holidayWorkItem ? (
@@ -917,6 +1035,10 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-xs bg-slate-300 dark:bg-white/25 border border-slate-400/60" />
                     <span>Libur / OFF</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 border border-emerald-600" />
+                    <span>Cuti / Ijin / Sakit (Approved)</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-xs bg-[#F9C900]/40 border border-[#E5B800]" />

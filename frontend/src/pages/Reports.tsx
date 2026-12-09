@@ -34,8 +34,8 @@ export const Reports: React.FC = () => {
   const [selectedReportType, setSelectedReportType] = useState<string>('daily_schedule');
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayIso());
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>(employees[0]?.id || '');
-  const [startDate, setStartDate] = useState<string>('2026-11-01');
-  const [endDate, setEndDate] = useState<string>('2026-11-30');
+  const [startDate, setStartDate] = useState<string>(() => getTodayIso());
+  const [endDate, setEndDate] = useState<string>(() => getTodayIso());
   const [isGSheetsModalOpen, setIsGSheetsModalOpen] = useState(false);
   const [gsheetsConfig, setGsheetsConfig] = useState<GoogleSheetsBackupConfig>(getGoogleSheetsConfig);
 

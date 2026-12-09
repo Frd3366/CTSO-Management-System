@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { getTodayIso } from '../utils/dateUtils';
 import {
   isScheduleActivityLog,
   getActivityLogCategory,
@@ -82,7 +83,7 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `CTSO_Activity_Audit_Log_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `CTSO_Activity_Audit_Log_${getTodayIso()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

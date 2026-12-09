@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
+import { JobdeskTaskListEditor } from '../components/common/JobdeskTaskListEditor';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { EmployeeMultiSelectFilter, SelectedEmployeeChips } from '../components/common/EmployeeMultiSelectFilter';
 import {
@@ -9,6 +10,7 @@ import {
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   MapPin,
   Clock,
   Filter,
@@ -24,7 +26,16 @@ import {
   X
 } from 'lucide-react';
 import { ScheduleAssignment, WorkLocation } from '../types';
-import { getShiftBadgeStyle, getJobdeskBadgeStyle, toCssSlug, parseJobdeskTasks, getAgentPillStyle, isOffShiftCode } from '../utils/codeStyles';
+import {
+  getShiftBadgeStyle,
+  getJobdeskBadgeStyle,
+  toCssSlug,
+  parseJobdeskTaskDetails,
+  serializeJobdeskTaskDetails,
+  JobdeskTaskDetail,
+  getAgentPillStyle,
+  isOffShiftCode
+} from '../utils/codeStyles';
 import { getStoredHolidays, saveStoredHolidays, HolidayRecord } from '../utils/holidayUtils';
 import { CUSTOM_AGENTS_STORAGE_KEY, CUSTOM_AGENTS_UPDATED_EVENT, getStoredAgents, saveStoredAgents } from '../utils/agentStorage';
 import { parseLocalDate, formatLocalDateIso, getTodayIso } from '../utils/dateUtils';
@@ -38,9 +49,10 @@ export const JobdeskView: React.FC = () => {
 
   const [viewMode, setViewMode] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [selectedJobdeskCode, setSelectedJobdeskCode] = useState<string | null>(null);
+  const [expandedTaskIdx, setExpandedTaskIdx] = useState<number | null>(null);
   const [isEditingJobdeskMaster, setIsEditingJobdeskMaster] = useState(false);
   const [editJdName, setEditJdName] = useState('');
-  const [editJdDescription, setEditJdDescription] = useState('');
+  const [editJdTasks, setEditJdTasks] = useState<JobdeskTaskDetail[]>([]);
   const [editJdStatus, setEditJdStatus] = useState<'active' | 'inactive'>('active');
 
 
@@ -102,7 +114,7 @@ export const JobdeskView: React.FC = () => {
   // Add / Assign Jobdesk Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [formEmployeeId, setFormEmployeeId] = useState('');
-  const [formDate, setFormDate] = useState('2026-11-15');
+  const [formDate, setFormDate] = useState(() => getTodayIso());
   const [formJobdeskCode, setFormJobdeskCode] = useState('CT1');
   const [formLocation, setFormLocation] = useState<WorkLocation>('Badung');
   const [formShiftCode, setFormShiftCode] = useState('Pagi 7');
@@ -294,13 +306,15 @@ export const JobdeskView: React.FC = () => {
 
   const handleOpenJobdeskDetail = (code: string) => {
     setSelectedJobdeskCode(code);
+    setExpandedTaskIdx(null);
     setIsEditingJobdeskMaster(false);
   };
 
   const handleStartEditJobdeskMaster = () => {
     if (!selectedJobdeskDetail) return;
     setEditJdName(selectedJobdeskDetail.name);
-    setEditJdDescription(selectedJobdeskDetail.description);
+    const parsedTasks = parseJobdeskTaskDetails(selectedJobdeskDetail.description);
+    setEditJdTasks(parsedTasks.length > 0 ? parsedTasks : [{ title: '', detail: '' }]);
     setEditJdStatus(selectedJobdeskDetail.status === 'inactive' ? 'inactive' : 'active');
     setIsEditingJobdeskMaster(true);
   };
@@ -308,9 +322,14 @@ export const JobdeskView: React.FC = () => {
   const handleSaveJobdeskMasterFromView = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedJobdeskDetail) return;
+    const serialized = serializeJobdeskTaskDetails(editJdTasks);
+    if (!serialized) {
+      showToast('Tambahkan minimal 1 task list untuk kode jobdesk ini.', 'error');
+      return;
+    }
     updateJobdesk(selectedJobdeskDetail.id, {
       name: editJdName.trim() || selectedJobdeskDetail.name,
-      description: editJdDescription.trim(),
+      description: serialized,
       status: editJdStatus
     });
     showToast(`Master Jobdesk ${selectedJobdeskDetail.code} berhasil diperbarui.`, 'success');
@@ -1473,48 +1492,78 @@ export const JobdeskView: React.FC = () => {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200/60 dark:border-white/10 text-xs">
-                <div>
-                  <span className="text-slate-500 dark:text-gray-400 text-[11px]">Tanggal:</span>
-                  <div className="font-bold text-slate-800 dark:text-white font-mono mt-0.5">
-                    {selectedAssignmentForView.date}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-gray-400 text-[11px]">Shift:</span>
-                  <div className="font-bold text-slate-800 dark:text-white mt-0.5">
-                    {selectedAssignmentForView.shiftCode} ({getShiftHours(selectedAssignmentForView.shiftCode)})
-                  </div>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-gray-400 text-[11px]">Peran Jobdesk:</span>
-                  <div className="font-bold text-slate-800 dark:text-white mt-0.5">
-                    {isOffShiftCode(selectedAssignmentForView.shiftCode, shifts)
-                      ? '-'
-                      : (jobdesks.find((j) => j.code === selectedAssignmentForView.jobdeskCode)?.name || selectedAssignmentForView.jobdeskCode || '-')}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-gray-400 text-[11px]">Lokasi Tugas:</span>
-                  <div className="font-bold text-slate-800 dark:text-white mt-0.5">
-                    {isOffShiftCode(selectedAssignmentForView.shiftCode, shifts)
-                      ? '-'
-                      : (selectedAssignmentForView.location || 'Badung')}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-gray-400 text-[11px]">Kriteria Agent:</span>
-                  <div className="font-bold text-slate-800 dark:text-white mt-0.5 flex items-center gap-1.5">
-                    {selectedAssignmentForView.agent ? (
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-black font-mono inline-flex items-center gap-1 ${getAgentPillStyle(selectedAssignmentForView.agent).bg}`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${getAgentPillStyle(selectedAssignmentForView.agent).dot}`} />
-                        <span>{selectedAssignmentForView.agent}</span>
-                      </span>
-                    ) : (
-                      <span className="text-slate-400 font-normal italic">-</span>
-                    )}
-                  </div>
-                </div>
+              <div className="overflow-x-auto border border-slate-200/80 dark:border-white/10 rounded-xl bg-white dark:bg-[#18181A]">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#202023] text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10">
+                    <tr>
+                      <th className="py-2 px-3 whitespace-nowrap">Shift</th>
+                      <th className="py-2 px-3 whitespace-nowrap">Jobdesk</th>
+                      <th className="py-2 px-3 whitespace-nowrap">Agent</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="flex flex-col gap-0.5">
+                          <span
+                            className={`inline-flex w-fit items-center px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${
+                              getShiftBadgeStyle(selectedAssignmentForView.shiftCode).badge
+                            }`}
+                          >
+                            {selectedAssignmentForView.shiftCode}
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
+                            {getShiftHours(selectedAssignmentForView.shiftCode)}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {!isOffShiftCode(selectedAssignmentForView.shiftCode, shifts) &&
+                        selectedAssignmentForView.jobdeskCode ? (
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[10px] font-extrabold font-mono ${
+                              getJobdeskBadgeStyle(selectedAssignmentForView.jobdeskCode).badge
+                            }`}
+                          >
+                            {selectedAssignmentForView.jobdeskCode}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">-</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {!isOffShiftCode(selectedAssignmentForView.shiftCode, shifts) &&
+                        selectedAssignmentForView.agent ? (
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-black font-mono inline-flex items-center gap-1.5 ${
+                              getAgentPillStyle(selectedAssignmentForView.agent).bg
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                getAgentPillStyle(selectedAssignmentForView.agent).dot
+                              }`}
+                            />
+                            <span>{selectedAssignmentForView.agent}</span>
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">-</span>
+                        )}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-gray-400 pt-1">
+                <span>
+                  Tanggal: <strong className="font-mono text-slate-800 dark:text-white">{selectedAssignmentForView.date}</strong>
+                </span>
+                {!isOffShiftCode(selectedAssignmentForView.shiftCode, shifts) && (
+                  <span>
+                    Hub: <strong className="text-slate-800 dark:text-white">{selectedAssignmentForView.location || 'Badung'}</strong>
+                  </span>
+                )}
               </div>
             </div>
 
@@ -1666,42 +1715,11 @@ export const JobdeskView: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Deskripsi Ruang Lingkup
-                  </label>
-                  <span className="text-[10px] text-slate-400">Pisahkan dengan koma, titik koma, atau baris baru</span>
-                </div>
-                <textarea
-                  rows={3}
-                  value={editJdDescription}
-                  onChange={(e) => setEditJdDescription(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-xs text-slate-900 dark:text-white"
-                  required
-                />
-                {editJdDescription.trim() && (
-                  <div className="mt-2 p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
-                    <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                      Pratinjau Butir Tugas:
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {parseJobdeskTasks(editJdDescription).map((task, idx) => (
-                        <span
-                          key={idx}
-                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 text-[11px] text-slate-700 dark:text-slate-300 font-medium shadow-2xs"
-                        >
-                          <span
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                            style={{ backgroundColor: selectedJobdeskDetail.color || '#0284C7' }}
-                          />
-                          <span>{task}</span>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <JobdeskTaskListEditor
+                tasks={editJdTasks}
+                onChange={setEditJdTasks}
+                accentColor={selectedJobdeskDetail.color || '#0284C7'}
+              />
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Status</label>
@@ -1762,24 +1780,72 @@ export const JobdeskView: React.FC = () => {
                   <span>Ruang Lingkup &amp; Butir Tugas</span>
                 </h5>
                 <div className="space-y-2">
-                  {parseJobdeskTasks(selectedJobdeskDetail.description).length === 0 ? (
-                    <p className="text-xs text-slate-400 dark:text-gray-500 italic">
-                      Belum ada deskripsi tugas.
-                    </p>
-                  ) : (
-                    parseJobdeskTasks(selectedJobdeskDetail.description).map((task: string, idx: number) => (
-                      <div
-                        key={idx}
-                        className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200"
-                      >
-                        <span
-                          className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0"
-                          style={{ backgroundColor: selectedJobdeskDetail.color || '#0284C7' }}
-                        />
-                        <span className="leading-relaxed font-medium">{task}</span>
-                      </div>
-                    ))
-                  )}
+                  {(() => {
+                    const taskDetails = parseJobdeskTaskDetails(selectedJobdeskDetail.description);
+                    if (taskDetails.length === 0) {
+                      return (
+                        <p className="text-xs text-slate-400 dark:text-gray-500 italic">
+                          Belum ada deskripsi tugas.
+                        </p>
+                      );
+                    }
+                    return taskDetails.map((task, idx) => {
+                      const isExpanded = expandedTaskIdx === idx;
+                      return (
+                        <div
+                          key={idx}
+                          className={`rounded-xl border transition-colors overflow-hidden ${
+                            isExpanded
+                              ? 'bg-white dark:bg-white/[0.06] border-slate-300 dark:border-white/20 shadow-xs'
+                              : 'bg-slate-50 dark:bg-white/5 border-slate-200/80 dark:border-white/10 hover:bg-slate-100/70 dark:hover:bg-white/[0.08]'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setExpandedTaskIdx(isExpanded ? null : idx)}
+                            className="w-full flex items-center justify-between gap-2.5 p-2.5 text-left text-xs text-slate-800 dark:text-slate-100 cursor-pointer"
+                            aria-expanded={isExpanded}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className="w-1.5 h-1.5 rounded-full shrink-0"
+                                style={{ backgroundColor: selectedJobdeskDetail.color || '#0284C7' }}
+                              />
+                              <span className="leading-relaxed font-semibold truncate">{task.title}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {task.detail && (
+                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/40">
+                                  Deskripsi
+                                </span>
+                              )}
+                              <ChevronDown
+                                className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+                                  isExpanded ? 'rotate-180 text-slate-700 dark:text-white' : ''
+                                }`}
+                              />
+                            </div>
+                          </button>
+                          {isExpanded && (
+                            <div className="px-3.5 pb-3 pt-1 border-t border-slate-100 dark:border-white/10 text-xs">
+                              {task.detail ? (
+                                <p className="text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                                  {task.detail}
+                                </p>
+                              ) : (
+                                <p className="text-slate-400 dark:text-gray-500 italic">
+                                  Belum ada deskripsi kerjaan untuk tugas ini.
+                                  {currentUser?.role === 'Admin'
+                                    ? ' Klik "Edit Jobdesk Master" untuk menambahkan deskripsi.'
+                                    : ''}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    });
+                  })()}
                 </div>
               </div>
 

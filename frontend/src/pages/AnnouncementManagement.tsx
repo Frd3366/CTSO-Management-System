@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
+import { getTodayIso } from '../utils/dateUtils';
 import { AnnouncementItem } from '../types';
 import {
   Megaphone,
@@ -22,7 +23,7 @@ export const AnnouncementManagement: React.FC = () => {
 
   const [formTitle, setFormTitle] = useState('');
   const [formContent, setFormContent] = useState('');
-  const [formPublishDate, setFormPublishDate] = useState('2026-11-15');
+  const [formPublishDate, setFormPublishDate] = useState(() => getTodayIso());
   const [formTargetType, setFormTargetType] = useState<'all' | 'team'>('all');
   const [formStatus, setFormStatus] = useState<'Draft' | 'Published'>('Published');
 
@@ -32,7 +33,7 @@ export const AnnouncementManagement: React.FC = () => {
     setEditingId(null);
     setFormTitle('');
     setFormContent('');
-    setFormPublishDate(new Date().toISOString().split('T')[0]);
+    setFormPublishDate(getTodayIso());
     setFormTargetType('all');
     setFormStatus('Published');
     setIsModalOpen(true);

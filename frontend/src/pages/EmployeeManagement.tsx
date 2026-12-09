@@ -4,6 +4,7 @@ import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
 import { EmployeeItem, WorkLocation } from '../types';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
+import { getTodayIso } from '../utils/dateUtils';
 import {
   Users,
   Search,
@@ -75,7 +76,7 @@ export const EmployeeManagement: React.FC = () => {
   const [formLocation, setFormLocation] = useState<WorkLocation>('Badung');
   const [formRole, setFormRole] = useState<'Admin' | 'SPV' | 'Employee'>('Employee');
   const [formStatus, setFormStatus] = useState<'active' | 'inactive'>('active');
-  const [formJoinDate, setFormJoinDate] = useState('2022-01-15');
+  const [formJoinDate, setFormJoinDate] = useState(() => getTodayIso());
 
   // Permission: PRD 2.4 & 7.1 (Only Admin can mutate; SPV can view if authorized)
   const isAdmin = currentUser?.role === 'Admin';
@@ -114,7 +115,7 @@ export const EmployeeManagement: React.FC = () => {
     setFormLocation('Badung');
     setFormRole('Employee');
     setFormStatus('active');
-    setFormJoinDate(new Date().toISOString().split('T')[0]);
+    setFormJoinDate(getTodayIso());
     setIsModalOpen(true);
   };
 
@@ -320,7 +321,7 @@ export const EmployeeManagement: React.FC = () => {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `CTSO_Employee_Master_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `CTSO_Employee_Master_${getTodayIso()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

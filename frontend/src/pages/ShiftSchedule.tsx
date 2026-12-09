@@ -7,7 +7,7 @@ import { GoogleSheetsBackupModal } from '../components/common/GoogleSheetsBackup
 import { EmployeeMultiSelectFilter, SelectedEmployeeChips } from '../components/common/EmployeeMultiSelectFilter';
 import { getGoogleSheetsConfig, GoogleSheetsBackupConfig } from '../utils/googleSheetsBackup';
 import { ScheduleAssignment, WorkLocation } from '../types';
-import { getShiftBadgeStyle, getJobdeskBadgeStyle, getContrastTextColor, toCssSlug, isOffShiftCode } from '../utils/codeStyles';
+import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, toCssSlug, isOffShiftCode } from '../utils/codeStyles';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getStoredHolidays, saveStoredHolidays, HolidayRecord } from '../utils/holidayUtils';
 import { parseLocalDate, formatLocalDateIso, getTodayIso, getWeekAheadIso, formatDateDMY } from '../utils/dateUtils';
@@ -59,7 +59,7 @@ export const ShiftSchedule: React.FC = () => {
   const { showToast } = useToast();
 
   // View state: daily kanban, weekly table, monthly table (PRD 5.2, 5.3, 5.4)
-  const [viewMode, setViewMode] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
+  const [viewMode, setViewMode] = useState<'daily' | 'weekly' | 'monthly'>('daily');
 
   // Active anchor date
   const [currentDateStr, setCurrentDateStr] = useState<string>(() => getTodayIso());
@@ -97,7 +97,7 @@ export const ShiftSchedule: React.FC = () => {
   // Manual Form State
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formEmployeeId, setFormEmployeeId] = useState('');
-  const [formDate, setFormDate] = useState('2026-11-15');
+  const [formDate, setFormDate] = useState(() => getTodayIso());
   const [formShiftCode, setFormShiftCode] = useState('Pagi 7');
   const [formJobdeskCode, setFormJobdeskCode] = useState('');
   const [formLocation, setFormLocation] = useState<WorkLocation>('Badung');
@@ -273,11 +273,11 @@ export const ShiftSchedule: React.FC = () => {
   };
 
   // Open Add Assignment
-  const handleOpenAdd = (defaultEmpId?: string, defaultDate?: string) => {
+  const handleOpenAdd = (defaultEmpId?: string, defaultDate?: string, defaultShiftCode?: string) => {
     setEditingId(null);
     setFormEmployeeId(defaultEmpId || employees[0]?.id || '');
     setFormDate(defaultDate || currentDateStr);
-    setFormShiftCode('Pagi 7');
+    setFormShiftCode(defaultShiftCode || 'Pagi 7');
     setFormJobdeskCode('');
     setFormLocation('Badung');
     setFormStatus('Published');
@@ -817,74 +817,67 @@ export const ShiftSchedule: React.FC = () => {
                 </div>
 
                 {/* Column Cards */}
-                <div className="p-2.5 space-y-2 flex-1 min-h-[220px] bg-slate-50/50 dark:bg-white/[0.02]">
+                <div className="p-2.5 flex flex-col gap-2 flex-1 min-h-[220px] bg-slate-50/50 dark:bg-white/[0.02]">
                   {items.length === 0 ? (
-                    <div className="h-full flex items-center justify-center text-center p-4 text-[11px] text-slate-400 dark:text-gray-500">
+                    <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-[11px] text-slate-400 dark:text-gray-500">
                       Kosong
                     </div>
                   ) : (
-                    items.map((item) => {
-                      const noteBadge = getScheduleNoteBadge(item.note);
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => handleOpenEdit(item)}
-                          className={`relative w-full text-left p-3 rounded-xl border-0 hover:opacity-95 transition-all space-y-1.5 ${
-                            getShiftBadgeStyle(sh.code).card
-                          } ${
-                            item.publicationStatus === 'Draft' ? 'ring-2 ring-amber-400/80 ring-offset-1' : ''
-                          }`}
-                        >
-                          {noteBadge && (
-                            <span
-                              className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
-                              title={noteBadge.cleanText}
-                              aria-label={noteBadge.cleanText}
-                            />
-                          )}
-                          <div className="flex items-center justify-between pr-3">
-                            <span className="text-xs font-extrabold text-current truncate">
-                              {item.employeeName}
-                            </span>
-                            {item.publicationStatus === 'Draft' && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/20 text-amber-800 dark:text-amber-300 shrink-0 ml-2">
-                                DRAFT
-                              </span>
+                    <div className="space-y-2 flex-1">
+                      {items.map((item) => {
+                        const noteBadge = getScheduleNoteBadge(item.note);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleOpenEdit(item)}
+                            className={`relative w-full text-left p-3 rounded-xl border-0 hover:opacity-95 transition-all space-y-1.5 ${
+                              getShiftBadgeStyle(sh.code).card
+                            } ${
+                              item.publicationStatus === 'Draft' ? 'ring-2 ring-amber-400/80 ring-offset-1' : ''
+                            }`}
+                          >
+                            {noteBadge && (
+                              <span
+                                className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
+                                title={noteBadge.cleanText}
+                                aria-label={noteBadge.cleanText}
+                              />
                             )}
-                          </div>
-
-                          <div className="text-[10px] text-current opacity-80 font-mono">
-                            {item.employeeCode}
-                          </div>
-
-                          <div className="pt-1.5 border-t border-current/15 flex flex-col items-center justify-center text-center">
-                            <span className="font-mono font-black text-xs text-current text-center">
-                              {sh.code}
-                            </span>
-                            {!shIsOff && (
-                              <>
-                                <span className="text-[10px] text-current opacity-85 font-mono mt-0.5">
-                                  {`${sh.startTime} - ${sh.endTime}`}
+                            <div className="flex items-center justify-between pr-3">
+                              <span className="text-xs font-extrabold text-current truncate">
+                                {item.employeeName}
+                              </span>
+                              {item.publicationStatus === 'Draft' && (
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/20 text-amber-800 dark:text-amber-300 shrink-0 ml-2">
+                                  DRAFT
                                 </span>
-                                <span className="text-[9px] font-semibold text-current opacity-75 mt-0.5">
+                              )}
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-0.5">
+                              <span className="text-[10px] text-current opacity-80 font-mono truncate">
+                                {item.employeeCode}
+                              </span>
+                              {!shIsOff && (
+                                <span className="text-[10px] font-bold text-current opacity-85 shrink-0">
                                   {item.location || 'Badung'}
                                 </span>
-                              </>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
 
                   {canManageSchedule && (
                     <button
                       type="button"
-                      onClick={() => handleOpenAdd(undefined, currentDateStr)}
-                      className="w-full py-1.5 border border-dashed border-slate-200 dark:border-white/10 hover:border-[#F9C900] dark:hover:border-[#F9C900] rounded-lg text-[11px] font-medium text-slate-400 dark:text-gray-400 hover:text-[#111111] dark:hover:text-white flex items-center justify-center gap-1 transition-colors"
+                      onClick={() => handleOpenAdd(undefined, currentDateStr, sh.code)}
+                      className="w-full py-2 border border-dashed border-slate-300 dark:border-white/15 hover:border-[#F9C900] dark:hover:border-[#F9C900] bg-white/60 dark:bg-white/[0.02] hover:bg-[#F9C900]/10 rounded-xl text-[11px] font-bold text-slate-500 dark:text-gray-300 hover:text-[#111111] dark:hover:text-white flex items-center justify-center gap-1 transition-colors cursor-pointer shrink-0"
                     >
-                      <Plus className="w-3 h-3" /> Tambah
+                      <Plus className="w-3.5 h-3.5" /> Tambah
                     </button>
                   )}
                 </div>
@@ -1424,31 +1417,76 @@ export const ShiftSchedule: React.FC = () => {
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200/60 dark:border-white/10 text-xs">
-                <div>
-                  <span className="text-slate-500 dark:text-gray-400 text-[11px]">Tanggal:</span>
-                  <div className="font-bold text-slate-800 dark:text-white font-mono mt-0.5">
-                    {viewingAssignment.date}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-gray-400 text-[11px]">Jam Kerja:</span>
-                  <div className="font-bold text-slate-800 dark:text-white font-mono mt-0.5">
-                    {getShiftHours(viewingAssignment.shiftCode)}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-gray-400 text-[11px]">Jobdesk:</span>
-                  <div className="font-bold text-slate-800 dark:text-white mt-0.5">
-                    {isOffShiftCode(viewingAssignment.shiftCode, shifts) ? '-' : (viewingAssignment.jobdeskCode || '-')}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-slate-500 dark:text-gray-400 text-[11px]">Lokasi Hub:</span>
-                  <div className="font-bold text-slate-800 dark:text-white mt-0.5">
-                    {isOffShiftCode(viewingAssignment.shiftCode, shifts) ? '-' : (viewingAssignment.location || '-')}
-                  </div>
-                </div>
+              <div className="overflow-x-auto border border-slate-200/80 dark:border-white/10 rounded-xl bg-white dark:bg-[#18181A]">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#202023] text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10">
+                    <tr>
+                      <th className="py-2 px-3 whitespace-nowrap">Shift</th>
+                      <th className="py-2 px-3 whitespace-nowrap">Jobdesk</th>
+                      <th className="py-2 px-3 whitespace-nowrap">Agent</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="flex flex-col gap-0.5">
+                          <span
+                            className={`inline-flex w-fit items-center px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${
+                              getShiftBadgeStyle(viewingAssignment.shiftCode).badge
+                            }`}
+                          >
+                            {viewingAssignment.shiftCode}
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
+                            {getShiftHours(viewingAssignment.shiftCode)}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {!isOffShiftCode(viewingAssignment.shiftCode, shifts) && viewingAssignment.jobdeskCode ? (
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[10px] font-extrabold font-mono ${
+                              getJobdeskBadgeStyle(viewingAssignment.jobdeskCode).badge
+                            }`}
+                          >
+                            {viewingAssignment.jobdeskCode}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">-</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {!isOffShiftCode(viewingAssignment.shiftCode, shifts) && viewingAssignment.agent ? (
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-black font-mono inline-flex items-center gap-1.5 ${
+                              getAgentPillStyle(viewingAssignment.agent).bg
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                getAgentPillStyle(viewingAssignment.agent).dot
+                              }`}
+                            />
+                            <span>{viewingAssignment.agent}</span>
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">-</span>
+                        )}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-gray-400 pt-1">
+                <span>
+                  Tanggal: <strong className="font-mono text-slate-800 dark:text-white">{viewingAssignment.date}</strong>
+                </span>
+                {!isOffShiftCode(viewingAssignment.shiftCode, shifts) && (
+                  <span>
+                    Lokasi Hub: <strong className="text-slate-800 dark:text-white">{viewingAssignment.location || '-'}</strong>
+                  </span>
+                )}
               </div>
             </div>
 

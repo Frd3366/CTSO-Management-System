@@ -1094,97 +1094,87 @@ export const AgentDashboard: React.FC = () => {
         title="Detail Penugasan Agent"
         size="md"
       >
-        {selectedAssignmentForView && (
+        {selectedAssignmentForView && (() => {
+          const isOff = isOffShiftCode(selectedAssignmentForView.shiftCode, shifts);
+          return (
           <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
-                  Karyawan
-                </span>
-                <span className="text-xs font-bold text-slate-900 dark:text-white">
-                  {selectedAssignmentForView.employeeName} (
-                  {selectedAssignmentForView.employeeCode})
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
-                  Tanggal
-                </span>
-                <span className="text-xs font-mono font-bold text-slate-900 dark:text-white">
-                  {formatDateDMY(selectedAssignmentForView.date)}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
-                  Agent
-                </span>
-                {selectedAssignmentForView.agent ? (
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-black font-mono inline-flex items-center gap-1.5 ${
-                      getAgentPillStyle(selectedAssignmentForView.agent).bg
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        getAgentPillStyle(selectedAssignmentForView.agent).dot
-                      }`}
-                    />
-                    <span>{selectedAssignmentForView.agent}</span>
-                  </span>
-                ) : (
-                  <span className="text-xs text-slate-500 dark:text-gray-400 italic">
-                    Belum ada Agent
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
-                  Jobdesk
-                </span>
-                {selectedAssignmentForView.jobdeskCode ? (
-                  <span
-                    className={`px-2.5 py-0.5 rounded-lg text-[11px] font-black font-mono ${
-                      getJobdeskBadgeStyle(selectedAssignmentForView.jobdeskCode).badge
-                    }`}
-                  >
-                    {selectedAssignmentForView.jobdeskCode}
-                  </span>
-                ) : (
-                  <span className="text-xs text-slate-500 dark:text-gray-400 italic">
-                    Belum ada Jobdesk
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
-                  Shift & Jam Kerja
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${
-                      getShiftBadgeStyle(selectedAssignmentForView.shiftCode).badge
-                    }`}
-                  >
-                    {selectedAssignmentForView.shiftCode}
-                  </span>
-                  <span className="text-xs font-mono text-slate-700 dark:text-gray-300">
-                    {getShiftHours(selectedAssignmentForView.shiftCode)}
-                  </span>
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {selectedAssignmentForView.employeeName}
+                  </h3>
+                  <p className="text-[11px] font-mono text-slate-500 dark:text-gray-400">
+                    {selectedAssignmentForView.employeeCode} &bull; {formatDateDMY(selectedAssignmentForView.date)}
+                  </p>
                 </div>
+                {!isOff && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 text-[11px] font-bold text-slate-700 dark:text-gray-200">
+                    <MapPin className="w-3 h-3 text-slate-400" />
+                    <span>{selectedAssignmentForView.location || 'Badung'}</span>
+                  </span>
+                )}
               </div>
 
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 dark:text-gray-400">
-                  Lokasi
-                </span>
-                <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1">
-                  <MapPin className="w-3 h-3 text-slate-400" />
-                  <span>{selectedAssignmentForView.location || 'Badung'}</span>
-                </span>
+              <div className="overflow-x-auto border border-slate-200/80 dark:border-white/10 rounded-xl bg-white dark:bg-[#18181A]">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#202023] text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10">
+                    <tr>
+                      <th className="py-2 px-3 whitespace-nowrap">Shift</th>
+                      <th className="py-2 px-3 whitespace-nowrap">Jobdesk</th>
+                      <th className="py-2 px-3 whitespace-nowrap">Agent</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="flex flex-col gap-0.5">
+                          <span
+                            className={`inline-flex w-fit items-center px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${
+                              getShiftBadgeStyle(selectedAssignmentForView.shiftCode).badge
+                            }`}
+                          >
+                            {selectedAssignmentForView.shiftCode}
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
+                            {getShiftHours(selectedAssignmentForView.shiftCode)}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {!isOff && selectedAssignmentForView.jobdeskCode ? (
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[10px] font-extrabold font-mono ${
+                              getJobdeskBadgeStyle(selectedAssignmentForView.jobdeskCode).badge
+                            }`}
+                          >
+                            {selectedAssignmentForView.jobdeskCode}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">-</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {!isOff && selectedAssignmentForView.agent ? (
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-black font-mono inline-flex items-center gap-1.5 ${
+                              getAgentPillStyle(selectedAssignmentForView.agent).bg
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                getAgentPillStyle(selectedAssignmentForView.agent).dot
+                              }`}
+                            />
+                            <span>{selectedAssignmentForView.agent}</span>
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">-</span>
+                        )}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
 
               {selectedAssignmentForView.note && (
@@ -1214,7 +1204,8 @@ export const AgentDashboard: React.FC = () => {
               </button>
             </div>
           </div>
-        )}
+          );
+        })()}
       </Modal>
 
       {/* Modal: Add Agent Code (Admin / SPV) */}

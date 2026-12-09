@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
+import { getTodayIso } from '../utils/dateUtils';
 import { getShiftBadgeStyle, getJobdeskBadgeStyle } from '../utils/codeStyles';
 import { isScheduleActivityLog } from '../utils/logCategories';
 import { ActivityLogItem, ScheduleHistoryItem } from '../types';
@@ -39,8 +40,8 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
   // Permanent Delete Modal State (Admin Only - PRD Section 11.3)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteMode, setDeleteMode] = useState<'all' | 'date_range' | 'employee'>('all');
-  const [deleteStartDate, setDeleteStartDate] = useState('2026-11-01');
-  const [deleteEndDate, setDeleteEndDate] = useState('2026-11-14');
+  const [deleteStartDate, setDeleteStartDate] = useState(() => getTodayIso());
+  const [deleteEndDate, setDeleteEndDate] = useState(() => getTodayIso());
   const [deleteTargetEmployeeId, setDeleteTargetEmployeeId] = useState(employees[0]?.id || '');
   const [confirmText, setConfirmText] = useState('');
 

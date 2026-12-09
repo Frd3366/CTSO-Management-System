@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
+import { getTodayIso } from '../utils/dateUtils';
 import { RequestType, RequestStatus, WorkLocation } from '../types';
 import {
   ArrowLeftRight,
@@ -48,7 +49,7 @@ export const ScheduleSwap: React.FC = () => {
   // New Request Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [requestType, setRequestType] = useState<RequestType>('Shift Exchange');
-  const [workDate, setWorkDate] = useState('2026-11-16');
+  const [workDate, setWorkDate] = useState(() => getTodayIso());
   const [requesterEmpId, setRequesterEmpId] = useState(
     currentUser?.employeeId || employees[0]?.id || ''
   );
@@ -100,7 +101,7 @@ export const ScheduleSwap: React.FC = () => {
   // Submit Request Handler
   const handleOpenCreate = () => {
     setRequesterEmpId(currentUser?.employeeId || employees[0]?.id || '');
-    setWorkDate('2026-11-16');
+    setWorkDate(getTodayIso());
     setRequestType('Shift Exchange');
     setReason('');
     setIsModalOpen(true);
