@@ -844,8 +844,8 @@ export const ShiftSchedule: React.FC = () => {
                                 aria-label={noteBadge.cleanText}
                               />
                             )}
-                            <div className="flex items-center justify-between pr-3">
-                              <span className="text-xs font-extrabold text-current truncate">
+                            <div className="flex items-center justify-between pr-3 pb-1.5 border-b border-current/15">
+                              <span className="text-xs font-semibold text-current truncate">
                                 {item.employeeName}
                               </span>
                               {item.publicationStatus === 'Draft' && (
@@ -1079,7 +1079,7 @@ export const ShiftSchedule: React.FC = () => {
             <table className="w-full text-left border-separate border-spacing-0 text-xs">
               <thead className="text-slate-700 dark:text-gray-300 font-bold">
                 <tr>
-                  <th className="py-2 px-3 min-w-[148px] max-w-[168px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white font-bold shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
+                  <th className="py-2 px-3 min-w-[210px] max-w-[260px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white font-bold shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
                     Karyawan CTSO ({filteredEmployees.length})
                   </th>
                   {monthlyDays.map((d) => {
@@ -1143,8 +1143,8 @@ export const ShiftSchedule: React.FC = () => {
               <tbody>
                 {filteredEmployees.map((emp) => (
                   <tr key={emp.id} className="group hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
-                    <td className="py-1 px-3 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 font-bold text-slate-900 dark:text-white shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors max-w-[168px]">
-                      <div className="text-[11px] leading-tight truncate">{emp.name}</div>
+                    <td className="py-1 px-3 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 font-bold text-slate-900 dark:text-white shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors min-w-[210px] max-w-[260px]">
+                      <div className="text-[11px] leading-tight truncate" title={emp.name}>{emp.name}</div>
                       <div className="text-[9px] text-slate-400 font-mono font-normal truncate">{emp.employeeNo}</div>
                     </td>
                     {monthlyDays.map((d) => {

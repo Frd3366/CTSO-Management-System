@@ -222,8 +222,13 @@ export const syncDynamicStyles = (shifts?: ShiftMasterItem[], jobdesks?: Jobdesk
     const customText = j.textColor && j.textColor.startsWith('#') ? j.textColor : undefined;
     const badgeText = customText || '#FFFFFF';
 
-    const cardBgLight = blendSolidColor(color, 0.48, '#CBD5E1');
-    const cardBgDark = blendSolidColor(color, 0.44, '#1E293B');
+    const isCt2 = slug === 'ct2';
+    const cardBgLight = isCt2
+      ? blendSolidColor(color, 0.82, '#FDE68A')
+      : blendSolidColor(color, 0.48, '#CBD5E1');
+    const cardBgDark = isCt2
+      ? blendSolidColor(color, 0.72, '#1E293B')
+      : blendSolidColor(color, 0.44, '#1E293B');
     const textLight = customText || '#FFFFFF';
     const textDark = customText || '#F8FAFC';
 
