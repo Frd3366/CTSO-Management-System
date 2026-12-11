@@ -113,6 +113,10 @@ class ScheduleCreate(BaseModel):
     note: Optional[str] = None
 
 class ScheduleUpdate(BaseModel):
+    employee_id: Optional[str] = None
+    employee_name: Optional[str] = None
+    employee_code: Optional[str] = None
+    date: Optional[str] = None
     shift_code: Optional[str] = None
     shiftCode: Optional[str] = None
     jobdesk_code: Optional[str] = None

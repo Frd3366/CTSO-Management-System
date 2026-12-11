@@ -13,12 +13,20 @@ export const Login: React.FC = () => {
   useEffect(() => {
     const root = document.documentElement;
     const hadDark = root.classList.contains('dark');
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    const prevMeta = meta?.content || 'light dark';
     root.classList.remove('dark');
+    if (meta) {
+      meta.content = 'light';
+    }
 
     return () => {
       const saved = localStorage.getItem('cms_theme');
       if (saved === 'dark' || (!saved && hadDark)) {
         root.classList.add('dark');
+        if (meta) meta.content = 'dark';
+      } else if (meta) {
+        meta.content = saved === 'light' ? 'light' : prevMeta;
       }
     };
   }, []);

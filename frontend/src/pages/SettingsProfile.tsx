@@ -176,9 +176,14 @@ export const SettingsProfile: React.FC = () => {
 
             <form onSubmit={handleChangePassword} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Password Saat Ini</label>
+                <label htmlFor="current-password" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Password Saat Ini
+                </label>
                 <input
+                  id="current-password"
+                  name="current-password"
                   type="password"
+                  autoComplete="current-password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="••••••••"
@@ -189,9 +194,14 @@ export const SettingsProfile: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Password Baru</label>
+                  <label htmlFor="new-password" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Password Baru
+                  </label>
                   <input
+                    id="new-password"
+                    name="new-password"
                     type="password"
+                    autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     minLength={8}
@@ -201,9 +211,14 @@ export const SettingsProfile: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Ulangi Password Baru</label>
+                  <label htmlFor="confirm-password" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Ulangi Password Baru
+                  </label>
                   <input
+                    id="confirm-password"
+                    name="confirm-password"
                     type="password"
+                    autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Ketik ulang password baru"

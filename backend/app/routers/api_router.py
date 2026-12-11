@@ -507,11 +507,42 @@ def update_schedule(
     db: Session = Depends(get_db),
     _: UserModel = Depends(require_admin_or_spv)
 ):
-    sched = db.query(ScheduleModel).filter(ScheduleModel.id == sched_id).first()
-    if not sched:
-        raise HTTPException(status_code=404, detail="Jadwal tidak ditemukan.")
-
     data = req.dict(exclude_unset=True)
+    sched = db.query(ScheduleModel).filter(ScheduleModel.id == sched_id).first()
+
+    # Fallback lookup by (employee_id, date) or (employee_code, date) when local ID differs from DB UUID
+    req_emp_id = (data.get("employee_id") or "").strip()
+    req_emp_code = (data.get("employee_code") or "").strip()
+    req_date = (data.get("date") or "").strip()
+
+    if not sched and req_emp_id and req_date:
+        sched = db.query(ScheduleModel).filter(
+            ScheduleModel.employee_id == req_emp_id,
+            ScheduleModel.date == req_date
+        ).first()
+    if not sched and req_emp_code and req_date:
+        sched = db.query(ScheduleModel).filter(
+            ScheduleModel.employee_code == req_emp_code,
+            ScheduleModel.date == req_date
+        ).first()
+
+    # Auto-upsert if row does not yet exist in DB (e.g. created offline or dropped during bulk burst)
+    if not sched:
+        req_shift = data.get("shift_code") or data.get("shiftCode")
+        if req_emp_id and req_date and req_shift:
+            sched = ScheduleModel(
+                id=sched_id,
+                employee_id=req_emp_id,
+                employee_name=(data.get("employee_name") or "Karyawan").strip(),
+                employee_code=req_emp_code or req_emp_id,
+                date=req_date,
+                shift_code=req_shift,
+                publication_status=data.get("publication_status") or data.get("publicationStatus") or "Published"
+            )
+            db.add(sched)
+        else:
+            raise HTTPException(status_code=404, detail="Jadwal tidak ditemukan.")
+
     if "shift_code" in data:
         sched.shift_code = data["shift_code"]
     elif "shiftCode" in data:
@@ -548,7 +579,8 @@ def update_schedule(
 
     sched.updated_at = datetime.utcnow()
     db.commit()
-    return {"success": True}
+    db.refresh(sched)
+    return {"success": True, "data": {"id": sched.id}}
 
 @router.delete("/schedules/{sched_id}")
 def delete_schedule(

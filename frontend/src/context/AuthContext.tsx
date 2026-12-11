@@ -1397,7 +1397,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       apiClient.isBackendAvailable().then((isUp) => {
         if (isUp) {
-          apiClient.post('/schedules', {
+          apiClient.post<{ success: boolean; data?: { id?: string } }>('/schedules', {
             id: newRecord.id,
             employee_id: newRecord.employeeId,
             employee_name: newRecord.employeeName,
@@ -1409,6 +1409,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             agent: newRecord.agent || null,
             publication_status: newRecord.publicationStatus || 'Published',
             note: newRecord.note || null
+          }).then((res) => {
+            const backendId = res.data?.data?.id;
+            if (res.success && backendId && backendId !== newRecord.id) {
+              setSchedules((prev) =>
+                prev.map((s) => (s.id === newRecord.id ? { ...s, id: backendId } : s))
+              );
+            } else if (!res.success) {
+              console.warn('Backend schedule create failed:', res.error);
+            }
           }).catch((e) => console.warn('Failed to persist new schedule to backend', e));
         }
       });
@@ -1531,17 +1540,51 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         })
       );
 
-      // Asynchronously update on server if online
-      apiClient.put(`/schedules/${id}`, {
+      // Asynchronously update on server (with identity fallback & POST upsert fallback)
+      const scheduleSyncPayload = {
+        id,
+        employee_id: empId,
+        employee_name: updates.employeeName || current.employeeName,
+        employee_code: updates.employeeCode || current.employeeCode,
+        date,
         shift_code: shiftCode,
         jobdesk_code: afterSnapshot.jobdeskCode || null,
         location: afterSnapshot.location || null,
         agent: resolvedAgent || null,
         publication_status: publicationStatus,
         note: updates.note !== undefined ? (updates.note || null) : (current.note || null)
-      }).catch((err) => {
-        console.warn('Backend schedule update error:', err);
-      });
+      };
+
+      apiClient.put<{ success: boolean; data?: { id?: string } }>(`/schedules/${id}`, scheduleSyncPayload)
+        .then(async (res) => {
+          if (res.success) {
+            const backendId = res.data?.data?.id;
+            if (backendId && backendId !== id) {
+              setSchedules((prev) =>
+                prev.map((s) => (s.id === id ? { ...s, id: backendId } : s))
+              );
+            }
+            return;
+          }
+          // Fallback to POST /schedules upsert when PUT fails (e.g. ID mismatch or missing row)
+          const postRes = await apiClient.post<{ success: boolean; data?: { id?: string } }>(
+            '/schedules',
+            scheduleSyncPayload
+          );
+          if (postRes.success) {
+            const backendId = postRes.data?.data?.id;
+            if (backendId && backendId !== id) {
+              setSchedules((prev) =>
+                prev.map((s) => (s.id === id ? { ...s, id: backendId } : s))
+              );
+            }
+          } else {
+            console.error('Backend schedule update & upsert fallback failed:', res.error, postRes.error);
+          }
+        })
+        .catch((err) => {
+          console.warn('Backend schedule update error:', err);
+        });
 
       // Record snapshot to Schedule History
       const histItem: ScheduleHistoryItem = {
