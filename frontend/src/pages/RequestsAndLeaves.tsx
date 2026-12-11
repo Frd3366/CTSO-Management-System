@@ -6,6 +6,7 @@ import { apiClient } from '../api/client';
 import { RosterChangeRequest, LeaveRecord, RequestType, LeaveType } from '../types';
 import { getShiftBadgeStyle, getJobdeskBadgeStyle } from '../utils/codeStyles';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
+import { ScheduleApprovalPreview } from '../components/requests/ScheduleApprovalPreview';
 import { getTodayIso } from '../utils/dateUtils';
 import {
   getTelegramConfig,
@@ -781,15 +782,9 @@ export const RequestsAndLeaves: React.FC = () => {
                               </button>
                               <button
                                 type="button"
-                                title="Approve"
-                                aria-label="Approve"
-                                onClick={() => {
-                                  const res = approveRequest(req.id);
-                                  showToast(
-                                    res.message || 'Request disetujui & schedule otomatis diperbarui.',
-                                    'success'
-                                  );
-                                }}
+                                title="Preview Schedule & Approve"
+                                aria-label="Preview Schedule & Approve"
+                                onClick={() => setSelectedShiftReview(req)}
                                 className="p-1.5 rounded-lg bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] cursor-pointer transition-colors"
                               >
                                 <Check className="w-3.5 h-3.5" />
@@ -945,12 +940,9 @@ export const RequestsAndLeaves: React.FC = () => {
                             </button>
                             <button
                               type="button"
-                              title="Approve"
-                              aria-label="Approve"
-                              onClick={() => {
-                                approveLeave(leave.id);
-                                showToast('Pengajuan cuti/izin disetujui & schedule diperbarui.', 'success');
-                              }}
+                              title="Preview Schedule & Approve"
+                              aria-label="Preview Schedule & Approve"
+                              onClick={() => setSelectedLeaveReview(leave)}
                               className="p-1.5 rounded-lg bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] cursor-pointer transition-colors"
                             >
                               <Check className="w-3.5 h-3.5" />
@@ -1467,7 +1459,7 @@ export const RequestsAndLeaves: React.FC = () => {
           onClick={() => setSelectedShiftReview(null)}
         >
           <div
-            className="bg-white dark:bg-[#18181A] rounded-2xl max-w-lg w-full p-6 border border-slate-200 dark:border-white/15 shadow-xl space-y-4"
+            className="bg-white dark:bg-[#18181A] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 border border-slate-200 dark:border-white/15 shadow-xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-white/10 pb-3">
@@ -1621,6 +1613,18 @@ export const RequestsAndLeaves: React.FC = () => {
               </div>
             </div>
 
+            {(selectedShiftReview.status === 'Pending Approval' ||
+              selectedShiftReview.status === 'Pending Replacement' ||
+              (selectedShiftReview.status as string) === 'Pending') && (
+              <ScheduleApprovalPreview
+                mode="shift"
+                request={selectedShiftReview}
+                schedules={schedules}
+                shifts={shifts}
+                employees={employees}
+              />
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/10 flex-wrap">
               {selectedShiftReview.replacementEmployeeId === currentUser?.employeeId &&
                 selectedShiftReview.status === 'Pending Replacement' && (
@@ -1671,17 +1675,17 @@ export const RequestsAndLeaves: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      title="Approve"
-                      aria-label="Approve"
+                      title="Konfirmasi & Approve"
+                      aria-label="Konfirmasi & Approve"
                       onClick={() => {
                         const res = approveRequest(selectedShiftReview.id);
                         showToast(res.message || 'Request disetujui & schedule otomatis diperbarui.', 'success');
                         setSelectedShiftReview(null);
                       }}
-                      className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>Approve</span>
+                      <span>Konfirmasi &amp; Approve</span>
                     </button>
                   </>
                 )}
@@ -1742,7 +1746,7 @@ export const RequestsAndLeaves: React.FC = () => {
           onClick={() => setSelectedLeaveReview(null)}
         >
           <div
-            className="bg-white dark:bg-[#18181A] rounded-2xl max-w-lg w-full p-6 border border-slate-200 dark:border-white/15 shadow-xl space-y-4"
+            className="bg-white dark:bg-[#18181A] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 border border-slate-200 dark:border-white/15 shadow-xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-white/10 pb-3">
@@ -1810,6 +1814,16 @@ export const RequestsAndLeaves: React.FC = () => {
               </div>
             </div>
 
+            {selectedLeaveReview.status === 'Pending' && (
+              <ScheduleApprovalPreview
+                mode="leave"
+                leave={selectedLeaveReview}
+                schedules={schedules}
+                shifts={shifts}
+                employees={employees}
+              />
+            )}
+
             {selectedLeaveReview.status === 'Approved' && (
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -1836,17 +1850,17 @@ export const RequestsAndLeaves: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    title="Approve"
-                    aria-label="Approve"
+                    title="Konfirmasi & Approve"
+                    aria-label="Konfirmasi & Approve"
                     onClick={() => {
                       approveLeave(selectedLeaveReview.id);
                       showToast('Pengajuan cuti/izin disetujui & schedule diperbarui.', 'success');
                       setSelectedLeaveReview(null);
                     }}
-                    className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    <span>Approve</span>
+                    <span>Konfirmasi &amp; Approve</span>
                   </button>
                 </>
               )}

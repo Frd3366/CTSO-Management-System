@@ -30,6 +30,8 @@ export interface ModernDatePickerProps {
   required?: boolean;
   minDate?: string;
   maxDate?: string;
+  compact?: boolean;
+  displayText?: string;
 }
 
 export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
@@ -42,7 +44,9 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
   align = 'left',
   required = false,
   minDate,
-  maxDate
+  maxDate,
+  compact = false,
+  displayText
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -246,7 +250,7 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
   const selectedHolidayName = value ? holidays[value] : null;
 
   return (
-    <div className={`relative inline-block w-full text-left ${className}`}>
+    <div className={`relative inline-block ${compact ? 'w-auto' : 'w-full'} text-left ${className}`}>
       {label && (
         <label className="block text-xs font-bold text-[#202020] dark:text-gray-200 mb-1.5 flex items-center justify-between">
           <span>{label}</span>
@@ -260,19 +264,23 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setIsOpen((prev) => !prev)}
-        className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border transition-all text-xs shadow-2xs ${
+        className={`${compact ? 'w-auto px-3 py-1.5 gap-2' : 'w-full px-3.5 py-2.5 gap-2.5'} flex items-center justify-between rounded-xl border transition-all text-xs shadow-2xs ${
           isOpen
             ? 'border-[#FFD416] ring-2 ring-[#FFE160]/40 bg-white dark:bg-[#202020]'
             : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#202020] hover:border-[#FFD416] dark:hover:border-[#FFD416]/70'
         } ${disabled ? 'opacity-50 cursor-not-allowed bg-slate-100 dark:bg-white/5' : 'cursor-pointer'}`}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-6 h-6 rounded-lg bg-[#FFE160]/20 text-[#202020] dark:text-[#FFD416] flex items-center justify-center shrink-0">
+        <div className={`flex items-center ${compact ? 'gap-2' : 'gap-2.5'} min-w-0`}>
+          <div className="w-6 h-6 rounded-lg bg-[#FFE160]/25 text-[#202020] dark:text-[#FFD416] flex items-center justify-center shrink-0">
             <CalendarIcon className="w-3.5 h-3.5 text-[#202020] dark:text-[#FFD416]" />
           </div>
           <div className="truncate text-left">
-            {value ? (
-              <span className="font-bold text-[#202020] dark:text-white">
+            {displayText ? (
+              <span className="font-bold text-[#202020] dark:text-white whitespace-nowrap">
+                {displayText}
+              </span>
+            ) : value ? (
+              <span className="font-bold text-[#202020] dark:text-white whitespace-nowrap">
                 {formatDateShortIndo(value)}
               </span>
             ) : (
@@ -284,11 +292,6 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
         </div>
 
         <div className="flex items-center gap-1 shrink-0 text-slate-400">
-          {value && value === todayIso && (
-            <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#FFD416]/20 text-[#202020] dark:text-[#FFD416]">
-              Today
-            </span>
-          )}
           <ChevronDown
             className={`w-3.5 h-3.5 transition-transform duration-200 ${
               isOpen ? 'rotate-180 text-[#202020] dark:text-[#FFD416]' : 'text-slate-400'

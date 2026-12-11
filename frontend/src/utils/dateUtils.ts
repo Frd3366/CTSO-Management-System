@@ -63,6 +63,13 @@ export const formatDateShortIndo = (isoDate: string): string => {
   return `${dayName}, ${d.getDate()} ${monthName} ${d.getFullYear()}`;
 };
 
+export const formatDateShortNoDayIndo = (isoDate: string): string => {
+  if (!isoDate) return '';
+  const d = parseLocalDate(isoDate);
+  const monthName = MONTH_NAMES_INDO[d.getMonth()].slice(0, 3);
+  return `${d.getDate()} ${monthName} ${d.getFullYear()}`;
+};
+
 export const formatDateLongIndo = (isoDate: string): string => {
   if (!isoDate) return '';
   const d = parseLocalDate(isoDate);

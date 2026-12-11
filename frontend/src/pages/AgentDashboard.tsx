@@ -14,6 +14,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
+import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import {
   EmployeeMultiSelectFilter,
   SelectedEmployeeChips
@@ -34,6 +35,7 @@ import {
 } from '../utils/agentStorage';
 import {
   formatDateDMY,
+  formatDateShortNoDayIndo,
   formatLocalDateIso,
   getTodayIso,
   parseLocalDate
@@ -444,24 +446,35 @@ export const AgentDashboard: React.FC = () => {
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
 
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202020] text-xs font-bold text-[#202020] dark:text-white font-mono shadow-2xs">
-            <div className="w-6 h-6 rounded-lg bg-[#FFE160]/25 text-[#202020] dark:text-[#FFD416] flex items-center justify-center shrink-0">
-              <CalendarIcon
-                className="w-3.5 h-3.5 text-[#202020] dark:text-[#FFD416]"
-                aria-hidden="true"
-              />
-            </div>
-            <span>
-              {agentScope === 'daily' && formatDateDMY(currentDateStr)}
-              {agentScope === 'weekly' &&
-                `${formatDateDMY(weeklyDays[0]?.iso)} – ${formatDateDMY(weeklyDays[6]?.iso)}`}
-              {agentScope === 'monthly' &&
-                currentAnchorDate.toLocaleString('id-ID', {
+          {agentScope === 'daily' ? (
+            <ModernDatePicker
+              value={currentDateStr}
+              onChange={(d) => setCurrentDateStr(d)}
+              compact
+            />
+          ) : agentScope === 'weekly' ? (
+            <ModernDatePicker
+              value={currentDateStr}
+              onChange={(d) => setCurrentDateStr(d)}
+              compact
+              displayText={`${formatDateShortNoDayIndo(weeklyDays[0]?.iso)} – ${formatDateShortNoDayIndo(weeklyDays[6]?.iso)}`}
+            />
+          ) : (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202020] text-xs font-bold text-[#202020] dark:text-white shadow-2xs">
+              <div className="w-6 h-6 rounded-lg bg-[#FFE160]/25 text-[#202020] dark:text-[#FFD416] flex items-center justify-center shrink-0">
+                <CalendarIcon
+                  className="w-3.5 h-3.5 text-[#202020] dark:text-[#FFD416]"
+                  aria-hidden="true"
+                />
+              </div>
+              <span className="whitespace-nowrap">
+                {currentAnchorDate.toLocaleString('id-ID', {
                   month: 'long',
                   year: 'numeric'
                 })}
-            </span>
-          </div>
+              </span>
+            </div>
+          )}
 
           <button
             type="button"

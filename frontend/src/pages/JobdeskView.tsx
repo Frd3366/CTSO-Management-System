@@ -38,7 +38,7 @@ import {
 } from '../utils/codeStyles';
 import { getStoredHolidays, saveStoredHolidays, HolidayRecord } from '../utils/holidayUtils';
 import { CUSTOM_AGENTS_STORAGE_KEY, CUSTOM_AGENTS_UPDATED_EVENT, getStoredAgents, saveStoredAgents } from '../utils/agentStorage';
-import { parseLocalDate, formatLocalDateIso, getTodayIso } from '../utils/dateUtils';
+import { parseLocalDate, formatLocalDateIso, getTodayIso, formatDateShortNoDayIndo } from '../utils/dateUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getScheduleNoteBadge } from '../utils/scheduleNote';
 
@@ -569,17 +569,29 @@ export const JobdeskView: React.FC = () => {
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
 
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202020] text-xs font-bold text-[#202020] dark:text-white font-mono shadow-2xs">
-            <div className="w-6 h-6 rounded-lg bg-[#FFE160]/25 text-[#202020] dark:text-[#FFD416] flex items-center justify-center shrink-0">
-              <CalendarIcon className="w-3.5 h-3.5 text-[#202020] dark:text-[#FFD416]" aria-hidden="true" />
+          {viewMode === 'daily' ? (
+            <ModernDatePicker
+              value={currentDateStr}
+              onChange={(d) => setCurrentDateStr(d)}
+              compact
+            />
+          ) : viewMode === 'weekly' ? (
+            <ModernDatePicker
+              value={currentDateStr}
+              onChange={(d) => setCurrentDateStr(d)}
+              compact
+              displayText={`${formatDateShortNoDayIndo(weeklyDays[0]?.iso)} – ${formatDateShortNoDayIndo(weeklyDays[6]?.iso)}`}
+            />
+          ) : (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202020] text-xs font-bold text-[#202020] dark:text-white shadow-2xs">
+              <div className="w-6 h-6 rounded-lg bg-[#FFE160]/25 text-[#202020] dark:text-[#FFD416] flex items-center justify-center shrink-0">
+                <CalendarIcon className="w-3.5 h-3.5 text-[#202020] dark:text-[#FFD416]" aria-hidden="true" />
+              </div>
+              <span className="whitespace-nowrap">
+                {currentAnchorDate.toLocaleString('id-ID', { month: 'long', year: 'numeric' })}
+              </span>
             </div>
-            <span>
-              {viewMode === 'daily' && formatDateDMY(currentDateStr)}
-              {viewMode === 'weekly' && `${formatDateDMY(weeklyDays[0]?.iso)} – ${formatDateDMY(weeklyDays[6]?.iso)}`}
-              {viewMode === 'monthly' &&
-                currentAnchorDate.toLocaleString('id-ID', { month: 'long', year: 'numeric' })}
-            </span>
-          </div>
+          )}
 
           <button
             type="button"

@@ -5,12 +5,16 @@ import { Modal } from '../components/common/Modal';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { GoogleSheetsBackupModal } from '../components/common/GoogleSheetsBackupModal';
 import { EmployeeMultiSelectFilter, SelectedEmployeeChips } from '../components/common/EmployeeMultiSelectFilter';
+import {
+  ScheduleApprovalPreview,
+  computeApprovalSchedulePreview
+} from '../components/requests/ScheduleApprovalPreview';
 import { getGoogleSheetsConfig, GoogleSheetsBackupConfig } from '../utils/googleSheetsBackup';
-import { ScheduleAssignment, WorkLocation } from '../types';
+import { LeaveRecord, RosterChangeRequest, ScheduleAssignment, WorkLocation } from '../types';
 import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, toCssSlug, isOffShiftCode } from '../utils/codeStyles';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getStoredHolidays, saveStoredHolidays, syncIndonesianHolidaysForYear, HolidayRecord } from '../utils/holidayUtils';
-import { parseLocalDate, formatLocalDateIso, getTodayIso, getWeekAheadIso, formatDateDMY } from '../utils/dateUtils';
+import { parseLocalDate, formatLocalDateIso, getTodayIso, getWeekAheadIso, formatDateDMY, formatDateShortNoDayIndo } from '../utils/dateUtils';
 import { getScheduleNoteBadge } from '../utils/scheduleNote';
 import {
   getFridayMiddayWarning,
@@ -37,7 +41,8 @@ import {
   AlertTriangle,
   FileSpreadsheet,
   Check,
-  StickyNote
+  StickyNote,
+  X
 } from 'lucide-react';
 
 export const ShiftSchedule: React.FC = () => {
@@ -46,6 +51,8 @@ export const ShiftSchedule: React.FC = () => {
     shifts,
     jobdesks,
     employees,
+    requests,
+    leaves,
     currentUser,
     addSchedule,
     updateSchedule,
@@ -53,7 +60,11 @@ export const ShiftSchedule: React.FC = () => {
     publishSchedule,
     bulkAssignSchedule,
     copyPreviousSchedule,
-    autoGenerateSchedule
+    autoGenerateSchedule,
+    approveRequest,
+    rejectRequest,
+    approveLeave,
+    rejectLeave
   } = useAuth();
 
   const { showToast } = useToast();
@@ -119,6 +130,139 @@ export const ShiftSchedule: React.FC = () => {
 
   // Permissions check (PRD Section 2.4 & 5.8)
   const canManageSchedule = currentUser?.role === 'Admin' || currentUser?.role === 'SPV';
+
+  // Pending Requests & Leaves Ghost Preview Map (renders dashed ghost cells directly in Schedule)
+  type PendingPreviewTarget =
+    | { mode: 'shift'; item: RosterChangeRequest }
+    | { mode: 'leave'; item: LeaveRecord };
+
+  interface PendingGhostEntry {
+    key: string;
+    date: string;
+    employeeId: string;
+    employeeName: string;
+    employeeCode: string;
+    location: string;
+    beforeShiftCode?: string;
+    targetShiftCode: string;
+    tooltip: string;
+    target: PendingPreviewTarget;
+  }
+
+  const [detailPreviewTarget, setDetailPreviewTarget] = useState<PendingPreviewTarget | null>(null);
+
+  const { pendingGhostByCell, pendingGhostList } = useMemo(() => {
+    const byCell = new Map<string, PendingGhostEntry>();
+    const list: PendingGhostEntry[] = [];
+
+    const pendingReqs = requests.filter((r) =>
+      (r.status || '').trim().toLowerCase().includes('pending')
+    );
+
+    const pendingLvs = leaves.filter((l) =>
+      (l.status || '').trim().toLowerCase().includes('pending')
+    );
+
+    const registerChanges = (target: PendingPreviewTarget) => {
+      const sim = computeApprovalSchedulePreview({
+        mode: target.mode,
+        request: target.mode === 'shift' ? target.item : undefined,
+        leave: target.mode === 'leave' ? target.item : undefined,
+        schedules,
+        shifts,
+        employees
+      });
+
+      const labelPrefix =
+        target.mode === 'shift'
+          ? `Pending ${target.item.requestType === 'Shift Exchange' ? 'Tukar Shift' : target.item.requestType}`
+          : `Pending ${target.item.type}`;
+
+      sim.rowChanges.forEach((row) => {
+        const rowNameLower = (row.employeeName || '').trim().toLowerCase();
+        const emp = employees.find(
+          (e) =>
+            e.id === row.employeeId ||
+            e.employeeNo === row.employeeId ||
+            e.employeeNo === row.employeeCode ||
+            (rowNameLower && e.name.trim().toLowerCase() === rowNameLower)
+        );
+        const canonicalEmpId = emp?.id || row.employeeId;
+        const canonicalName = emp?.name || row.employeeName;
+        const entry: PendingGhostEntry = {
+          key: `${row.date}__${canonicalEmpId}`,
+          date: row.date,
+          employeeId: canonicalEmpId,
+          employeeName: canonicalName,
+          employeeCode: emp?.employeeNo || row.employeeCode,
+          location: emp?.defaultLocation || 'Badung',
+          beforeShiftCode: row.before.shiftCode,
+          targetShiftCode: row.after.shiftCode,
+          tooltip: `${labelPrefix}: ${row.before.shiftCode ? `${row.before.shiftCode} → ` : ''}${row.after.shiftCode}${
+            canManageSchedule ? ' (Klik untuk preview & approve)' : ' (Menunggu persetujuan)'
+          }`,
+          target
+        };
+
+        byCell.set(`${row.date}__${canonicalEmpId}`, entry);
+        if (emp?.employeeNo) {
+          byCell.set(`${row.date}__${emp.employeeNo}`, entry);
+        }
+        if (canonicalName) {
+          byCell.set(`${row.date}__name:${canonicalName.trim().toLowerCase()}`, entry);
+        }
+        list.push(entry);
+      });
+    };
+
+    pendingReqs.forEach((req) => registerChanges({ mode: 'shift', item: req }));
+    pendingLvs.forEach((leave) => registerChanges({ mode: 'leave', item: leave }));
+
+    return { pendingGhostByCell: byCell, pendingGhostList: list };
+  }, [requests, leaves, schedules, shifts, employees, canManageSchedule]);
+
+  const getPendingGhostForCell = (
+    emp: { id: string; employeeNo?: string; name?: string },
+    dateIso: string
+  ) =>
+    pendingGhostByCell.get(`${dateIso}__${emp.id}`) ||
+    (emp.employeeNo ? pendingGhostByCell.get(`${dateIso}__${emp.employeeNo}`) : undefined) ||
+    (emp.name ? pendingGhostByCell.get(`${dateIso}__name:${emp.name.trim().toLowerCase()}`) : undefined);
+
+  const matchesShiftColumnCode = (targetCode: string, colCode: string, colName?: string) => {
+    const t = (targetCode || '').trim().toLowerCase();
+    const c = (colCode || '').trim().toLowerCase();
+    const n = (colName || '').trim().toLowerCase();
+    if (!t || !c) return false;
+    if (t === c) return true;
+    if ((t === 'ijin' || t === 'izin') && (c === 'ijin' || c === 'izin' || n.includes('ijin') || n.includes('izin'))) return true;
+    if (t === 'cuti' && (c.includes('cuti') || n.includes('cuti'))) return true;
+    if (t === 'sakit' && (c.includes('sakit') || n.includes('sakit'))) return true;
+    if ((t === 'off' || t === 'day off') && (c === 'off' || c === 'day off' || c === 'libur')) return true;
+    return false;
+  };
+
+  const handleApprovePreviewTarget = (target: PendingPreviewTarget) => {
+    if (target.mode === 'shift') {
+      const res = approveRequest(target.item.id);
+      showToast(res.message || 'Request disetujui & schedule otomatis diperbarui.', 'success');
+    } else {
+      approveLeave(target.item.id);
+      showToast('Pengajuan cuti/izin disetujui & schedule diperbarui.', 'success');
+    }
+    setDetailPreviewTarget(null);
+  };
+
+  const handleRejectPreviewTarget = (target: PendingPreviewTarget) => {
+    if (target.mode === 'shift') {
+      rejectRequest(target.item.id, 'Rejected by supervisor');
+      showToast('Request ditolak.', 'info');
+    } else {
+      rejectLeave(target.item.id);
+      showToast('Pengajuan cuti/izin ditolak.', 'info');
+    }
+    setDetailPreviewTarget(null);
+  };
 
   // Holiday (Hari Besar) State
   const [holidays, setHolidays] = useState<HolidayRecord>(() => getStoredHolidays());
@@ -642,23 +786,25 @@ export const ShiftSchedule: React.FC = () => {
           </button>
 
           {viewMode === 'daily' ? (
-            <div className="min-w-[190px]">
-              <ModernDatePicker
-                value={currentDateStr}
-                onChange={(d) => setCurrentDateStr(d)}
-                showQuickPresets={true}
-                className="w-auto"
-              />
-            </div>
+            <ModernDatePicker
+              value={currentDateStr}
+              onChange={(d) => setCurrentDateStr(d)}
+              compact
+            />
+          ) : viewMode === 'weekly' ? (
+            <ModernDatePicker
+              value={currentDateStr}
+              onChange={(d) => setCurrentDateStr(d)}
+              compact
+              displayText={`${formatDateShortNoDayIndo(weeklyDays[0]?.iso)} – ${formatDateShortNoDayIndo(weeklyDays[6]?.iso)}`}
+            />
           ) : (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202020] text-xs font-bold text-[#202020] dark:text-white font-mono shadow-2xs">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202020] text-xs font-bold text-[#202020] dark:text-white shadow-2xs">
               <div className="w-6 h-6 rounded-lg bg-[#FFE160]/25 text-[#202020] dark:text-[#FFD416] flex items-center justify-center shrink-0">
                 <CalendarIcon className="w-3.5 h-3.5 text-[#202020] dark:text-[#FFD416]" aria-hidden="true" />
               </div>
-              <span>
-                {viewMode === 'weekly' && `${formatDateDMY(weeklyDays[0]?.iso)} – ${formatDateDMY(weeklyDays[6]?.iso)}`}
-                {viewMode === 'monthly' &&
-                  currentAnchorDate.toLocaleString('id-ID', { month: 'long', year: 'numeric' })}
+              <span className="whitespace-nowrap">
+                {currentAnchorDate.toLocaleString('id-ID', { month: 'long', year: 'numeric' })}
               </span>
             </div>
           )}
@@ -791,6 +937,21 @@ export const ShiftSchedule: React.FC = () => {
               );
             });
 
+            const pendingItems = pendingGhostList.filter((g) => {
+              if (g.date !== currentDateStr) return false;
+              if (!matchesShiftColumnCode(g.targetShiftCode, sh.code, sh.name)) return false;
+              if (items.some((it) => it.employeeId === g.employeeId || it.employeeCode === g.employeeCode)) {
+                return false;
+              }
+              if (!hasEmpFilter) return true;
+              return filteredEmployees.some(
+                (emp) =>
+                  emp.id === g.employeeId ||
+                  emp.employeeNo === g.employeeCode ||
+                  emp.name.trim().toLowerCase() === g.employeeName.trim().toLowerCase()
+              );
+            });
+
             return (
               <div
                 key={sh.id}
@@ -821,7 +982,7 @@ export const ShiftSchedule: React.FC = () => {
 
                 {/* Column Cards */}
                 <div className="p-2.5 flex flex-col gap-2 flex-1 min-h-[220px] bg-slate-50/50 dark:bg-white/[0.02]">
-                  {items.length === 0 ? (
+                  {items.length === 0 && pendingItems.length === 0 ? (
                     <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-[11px] text-slate-400 dark:text-gray-500">
                       Kosong
                     </div>
@@ -871,6 +1032,40 @@ export const ShiftSchedule: React.FC = () => {
                           </button>
                         );
                       })}
+
+                      {pendingItems.map((ghost) => (
+                        <button
+                          key={`ghost-${ghost.key}-${ghost.targetShiftCode}`}
+                          type="button"
+                          onClick={() => {
+                            if (canManageSchedule) setDetailPreviewTarget(ghost.target);
+                          }}
+                          title={ghost.tooltip}
+                          className={`relative w-full text-left p-3 rounded-xl border border-dashed border-slate-300/85 dark:border-white/20 bg-slate-50/75 dark:bg-white/[0.03] text-slate-500 dark:text-slate-400 opacity-75 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 transition-all space-y-1.5 ${
+                            canManageSchedule ? 'cursor-pointer' : 'cursor-default'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between pb-1.5 border-b border-slate-200/80 dark:border-white/10">
+                            <span className="text-xs font-semibold truncate">
+                              {ghost.employeeName}
+                            </span>
+                            <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300 shrink-0 ml-2">
+                              Pending
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <span className="text-[10px] opacity-80 font-mono truncate">
+                              {ghost.employeeCode}
+                            </span>
+                            {!shIsOff && (
+                              <span className="text-[10px] font-semibold opacity-85 shrink-0">
+                                {ghost.location}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      ))}
                     </div>
                   )}
 
@@ -979,6 +1174,7 @@ export const ShiftSchedule: React.FC = () => {
                       );
                       const isSunday = day.dayName === 'Min';
                       const holidayName = holidays[day.iso];
+                      const pendingGhost = getPendingGhostForCell(emp, day.iso);
 
                       const noteBadge = assignment ? getScheduleNoteBadge(assignment.note) : null;
 
@@ -986,7 +1182,9 @@ export const ShiftSchedule: React.FC = () => {
                         <td
                           key={day.iso}
                           onClick={() => {
-                            if (assignment) {
+                            if (pendingGhost && canManageSchedule) {
+                              setDetailPreviewTarget(pendingGhost.target);
+                            } else if (assignment) {
                               handleOpenEdit(assignment);
                             } else if (canManageSchedule) {
                               handleOpenAdd(emp.id, day.iso);
@@ -1002,14 +1200,28 @@ export const ShiftSchedule: React.FC = () => {
                               : ''
                           }`}
                         >
-                          {noteBadge && (
+                          {noteBadge && !pendingGhost && (
                             <span
                               className={`absolute top-1 right-1 w-2.5 h-2.5 rounded-full z-[1] ${noteBadge.dotClass}`}
                               title={noteBadge.cleanText}
                               aria-label={noteBadge.cleanText}
                             />
                           )}
-                          {assignment ? (
+                          {pendingGhost ? (
+                            <div
+                              className="py-2 px-2 rounded-xl border border-dashed border-slate-300/85 dark:border-white/20 bg-slate-50/70 dark:bg-white/[0.03] text-slate-500 dark:text-slate-400 opacity-75 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex flex-col items-center justify-center text-center transition-all"
+                              title={pendingGhost.tooltip}
+                            >
+                              <div className="font-mono font-black text-[10px] uppercase tracking-tight leading-tight">
+                                {pendingGhost.targetShiftCode === 'OFF' ? 'DAY OFF' : pendingGhost.targetShiftCode}
+                              </div>
+                              {pendingGhost.beforeShiftCode && (
+                                <div className="text-[8px] font-semibold mt-0.5 opacity-80 leading-tight">
+                                  {pendingGhost.beforeShiftCode} &rarr;
+                                </div>
+                              )}
+                            </div>
+                          ) : assignment ? (
                             isOffShiftCode(assignment.shiftCode, shifts) ? (
                               <div
                                 className={`py-2 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center font-black text-[10px] tracking-wider uppercase transition-all ${
@@ -1160,6 +1372,7 @@ export const ShiftSchedule: React.FC = () => {
                       );
                       const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
                       const hasHoliday = !!holidays[d.iso];
+                      const pendingGhost = getPendingGhostForCell(emp, d.iso);
 
                       const noteBadge = assignment ? getScheduleNoteBadge(assignment.note) : null;
 
@@ -1167,8 +1380,13 @@ export const ShiftSchedule: React.FC = () => {
                         <td
                           key={d.iso}
                           onClick={() => {
-                            if (assignment) handleOpenEdit(assignment);
-                            else if (canManageSchedule) handleOpenAdd(emp.id, d.iso);
+                            if (pendingGhost && canManageSchedule) {
+                              setDetailPreviewTarget(pendingGhost.target);
+                            } else if (assignment) {
+                              handleOpenEdit(assignment);
+                            } else if (canManageSchedule) {
+                              handleOpenAdd(emp.id, d.iso);
+                            }
                           }}
                           className={`relative p-[1.5px] text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             d.isToday
@@ -1180,14 +1398,23 @@ export const ShiftSchedule: React.FC = () => {
                               : ''
                           }`}
                         >
-                          {noteBadge && (
+                          {noteBadge && !pendingGhost && (
                             <span
                               className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full z-[1] ${noteBadge.dotClass}`}
                               title={noteBadge.cleanText}
                               aria-label={noteBadge.cleanText}
                             />
                           )}
-                          {assignment ? (
+                          {pendingGhost ? (
+                            <div
+                              title={pendingGhost.tooltip}
+                              className="h-8 w-full px-1 rounded-[5px] border border-dashed border-slate-300/85 dark:border-white/20 bg-slate-50/70 dark:bg-white/[0.03] text-slate-500 dark:text-slate-400 opacity-75 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center text-center transition-all"
+                            >
+                              <span className="font-mono font-black text-[8.5px] uppercase tracking-tight leading-none whitespace-nowrap truncate">
+                                {pendingGhost.targetShiftCode === 'OFF' ? 'DAY OFF' : pendingGhost.targetShiftCode}
+                              </span>
+                            </div>
+                          ) : assignment ? (
                             isOffShiftCode(assignment.shiftCode, shifts) ? (
                               <div
                                 title={assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}
@@ -1819,6 +2046,50 @@ export const ShiftSchedule: React.FC = () => {
         isOpen={isGSheetsModalOpen}
         onClose={() => setIsGSheetsModalOpen(false)}
       />
+
+      {/* Detail & Approval Preview Modal directly from Schedule */}
+      <Modal
+        isOpen={Boolean(detailPreviewTarget)}
+        onClose={() => setDetailPreviewTarget(null)}
+        title={
+          detailPreviewTarget?.mode === 'shift'
+            ? `Preview & Approve — ${detailPreviewTarget.item.requestType}`
+            : `Preview & Approve — ${detailPreviewTarget?.item.type || 'Cuti / Izin'}`
+        }
+        maxWidth="max-w-2xl"
+      >
+        {detailPreviewTarget && (
+          <div className="space-y-4">
+            <ScheduleApprovalPreview
+              mode={detailPreviewTarget.mode}
+              request={detailPreviewTarget.mode === 'shift' ? detailPreviewTarget.item : undefined}
+              leave={detailPreviewTarget.mode === 'leave' ? detailPreviewTarget.item : undefined}
+              schedules={schedules}
+              shifts={shifts}
+              employees={employees}
+            />
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/10 flex-wrap">
+              <button
+                type="button"
+                onClick={() => handleRejectPreviewTarget(detailPreviewTarget)}
+                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 text-xs font-bold cursor-pointer transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Reject</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleApprovePreviewTarget(detailPreviewTarget)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Konfirmasi &amp; Approve</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
     </div>
   );
