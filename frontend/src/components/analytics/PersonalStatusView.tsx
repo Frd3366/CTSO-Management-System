@@ -202,15 +202,20 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
 
     // 2. Include Approved Requests that are non-working (Leave / OFF / Cuti / Ijin / Sakit)
     requests
-      .filter((r) => r.status === 'Approved' && matchesEmployee(r.employeeId, r.employeeId, r.employeeName))
+      .filter(
+        (r) =>
+          r.status === 'Approved' &&
+          matchesEmployee(r.requesterEmployeeId, r.requesterEmployeeId, r.requesterName)
+      )
       .forEach((r) => {
-        if (!r.targetDate || r.targetDate < monthRange.startIso || r.targetDate > monthRange.endIso) return;
+        if (!r.workDate || r.workDate < monthRange.startIso || r.workDate > monthRange.endIso) return;
         const isNonWorkingReq =
-          r.type === 'Leave' || isOffShiftCode(r.requestedShift || '', shifts);
-        if (isNonWorkingReq && !approvedLeaveByDate.has(r.targetDate)) {
-          approvedLeaveByDate.set(r.targetDate, {
-            code: toShortLeaveCode(r.requestedShift || r.type),
-            label: `${r.requestedShift || r.type} (Approved)`,
+          String(r.requestType || '').toLowerCase().includes('leave') ||
+          isOffShiftCode(r.requestedShift || '', shifts);
+        if (isNonWorkingReq && !approvedLeaveByDate.has(r.workDate)) {
+          approvedLeaveByDate.set(r.workDate, {
+            code: toShortLeaveCode(r.requestedShift || r.requestType),
+            label: `${r.requestedShift || r.requestType} (Approved)`,
             source: 'request'
           });
         }
@@ -262,6 +267,23 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
         });
       }
     });
+
+    // Auto-detect implicit OFF on Sundays & Public Holidays when no working shift or explicit OFF is scheduled
+    const workingDateSet = new Set(workingDays.map((w) => w.date));
+    for (let dayNum = 1; dayNum <= monthRange.totalDays; dayNum++) {
+      const iso = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+      const dObj = parseLocalDate(iso);
+      const isSunday = dObj.getDay() === 0;
+      const holidayName = holidays[iso];
+      if ((isSunday || holidayName) && !workingDateSet.has(iso) && !offDateMap.has(iso)) {
+        offDateMap.set(iso, {
+          date: iso,
+          shiftCode: 'OFF',
+          label: holidayName ? `Libur Nasional: ${holidayName}` : 'Hari Minggu (OFF otomatis)',
+          isApprovedLeave: false
+        });
+      }
+    }
 
     const shiftEntries = Object.entries(shiftCounts).sort(([a], [b]) => {
       const rankDiff = getShiftOperationalRank(a) - getShiftOperationalRank(b);
@@ -353,26 +375,34 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
       isSunday: boolean;
       holidayName?: string;
       assignment?: ScheduleAssignment;
+      effectiveShiftCode?: string;
       isOff: boolean;
     }> = [];
 
     for (let dayNum = 1; dayNum <= monthRange.totalDays; dayNum++) {
       const iso = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
       const dObj = parseLocalDate(iso);
+      const isSunday = dObj.getDay() === 0;
+      const holidayName = holidays[iso];
       const assignment = byDate.get(iso);
-      const isOff = assignment ? isOffShiftCode(assignment.shiftCode, shifts) : false;
+      const offInfo = monthlyStats.offDateMap.get(iso);
+      const isOff = assignment
+        ? isOffShiftCode(assignment.shiftCode, shifts)
+        : Boolean(offInfo || isSunday || holidayName);
+      const effectiveShiftCode = assignment?.shiftCode || (isOff ? (offInfo?.shiftCode || 'OFF') : undefined);
       rows.push({
         iso,
         dayNum,
         dayShort: DAY_NAMES_SHORT[dObj.getDay()],
-        isSunday: dObj.getDay() === 0,
-        holidayName: holidays[iso],
+        isSunday,
+        holidayName,
         assignment,
+        effectiveShiftCode,
         isOff
       });
     }
     return rows;
-  }, [visibleSchedules, monthRange, currentYear, currentMonth, shifts, holidays]);
+  }, [visibleSchedules, monthRange, currentYear, currentMonth, shifts, holidays, monthlyStats.offDateMap]);
 
   if (showFullMonthPage) {
     const displayedRows =
@@ -472,13 +502,13 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                         )}
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
-                        {item ? (
+                        {row.effectiveShiftCode ? (
                           <span
                             className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-md text-[10px] font-bold font-mono ${
-                              getShiftBadgeStyle(item.shiftCode).badge
+                              getShiftBadgeStyle(row.effectiveShiftCode).badge
                             }`}
                           >
-                            {item.shiftCode}
+                            {row.effectiveShiftCode}
                           </span>
                         ) : (
                           <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>

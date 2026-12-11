@@ -883,6 +883,17 @@ export const Analytics: React.FC = () => {
         }
       });
 
+      // Auto-detect implicit OFF on Sundays & Public Holidays when no explicit schedule is deployed
+      if (emp.status !== 'inactive') {
+        const assignedDates = new Set(empAssignments.map((s) => s.date));
+        daysInMonth.forEach((day) => {
+          if (day.isOffDay && !assignedDates.has(day.iso)) {
+            shiftCounts['OFF'] = (shiftCounts['OFF'] || 0) + 1;
+            totalOffShifts++;
+          }
+        });
+      }
+
       // 2. Jobdesk & Agent breakdown: count per jobdesk code and per agent
       const jobdeskCounts: Record<string, number> = {};
       let unassignedJobdeskCount = 0;
@@ -946,14 +957,45 @@ export const Analytics: React.FC = () => {
         holidayWorkAssignments
       };
     });
-  }, [employees, monthSchedules, locationFilter, searchQuery, holidays, shifts]);
+  }, [employees, monthSchedules, locationFilter, searchQuery, holidays, shifts, daysInMonth]);
 
   // ==========================================
   // SECTION 2: DAILY SHIFTING ANALYSIS DATA
   // ==========================================
   const dailyShiftingData = useMemo(() => {
+    const activeScopedEmployees = employees.filter(
+      (emp) =>
+        emp.status !== 'inactive' &&
+        (locationFilter === 'All' || emp.defaultLocation === locationFilter)
+    );
+
     return daysInMonth.map((day) => {
-      const dayAssignments = monthSchedules.filter((s) => s.date === day.iso);
+      const explicitDayAssignments = monthSchedules.filter((s) => s.date === day.iso);
+
+      // Auto-detect implicit OFF on Sundays & Public Holidays for active employees without an explicit assignment
+      const dayAssignments = [...explicitDayAssignments];
+      if (day.isOffDay) {
+        activeScopedEmployees.forEach((emp) => {
+          const hasExplicit = explicitDayAssignments.some(
+            (s) =>
+              s.employeeId === emp.id ||
+              s.employeeId === emp.employeeNo ||
+              s.employeeCode === emp.employeeNo
+          );
+          if (!hasExplicit) {
+            dayAssignments.push({
+              id: `auto_off_${day.iso}_${emp.id}`,
+              employeeId: emp.id,
+              employeeName: emp.name,
+              employeeCode: emp.employeeNo,
+              date: day.iso,
+              shiftCode: 'OFF',
+              location: emp.defaultLocation,
+              publicationStatus: 'Published'
+            });
+          }
+        });
+      }
 
       // 1. Jumlah per kode shifting setiap hari
       const shiftCounts: Record<string, number> = {};
@@ -1011,7 +1053,7 @@ export const Analytics: React.FC = () => {
         unassignedAgent
       };
     });
-  }, [daysInMonth, monthSchedules, shifts]);
+  }, [daysInMonth, monthSchedules, shifts, employees, locationFilter]);
 
   // Overall KPIs for Top Cards
   const kpis = useMemo(() => {
