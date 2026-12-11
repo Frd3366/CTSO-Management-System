@@ -221,6 +221,11 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
         }
       });
 
+    const isLeaveCategoryCode = (raw?: string): boolean => {
+      const c = (raw || '').trim().toLowerCase();
+      return c.includes('cuti') || c.includes('ijin') || c.includes('izin') || c.includes('sakit');
+    };
+
     const offDateMap = new Map<string, { date: string; shiftCode: string; label: string; isApprovedLeave: boolean }>();
 
     monthItems.forEach((item) => {
@@ -229,12 +234,17 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
       if (off || approvedLeave) {
         offDays.push(item);
         const code = approvedLeave ? approvedLeave.code : item.shiftCode;
-        const label = approvedLeave ? approvedLeave.label : `Libur (${item.shiftCode})`;
+        const isLeave = isLeaveCategoryCode(code) || (Boolean(approvedLeave) && code.toUpperCase() !== 'OFF');
+        const label = approvedLeave
+          ? approvedLeave.label
+          : isLeave
+          ? `${item.shiftCode} (Disetujui)`
+          : `Libur (${item.shiftCode})`;
         offDateMap.set(item.date, {
           date: item.date,
           shiftCode: code,
           label,
-          isApprovedLeave: Boolean(approvedLeave)
+          isApprovedLeave: isLeave
         });
       } else {
         workingDays.push(item);
@@ -259,11 +269,12 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
     // Add approved leave/off dates that don't yet have a schedule row in this month
     approvedLeaveByDate.forEach((info, iso) => {
       if (!offDateMap.has(iso)) {
+        const isLeave = isLeaveCategoryCode(info.code) || info.code.toUpperCase() !== 'OFF';
         offDateMap.set(iso, {
           date: iso,
           shiftCode: info.code,
           label: info.label,
-          isApprovedLeave: true
+          isApprovedLeave: isLeave
         });
       }
     });
