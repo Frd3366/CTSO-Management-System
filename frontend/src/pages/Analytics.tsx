@@ -31,7 +31,7 @@ import {
   getContrastTextColor,
   isOffShiftCode
 } from '../utils/codeStyles';
-import { getStoredHolidays } from '../utils/holidayUtils';
+import { getStoredHolidays, syncIndonesianHolidaysForYear } from '../utils/holidayUtils';
 import {
   parseLocalDate,
   formatLocalDateIso,
@@ -765,8 +765,19 @@ export const Analytics: React.FC = () => {
   // Selected Day Modal Detail
   const [selectedDayModal, setSelectedDayModal] = useState<any | null>(null);
 
-  // Holidays
-  const holidays = useMemo(() => getStoredHolidays(), []);
+  // Holidays (live-synced with automatic Indonesian calendar)
+  const [holidays, setHolidays] = useState<Record<string, string>>(() =>
+    getStoredHolidays(currentAnchorDate.getFullYear())
+  );
+
+  React.useEffect(() => {
+    const yr = currentAnchorDate.getFullYear();
+    setHolidays(getStoredHolidays(yr));
+    syncIndonesianHolidaysForYear(yr);
+    const onUpdated = () => setHolidays(getStoredHolidays(yr));
+    window.addEventListener('cms_holidays_updated', onUpdated);
+    return () => window.removeEventListener('cms_holidays_updated', onUpdated);
+  }, [currentAnchorDate]);
 
   // Helper to check if a shift is Off / Leave
   const isOffShift = (shiftCode: string): boolean => isOffShiftCode(shiftCode, shifts);

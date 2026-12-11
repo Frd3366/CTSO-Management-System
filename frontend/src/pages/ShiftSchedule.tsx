@@ -9,7 +9,7 @@ import { getGoogleSheetsConfig, GoogleSheetsBackupConfig } from '../utils/google
 import { ScheduleAssignment, WorkLocation } from '../types';
 import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, toCssSlug, isOffShiftCode } from '../utils/codeStyles';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
-import { getStoredHolidays, saveStoredHolidays, HolidayRecord } from '../utils/holidayUtils';
+import { getStoredHolidays, saveStoredHolidays, syncIndonesianHolidaysForYear, HolidayRecord } from '../utils/holidayUtils';
 import { parseLocalDate, formatLocalDateIso, getTodayIso, getWeekAheadIso, formatDateDMY } from '../utils/dateUtils';
 import { getScheduleNoteBadge } from '../utils/scheduleNote';
 import {
@@ -127,10 +127,13 @@ export const ShiftSchedule: React.FC = () => {
   const [holidayNameInput, setHolidayNameInput] = useState('');
 
   useEffect(() => {
-    const handleHolidaysUpdated = () => setHolidays(getStoredHolidays());
+    const yr = parseLocalDate(currentDateStr).getFullYear();
+    setHolidays(getStoredHolidays(yr));
+    syncIndonesianHolidaysForYear(yr);
+    const handleHolidaysUpdated = () => setHolidays(getStoredHolidays(yr));
     window.addEventListener('cms_holidays_updated', handleHolidaysUpdated);
     return () => window.removeEventListener('cms_holidays_updated', handleHolidaysUpdated);
-  }, []);
+  }, [currentDateStr]);
 
   const handleOpenHolidayModal = (dateStr: string) => {
     if (!canManageSchedule) return;

@@ -1,19 +1,29 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { PersonalStatusView } from '../components/analytics/PersonalStatusView';
-import { getStoredHolidays } from '../utils/holidayUtils';
+import { getStoredHolidays, syncIndonesianHolidaysForYear } from '../utils/holidayUtils';
 import { formatLocalDateIso, getTodayIso, parseLocalDate } from '../utils/dateUtils';
 
 export const MyStatus: React.FC = () => {
   const { currentUser, employees, schedules, shifts, jobdesks, requests, leaves } = useAuth();
   const [currentDateStr, setCurrentDateStr] = useState<string>(() => getTodayIso());
   const currentAnchorDate = useMemo(() => parseLocalDate(currentDateStr), [currentDateStr]);
-  const holidays = useMemo(() => getStoredHolidays(), []);
+  const [holidays, setHolidays] = useState<Record<string, string>>(() =>
+    getStoredHolidays(currentAnchorDate.getFullYear())
+  );
 
   const currentYear = currentAnchorDate.getFullYear();
   const currentMonth = currentAnchorDate.getMonth();
   const monthName = currentAnchorDate.toLocaleString('id-ID', { month: 'long', year: 'numeric' });
+
+  useEffect(() => {
+    setHolidays(getStoredHolidays(currentYear));
+    syncIndonesianHolidaysForYear(currentYear);
+    const onUpdated = () => setHolidays(getStoredHolidays(currentYear));
+    window.addEventListener('cms_holidays_updated', onUpdated);
+    return () => window.removeEventListener('cms_holidays_updated', onUpdated);
+  }, [currentYear]);
 
   // Strictly match ONLY the logged-in account owner
   const myEmployee = useMemo(() => {
