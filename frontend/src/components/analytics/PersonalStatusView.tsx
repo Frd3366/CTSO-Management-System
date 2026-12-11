@@ -223,7 +223,30 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
 
     const isLeaveCategoryCode = (raw?: string): boolean => {
       const c = (raw || '').trim().toLowerCase();
-      return c.includes('cuti') || c.includes('ijin') || c.includes('izin') || c.includes('sakit');
+      if (!c) return false;
+      if (
+        c === 'c' ||
+        c === 'i' ||
+        c === 's' ||
+        c.includes('cuti') ||
+        c.includes('ijin') ||
+        c.includes('izin') ||
+        c.includes('sakit') ||
+        c.includes('leave') ||
+        c.includes('sick')
+      ) {
+        return true;
+      }
+      const matchedShift = shifts.find((sh) => sh.code.trim().toLowerCase() === c);
+      const shName = (matchedShift?.name || '').trim().toLowerCase();
+      return (
+        shName.includes('cuti') ||
+        shName.includes('ijin') ||
+        shName.includes('izin') ||
+        shName.includes('sakit') ||
+        shName.includes('leave') ||
+        shName.includes('sick')
+      );
     };
 
     const offDateMap = new Map<string, { date: string; shiftCode: string; label: string; isApprovedLeave: boolean }>();
@@ -234,7 +257,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
       if (off || approvedLeave) {
         offDays.push(item);
         const code = approvedLeave ? approvedLeave.code : item.shiftCode;
-        const isLeave = isLeaveCategoryCode(code) || (Boolean(approvedLeave) && code.toUpperCase() !== 'OFF');
+        const isLeave = isLeaveCategoryCode(code) || isLeaveCategoryCode(item.shiftCode);
         const label = approvedLeave
           ? approvedLeave.label
           : isLeave
@@ -269,7 +292,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
     // Add approved leave/off dates that don't yet have a schedule row in this month
     approvedLeaveByDate.forEach((info, iso) => {
       if (!offDateMap.has(iso)) {
-        const isLeave = isLeaveCategoryCode(info.code) || info.code.toUpperCase() !== 'OFF';
+        const isLeave = isLeaveCategoryCode(info.code);
         offDateMap.set(iso, {
           date: iso,
           shiftCode: info.code,
