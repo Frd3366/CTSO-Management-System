@@ -255,15 +255,34 @@ export const JobdeskView: React.FC = () => {
     return days;
   }, [currentAnchorDate]);
 
-  // Schedules visible to current user (Employee only sees Published, PRD 1.3)
+  // Active employees only (inactive employees & their data are hidden on Jobdesk)
+  const activeEmployees = useMemo(
+    () => employees.filter((e) => (e.status || 'active').toLowerCase() === 'active'),
+    [employees]
+  );
+
+  const activeEmployeeIdSet = useMemo(() => {
+    const set = new Set<string>();
+    activeEmployees.forEach((e) => {
+      if (e.id) set.add(e.id);
+      if (e.employeeNo) set.add(e.employeeNo);
+    });
+    return set;
+  }, [activeEmployees]);
+
+  // Schedules visible to current user (Employee only sees Published, inactive employees hidden)
   const visibleSchedules = useMemo(() => {
     return schedules.filter((s) => {
+      const isActiveEmp =
+        activeEmployeeIdSet.has(s.employeeId) ||
+        Boolean(s.employeeCode && activeEmployeeIdSet.has(s.employeeCode));
+      if (!isActiveEmp) return false;
       if (currentUser?.role === 'Employee' && s.publicationStatus !== 'Published') {
         return false;
       }
       return true;
     });
-  }, [schedules, currentUser]);
+  }, [schedules, activeEmployeeIdSet, currentUser]);
 
   // PRD 6.1: Jobdesk Cards with counts & shift breakdown (dynamic from master jobdesks)
   const jobdeskCards = useMemo(() => {
@@ -336,14 +355,14 @@ export const JobdeskView: React.FC = () => {
     setIsEditingJobdeskMaster(false);
   };
 
-  // Filtered employees (multi-select employee filter, sorted by custom CTSO order or alphabetical)
+  // Filtered employees (active employees only, multi-select employee filter, sorted by custom CTSO order or alphabetical)
   const filteredEmployees = useMemo(() => {
     const list =
       selectedEmployeeIds.length > 0
-        ? employees.filter((emp) => selectedEmployeeIds.includes(emp.id))
-        : employees;
+        ? activeEmployees.filter((emp) => selectedEmployeeIds.includes(emp.id))
+        : activeEmployees;
     return sortByEmployeeOrder(list, (emp) => emp.name, sortMode);
-  }, [employees, selectedEmployeeIds, sortMode]);
+  }, [activeEmployees, selectedEmployeeIds, sortMode]);
 
   // Date Navigation
   const handleNavigateDate = (direction: 'prev' | 'next') => {
@@ -613,7 +632,7 @@ export const JobdeskView: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <EmployeeMultiSelectFilter
-            employees={employees}
+            employees={activeEmployees}
             selectedIds={selectedEmployeeIds}
             onChange={setSelectedEmployeeIds}
             sortMode={sortMode}
@@ -634,7 +653,7 @@ export const JobdeskView: React.FC = () => {
       </div>
 
       <SelectedEmployeeChips
-        employees={employees}
+        employees={activeEmployees}
         selectedIds={selectedEmployeeIds}
         onToggle={toggleEmployeeSelection}
         onClear={clearEmployeeSelection}

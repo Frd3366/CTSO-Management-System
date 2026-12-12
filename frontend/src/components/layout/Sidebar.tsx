@@ -134,8 +134,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const isActive = location.pathname === path || (path !== '/dashboard' && location.pathname.startsWith(path));
     return `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all group ${
       isActive
-        ? 'bg-[#111111] text-[#F9C900] shadow-sm dark:bg-white dark:text-[#111111]'
-        : 'text-slate-600 dark:text-gray-300 hover:text-[#111111] dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/5'
+        ? 'bg-[#F9C900] text-[#111111] shadow-sm'
+        : 'text-zinc-300 hover:text-white hover:bg-white/10'
     } ${isCollapsed ? 'justify-center px-2' : ''}`;
   };
 
@@ -166,23 +166,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <aside
         aria-label="Navigasi Utama"
-        className={`fixed top-0 bottom-0 left-0 z-40 flex flex-col bg-white dark:bg-[#18181B] border-r border-slate-200 dark:border-white/10 lg:border lg:border-slate-200/80 dark:lg:border-white/10 lg:top-3 lg:bottom-3 lg:left-3 lg:rounded-2xl lg:shadow-[0_4px_24px_-4px_rgba(0,0,0,0.04)] transition-all duration-300 ease-in-out ${
+        className={`fixed top-0 bottom-0 left-0 z-40 flex flex-col bg-[#111111] text-white border-r border-white/10 lg:border lg:border-white/10 lg:top-3 lg:bottom-3 lg:left-3 lg:rounded-2xl lg:shadow-[0_8px_28px_-4px_rgba(0,0,0,0.35)] transition-all duration-300 ease-in-out ${
           isCollapsed ? 'w-20' : 'w-64'
         } ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
-        <div className={`h-16 flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-4'} border-b border-slate-200 dark:border-white/10 shrink-0`}>
+        <div className={`h-16 flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-4'} border-b border-white/10 shrink-0`}>
           <NavLink to="/dashboard" aria-label="Dashboard CMS" className="flex items-center gap-2.5 overflow-hidden group">
             <img
               src={cmsLogo}
               alt="CMS Logo"
-              className="w-9 h-9 rounded-xl object-cover shrink-0 shadow-2xs border border-black/10 dark:border-white/10 transition-transform group-hover:scale-105"
+              className="w-9 h-9 rounded-xl object-cover shrink-0 shadow-2xs border border-white/15 transition-transform group-hover:scale-105"
             />
             {!isCollapsed && (
               <div className="flex flex-col truncate">
-                <span className="font-black text-sm tracking-tight text-[#111111] dark:text-[#F2F4F7] leading-none">
+                <span className="font-black text-sm tracking-tight text-white leading-none">
                   CMS
                 </span>
-                <span className="text-[10px] font-semibold text-slate-600 dark:text-gray-300 tracking-tight leading-tight mt-0.5 truncate">
+                <span className="text-[10px] font-semibold text-zinc-400 tracking-tight leading-tight mt-0.5 truncate">
                   CTSO Management System
                 </span>
               </div>
@@ -193,7 +193,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={() => setIsMobileOpen(false)}
             aria-label="Tutup menu navigasi"
-            className="flex lg:hidden p-2 rounded-lg text-slate-600 dark:text-gray-300 hover:text-[#111111] dark:hover:text-white"
+            className="flex lg:hidden p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -204,17 +204,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={() => setIsSearchOpen(true)}
             aria-label="Pencarian cepat (Command K)"
-            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 text-xs transition-colors shadow-2xs ${
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-white/10 bg-white/[0.06] hover:bg-white/[0.11] text-zinc-300 hover:text-white text-xs transition-colors shadow-2xs ${
               isCollapsed ? 'justify-center px-2' : 'justify-between'
             }`}
             title="Search (⌘K)"
           >
             <div className="flex items-center gap-2">
-              <Search className="w-3.5 h-3.5 text-[#0F172A] dark:text-[#F9C900] shrink-0" aria-hidden="true" />
+              <Search className="w-3.5 h-3.5 text-[#F9C900] shrink-0" aria-hidden="true" />
               {!isCollapsed && <span className="font-medium text-[11px]">Quick search...</span>}
             </div>
             {!isCollapsed && (
-              <kbd className="text-[9px] font-mono font-bold text-slate-600 dark:text-gray-300 bg-white dark:bg-white/10 px-1.5 py-0.5 rounded-md border border-slate-200/80 dark:border-white/10">
+              <kbd className="text-[9px] font-mono font-bold text-zinc-300 bg-white/10 px-1.5 py-0.5 rounded-md border border-white/10">
                 ⌘K
               </kbd>
             )}
@@ -269,13 +269,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           {showManagement && (
-            <div className="pt-4 mt-3 border-t border-slate-200 dark:border-white/10">
+            <div className="pt-4 mt-3 border-t border-white/10">
               {!isCollapsed && (
                 <button
                   type="button"
                   aria-expanded={isManagementExpanded}
                   onClick={() => setIsManagementExpanded(!isManagementExpanded)}
-                  className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-bold text-slate-600 dark:text-gray-300 uppercase tracking-wider hover:text-[#111111] dark:hover:text-white"
+                  className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-bold text-zinc-400 uppercase tracking-wider hover:text-white"
                 >
                   <span>Management</span>
                   <ChevronDown
@@ -310,16 +310,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </nav>
 
-        <div className="p-3 border-t border-slate-200 dark:border-white/10 shrink-0 space-y-2 bg-slate-50/50 dark:bg-white/[0.02]">
+        <div className="p-3 border-t border-white/10 shrink-0 space-y-2 bg-white/[0.03]">
           <div className={`flex items-center ${isCollapsed ? 'flex-col gap-2' : 'justify-between px-2'}`}>
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}
-              className="p-2.5 rounded-xl text-slate-600 dark:text-gray-300 hover:text-[#111111] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+              className="p-2.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-[#F9C900]" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
+              {theme === 'dark' ? <Sun className="w-4 h-4 text-[#F9C900]" aria-hidden="true" /> : <Moon className="w-4 h-4 text-zinc-300" aria-hidden="true" />}
             </button>
 
             <button
@@ -332,12 +332,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }
               }}
               aria-label="Pusat Notifikasi"
-              className="relative p-2.5 rounded-xl text-slate-600 dark:text-gray-300 hover:text-[#111111] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+              className="relative p-2.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
               title="Notification Center"
             >
               <Bell className="w-4 h-4" aria-hidden="true" />
               {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F9C900] ring-2 ring-white dark:ring-[#111111]" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F9C900] ring-2 ring-[#111111]" />
               )}
             </button>
 
@@ -346,7 +346,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={toggleCollapse}
               aria-expanded={!isCollapsed}
               aria-label={isCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
-              className="hidden lg:flex p-2.5 rounded-xl text-slate-600 dark:text-gray-300 hover:text-[#111111] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+              className="hidden lg:flex p-2.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
               title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
             >
               {isCollapsed ? <ChevronsRight className="w-4 h-4" aria-hidden="true" /> : <ChevronsLeft className="w-4 h-4" aria-hidden="true" />}
@@ -359,41 +359,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-expanded={isProfileOpen}
               aria-label="Menu Profil Pengguna"
               onClick={() => setIsProfileOpen(!isProfileOpen)}
-              className={`w-full flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:border-[#111111] dark:hover:border-white/30 bg-white dark:bg-[#18181A] hover:bg-[#F5F6F8] dark:hover:bg-white/5 transition-all shadow-2xs ${
+              className={`w-full flex items-center gap-2.5 p-2 rounded-xl border border-white/10 hover:border-white/25 bg-white/[0.05] hover:bg-white/10 transition-all shadow-2xs ${
                 isCollapsed ? 'justify-center px-1' : 'justify-between'
               }`}
             >
               <div className="flex items-center gap-2 overflow-hidden">
-                <div className="w-7 h-7 rounded-full bg-[#111111] dark:bg-white text-[#F9C900] dark:text-[#111111] font-black text-[10px] flex items-center justify-center shrink-0 ring-1 ring-black/10 dark:ring-white/20">
+                <div className="w-7 h-7 rounded-full bg-[#F9C900] text-[#111111] font-black text-[10px] flex items-center justify-center shrink-0 ring-1 ring-white/15">
                   {currentUser?.avatarText || 'US'}
                 </div>
                 {!isCollapsed && (
                   <div className="flex flex-col text-left truncate">
-                    <span className="text-xs font-bold text-[#111111] dark:text-white truncate">
+                    <span className="text-xs font-bold text-white truncate">
                       {currentUser?.name?.trim().split(/\s+/).slice(0, 3).join(' ')}
                     </span>
-                    <span className="text-[10px] text-slate-600 dark:text-gray-300 font-mono">
+                    <span className="text-[10px] text-zinc-400 font-mono">
                       {currentUser?.role}
                     </span>
                   </div>
                 )}
               </div>
-              {!isCollapsed && <ChevronDown className="w-3.5 h-3.5 text-slate-500 dark:text-gray-300 shrink-0" aria-hidden="true" />}
+              {!isCollapsed && <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />}
             </button>
 
             {isProfileOpen && (
-              <div className={`absolute bottom-full mb-2 ${isCollapsed ? 'left-full ml-2 w-64' : 'left-0 right-0 w-64'} bg-white dark:bg-[#18181A] rounded-2xl shadow-lg border border-slate-200 dark:border-white/10 py-2.5 z-50 animate-fade-in text-xs`}>
-                <div className="px-4 py-2 border-b border-slate-100 dark:border-white/10">
-                  <p className="font-extrabold text-[#111111] dark:text-white">{currentUser?.name}</p>
-                  <p className="text-[11px] text-slate-600 dark:text-gray-300 font-normal">{currentUser?.email}</p>
+              <div className={`absolute bottom-full mb-2 ${isCollapsed ? 'left-full ml-2 w-64' : 'left-0 right-0 w-64'} bg-[#18181B] rounded-2xl shadow-xl border border-white/10 py-2.5 z-50 animate-fade-in text-xs`}>
+                <div className="px-4 py-2 border-b border-white/10">
+                  <p className="font-extrabold text-white">{currentUser?.name}</p>
+                  <p className="text-[11px] text-zinc-400 font-normal">{currentUser?.email}</p>
                   <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F9C900] text-[#111111]">
                       {currentUser?.role}
                     </span>
-                    <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-white/10 px-2 py-0.5 rounded-md">
+                    <span className="text-[10px] font-semibold text-zinc-200 bg-white/10 px-2 py-0.5 rounded-md">
                       {userJabatan}
                     </span>
-                    <span className="text-[10px] text-slate-600 dark:text-gray-300 font-mono">{currentUser?.userId}</span>
+                    <span className="text-[10px] text-zinc-400 font-mono">{currentUser?.userId}</span>
                   </div>
                 </div>
 
@@ -401,16 +401,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <NavLink
                     to="/settings/profile"
                     onClick={() => setIsProfileOpen(false)}
-                    className="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
+                    className="flex items-center gap-2 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-white/10 transition-colors"
                   >
-                    <UserIcon className="w-4 h-4 text-slate-500" aria-hidden="true" />
+                    <UserIcon className="w-4 h-4 text-zinc-400" aria-hidden="true" />
                     <span>Account Profile</span>
                   </NavLink>
 
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors text-left"
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-rose-400 hover:bg-rose-500/15 transition-colors text-left"
                   >
                     <LogOut className="w-4 h-4" aria-hidden="true" />
                     <span className="font-semibold">Log Out</span>

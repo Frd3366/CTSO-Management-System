@@ -131,6 +131,21 @@ export const ShiftSchedule: React.FC = () => {
   // Permissions check (PRD Section 2.4 & 5.8)
   const canManageSchedule = currentUser?.role === 'Admin' || currentUser?.role === 'SPV';
 
+  // Active employees only (inactive employees & their schedules are hidden on Schedule, Jobdesk, Agent)
+  const activeEmployees = useMemo(
+    () => employees.filter((e) => (e.status || 'active').toLowerCase() === 'active'),
+    [employees]
+  );
+
+  const activeEmployeeIdSet = useMemo(() => {
+    const set = new Set<string>();
+    activeEmployees.forEach((e) => {
+      if (e.id) set.add(e.id);
+      if (e.employeeNo) set.add(e.employeeNo);
+    });
+    return set;
+  }, [activeEmployees]);
+
   // Pending Requests & Leaves Ghost Preview Map (renders dashed ghost cells directly in Schedule)
   type PendingPreviewTarget =
     | { mode: 'shift'; item: RosterChangeRequest }
@@ -187,6 +202,13 @@ export const ShiftSchedule: React.FC = () => {
             e.employeeNo === row.employeeCode ||
             (rowNameLower && e.name.trim().toLowerCase() === rowNameLower)
         );
+        // Hide pending ghost preview if the employee is inactive
+        if (emp && (emp.status || 'active').toLowerCase() !== 'active') {
+          return;
+        }
+        if (!emp && !activeEmployeeIdSet.has(row.employeeId) && !activeEmployeeIdSet.has(row.employeeCode)) {
+          return;
+        }
         const canonicalEmpId = emp?.id || row.employeeId;
         const canonicalName = emp?.name || row.employeeName;
         const entry: PendingGhostEntry = {
@@ -357,24 +379,28 @@ export const ShiftSchedule: React.FC = () => {
     return days;
   }, [currentAnchorDate]);
 
-  // Visible schedules based on role (Employee only sees Published)
+  // Visible schedules based on role & active employee status (inactive employees hidden)
   const visibleSchedules = useMemo(() => {
     return schedules.filter((s) => {
+      const isActiveEmp =
+        activeEmployeeIdSet.has(s.employeeId) ||
+        Boolean(s.employeeCode && activeEmployeeIdSet.has(s.employeeCode));
+      if (!isActiveEmp) return false;
       if (currentUser?.role === 'Employee' && s.publicationStatus !== 'Published') {
         return false;
       }
       return true;
     });
-  }, [schedules, currentUser]);
+  }, [schedules, activeEmployeeIdSet, currentUser]);
 
-  // Filtered employees (multi-select employee filter, sorted by custom CTSO order or alphabetical)
+  // Filtered employees (active employees only, multi-select filter, sorted by custom CTSO order or alphabetical)
   const filteredEmployees = useMemo(() => {
     const list =
       selectedEmployeeIds.length > 0
-        ? employees.filter((emp) => selectedEmployeeIds.includes(emp.id))
-        : employees;
+        ? activeEmployees.filter((emp) => selectedEmployeeIds.includes(emp.id))
+        : activeEmployees;
     return sortByEmployeeOrder(list, (emp) => emp.name, sortMode);
-  }, [employees, selectedEmployeeIds, sortMode]);
+  }, [activeEmployees, selectedEmployeeIds, sortMode]);
 
   // Summary Cards for Selected Date / Period (PRD Section 5.5)
   const shiftSummaries = useMemo(() => {
@@ -422,7 +448,7 @@ export const ShiftSchedule: React.FC = () => {
   // Open Add Assignment
   const handleOpenAdd = (defaultEmpId?: string, defaultDate?: string, defaultShiftCode?: string) => {
     setEditingId(null);
-    setFormEmployeeId(defaultEmpId || employees[0]?.id || '');
+    setFormEmployeeId(defaultEmpId || activeEmployees[0]?.id || '');
     setFormDate(defaultDate || currentDateStr);
     setFormShiftCode(defaultShiftCode || 'Pagi 7');
     setFormJobdeskCode('');
@@ -829,7 +855,7 @@ export const ShiftSchedule: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <EmployeeMultiSelectFilter
-            employees={employees}
+            employees={activeEmployees}
             selectedIds={selectedEmployeeIds}
             onChange={setSelectedEmployeeIds}
             sortMode={sortMode}
@@ -849,7 +875,7 @@ export const ShiftSchedule: React.FC = () => {
       </div>
 
       <SelectedEmployeeChips
-        employees={employees}
+        employees={activeEmployees}
         selectedIds={selectedEmployeeIds}
         onToggle={toggleEmployeeSelection}
         onClear={clearEmployeeSelection}
@@ -1494,7 +1520,7 @@ export const ShiftSchedule: React.FC = () => {
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-white bg-white dark:bg-[#202023] focus:outline-none focus:border-[#F9C900]"
               required
             >
-              {[...employees]
+              {[...activeEmployees]
                 .sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }))
                 .map((e) => (
                 <option key={e.id} value={e.id} className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">

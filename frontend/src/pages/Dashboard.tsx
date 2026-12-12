@@ -55,16 +55,22 @@ export const Dashboard: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeModalTitle]);
 
-  // Fast employee lookup map
+  // Active employees only (inactive employees & their data are hidden on Dashboard)
+  const activeEmployeesList = useMemo(
+    () => employees.filter((e) => (e.status || 'active').toLowerCase() === 'active'),
+    [employees]
+  );
+
+  // Fast active employee lookup map
   const empMap = useMemo(() => {
     const m = new Map<string, typeof employees[0]>();
-    employees.forEach((e) => {
+    activeEmployeesList.forEach((e) => {
       m.set(e.id, e);
       m.set(e.employeeNo, e);
       if (e.name) m.set(e.name.toLowerCase(), e);
     });
     return m;
-  }, [employees]);
+  }, [activeEmployeesList]);
 
   // Helper to determine if a shift code counts as Off/Libur/Cuti/Ijin/Sakit/Weekoff
   const isOffShift = useCallback(
@@ -72,14 +78,18 @@ export const Dashboard: React.FC = () => {
     [shifts]
   );
 
-  // Approved Leaves for selected date
+  // Approved Leaves for selected date (active employees only)
   const approvedLeavesToday = useMemo(() => {
     if (!leaves || !Array.isArray(leaves)) return [];
     return leaves.filter((l) => {
       if (l.status !== 'Approved') return false;
+      const isActiveEmp =
+        empMap.has(l.employeeId) ||
+        Boolean(l.employeeName && empMap.has(l.employeeName.toLowerCase()));
+      if (!isActiveEmp) return false;
       return l.startDate <= selectedDate && l.endDate >= selectedDate;
     });
-  }, [leaves, selectedDate]);
+  }, [leaves, selectedDate, empMap]);
 
   // Day assignments from schedules for selected date & location
   const dayAssignments = useMemo(() => {
@@ -100,15 +110,15 @@ export const Dashboard: React.FC = () => {
     });
   }, [schedules, selectedDate, locationFilter, currentUser, empMap]);
 
-  // Comprehensive KPIs
+  // Comprehensive KPIs (active employees only)
   const kpis = useMemo(() => {
     const relevantEmployees =
       locationFilter === 'All'
-        ? employees
-        : employees.filter((e) => e.defaultLocation === locationFilter);
+        ? activeEmployeesList
+        : activeEmployeesList.filter((e) => e.defaultLocation === locationFilter);
 
     const totalKaryawan = relevantEmployees.length;
-    const activeEmployees = relevantEmployees.filter((e) => e.status === 'active').length;
+    const activeEmployees = relevantEmployees.length;
 
     // Working assignments (actively on duty, not an off/libur shift)
     const workingAssignments = dayAssignments.filter((s) => !isOffShift(s.shiftCode));
@@ -144,7 +154,7 @@ export const Dashboard: React.FC = () => {
       offAssignments,
       additionalLeaves
     };
-  }, [employees, dayAssignments, isOffShift, approvedLeavesToday, locationFilter, empMap]);
+  }, [activeEmployeesList, dayAssignments, isOffShift, approvedLeavesToday, locationFilter, empMap]);
 
   // Kanban Columns - Active Master Jobdesks Only (Working Personnel Only)
   const kanbanColumns = useMemo(() => {
@@ -324,8 +334,8 @@ export const Dashboard: React.FC = () => {
           type="button"
           onClick={() =>
             openKpiDetail(
-              'Master Karyawan Terdaftar',
-              employees.map((e) => {
+              'Karyawan Aktif Terdaftar',
+              activeEmployeesList.map((e) => {
                 const todaySched = dayAssignments.find(
                   (s) => s.employeeId === e.id || s.employeeCode === e.employeeNo
                 );

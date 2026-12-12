@@ -148,13 +148,34 @@ export const AgentDashboard: React.FC = () => {
     showToast(`Agent "${name}" berhasil dihapus dari opsi.`, 'info');
   };
 
-  // Visibility rule parity with JobdeskView: Employees only see Published schedules
+  // Active employees only (inactive employees & their data are hidden on Agent)
+  const activeEmployees = useMemo(
+    () => employees.filter((e) => (e.status || 'active').toLowerCase() === 'active'),
+    [employees]
+  );
+
+  const activeEmployeeIdSet = useMemo(() => {
+    const set = new Set<string>();
+    activeEmployees.forEach((e) => {
+      if (e.id) set.add(e.id);
+      if (e.employeeNo) set.add(e.employeeNo);
+    });
+    return set;
+  }, [activeEmployees]);
+
+  // Visibility rule parity with JobdeskView: Employees only see Published schedules, inactive employees hidden
   const visibleSchedules = useMemo(() => {
-    if (currentUser?.role === 'Employee') {
-      return schedules.filter((s) => s.publicationStatus === 'Published');
-    }
-    return schedules;
-  }, [schedules, currentUser]);
+    return schedules.filter((s) => {
+      const isActiveEmp =
+        activeEmployeeIdSet.has(s.employeeId) ||
+        Boolean(s.employeeCode && activeEmployeeIdSet.has(s.employeeCode));
+      if (!isActiveEmp) return false;
+      if (currentUser?.role === 'Employee' && s.publicationStatus !== 'Published') {
+        return false;
+      }
+      return true;
+    });
+  }, [schedules, activeEmployeeIdSet, currentUser]);
 
   const currentAnchorDate = useMemo(
     () => parseLocalDate(currentDateStr),
@@ -212,10 +233,10 @@ export const AgentDashboard: React.FC = () => {
   const filteredEmployees = useMemo(() => {
     const list =
       selectedEmployeeIds.length > 0
-        ? employees.filter((emp) => selectedEmployeeIds.includes(emp.id))
-        : employees;
+        ? activeEmployees.filter((emp) => selectedEmployeeIds.includes(emp.id))
+        : activeEmployees;
     return sortByEmployeeOrder(list, (emp) => emp.name, sortMode);
-  }, [employees, selectedEmployeeIds, sortMode]);
+  }, [activeEmployees, selectedEmployeeIds, sortMode]);
 
   const toggleEmployeeSelection = (empId: string) => {
     setSelectedEmployeeIds((prev) =>
@@ -496,7 +517,7 @@ export const AgentDashboard: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <EmployeeMultiSelectFilter
-            employees={employees}
+            employees={activeEmployees}
             selectedIds={selectedEmployeeIds}
             onChange={setSelectedEmployeeIds}
             sortMode={sortMode}
@@ -516,7 +537,7 @@ export const AgentDashboard: React.FC = () => {
       </div>
 
       <SelectedEmployeeChips
-        employees={employees}
+        employees={activeEmployees}
         selectedIds={selectedEmployeeIds}
         onToggle={toggleEmployeeSelection}
         onClear={clearEmployeeSelection}
@@ -526,7 +547,7 @@ export const AgentDashboard: React.FC = () => {
       {agentScope === 'daily' && (
         <AgentDashboardView
           visibleSchedules={visibleSchedules}
-          employees={employees}
+          employees={activeEmployees}
           filteredEmployees={filteredEmployees}
           selectedEmployeeIds={selectedEmployeeIds}
           shifts={shifts}
