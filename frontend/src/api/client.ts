@@ -18,16 +18,24 @@ function getAuthHeaders(): Record<string, string> {
 
 let _healthCache: { ok: boolean; checkedAt: number } | null = null;
 const HEALTH_CACHE_TTL_MS = 15000;
+const HEALTH_FAIL_CACHE_TTL_MS = 3000;
 
 export const apiClient = {
   async isBackendAvailable(force = false): Promise<boolean> {
-    if (!force && _healthCache && Date.now() - _healthCache.checkedAt < HEALTH_CACHE_TTL_MS) {
-      return _healthCache.ok;
+    if (!force && _healthCache) {
+      const ttl = _healthCache.ok ? HEALTH_CACHE_TTL_MS : HEALTH_FAIL_CACHE_TTL_MS;
+      if (Date.now() - _healthCache.checkedAt < ttl) {
+        return _healthCache.ok;
+      }
     }
     try {
-      const res = await fetch(`${API_BASE}/health`, {
+      const res = await fetch(`${API_BASE}/health?_t=${Date.now()}`, {
         cache: 'no-store',
-        signal: AbortSignal.timeout(2000)
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache'
+        },
+        signal: AbortSignal.timeout(6000)
       });
       if (!res.ok) {
         _healthCache = { ok: false, checkedAt: Date.now() };
@@ -50,9 +58,15 @@ export const apiClient = {
 
   async get<T>(endpoint: string, fallback: T): Promise<T> {
     try {
-      const res = await fetch(`${API_BASE}${endpoint}`, {
+      const sep = endpoint.includes('?') ? '&' : '?';
+      const url = `${API_BASE}${endpoint}${sep}_t=${Date.now()}`;
+      const res = await fetch(url, {
         cache: 'no-store',
-        headers: getAuthHeaders()
+        headers: {
+          ...getAuthHeaders(),
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache'
+        }
       });
       if (!res.ok) return fallback;
       const contentType = res.headers.get('content-type') || '';

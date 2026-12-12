@@ -435,26 +435,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [employees, shifts, jobdesks, schedules, announcements]);
 
-  // Throttled Central Database Synchronization (prevents thundering herd & unauthenticated calls)
+  // Throttled Central Database Synchronization (prevents thundering herd while keeping data fresh)
   const lastSyncTsRef = useRef<number>(0);
+  const isSyncingRef = useRef<boolean>(false);
   const syncWithServer = useCallback(async (force = false) => {
+    if (isSyncingRef.current) return;
     try {
       const token = localStorage.getItem('ctso_cms_token');
-      if (!token) return;
+      const savedUser = localStorage.getItem(STORAGE_KEY_PREFIX + 'user');
+      if (!token && !savedUser) return;
 
       const now = Date.now();
-      if (!force && now - lastSyncTsRef.current < 30000) {
+      if (!force && now - lastSyncTsRef.current < 8000) {
         return;
       }
-      lastSyncTsRef.current = now;
 
-      const isUp = await apiClient.isBackendAvailable();
-      if (!isUp) return;
-
+      isSyncingRef.current = true;
       const res = await apiClient.get<any>('/sync/pull', null);
       if (res && res.success) {
-        const serverEmps = res.employees || [];
-        const serverSchedules = res.schedules || [];
+        lastSyncTsRef.current = Date.now();
+        const serverEmps = Array.isArray(res.employees) ? res.employees : [];
+        const serverSchedules = Array.isArray(res.schedules) ? res.schedules : null;
         const localEmps = loadState<EmployeeItem[]>('employees', []);
 
         // Sync server central records into local state
@@ -518,69 +519,96 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (serverEmps.length > 0) {
           setEmployees(mergedEmps);
           saveState('employees', mergedEmps);
-          if (serverSchedules.length > 0) {
-            setSchedules(serverSchedules);
-            saveState('schedules', serverSchedules);
-          }
-          if (res.shifts && res.shifts.length > 0) {
-            const cleanShifts = res.shifts.filter(
-              (s: any) => s.code !== 'Middle' && s.name !== 'Mid-Day Flex'
-            );
-            setShifts(cleanShifts);
-            saveState('shifts', cleanShifts);
-          }
-          if (res.jobdesks && res.jobdesks.length > 0) {
-            const sortedJds = sortJobdesksByCode(res.jobdesks);
-            setJobdesks(sortedJds);
-            saveState('jobdesks', sortedJds);
-          }
-          if (Array.isArray(res.announcements)) {
-            const normalizedAnns: AnnouncementItem[] = res.announcements.map((a: any) => ({
-              ...a,
-              publishDate:
-                a.publishDate ||
-                (a.createdAt ? String(a.createdAt).slice(0, 10) : new Date().toISOString().slice(0, 10)),
-              targetType: a.targetType || 'all',
-              targetTeamIds: a.targetTeamIds || []
-            }));
-            setAnnouncements(normalizedAnns);
-            saveState('announcements', normalizedAnns);
-          }
-          if (Array.isArray(res.requests)) {
-            setRequests(res.requests);
-            saveState('requests', res.requests);
-          }
-          if (Array.isArray(res.leaves)) {
-            setLeaves(res.leaves);
-            saveState('leaves', res.leaves);
-          }
-          if (Array.isArray(res.activityLogs) && res.activityLogs.length > 0) {
-            const cappedActivityLogs = res.activityLogs.slice(0, 1000);
-            setActivityLogs(cappedActivityLogs);
-            saveState('activity_logs', cappedActivityLogs);
-          }
-          if (Array.isArray(res.scheduleHistories)) {
-            const cappedHistories = res.scheduleHistories.slice(0, 1000);
-            setScheduleHistories(cappedHistories);
-            saveState('schedule_histories', cappedHistories);
-          }
+        }
+        if (serverSchedules !== null) {
+          setSchedules(serverSchedules);
+          saveState('schedules', serverSchedules);
+        }
+        if (Array.isArray(res.shifts) && res.shifts.length > 0) {
+          const cleanShifts = res.shifts.filter(
+            (s: any) => s.code !== 'Middle' && s.name !== 'Mid-Day Flex'
+          );
+          setShifts(cleanShifts);
+          saveState('shifts', cleanShifts);
+        }
+        if (Array.isArray(res.jobdesks) && res.jobdesks.length > 0) {
+          const sortedJds = sortJobdesksByCode(res.jobdesks);
+          setJobdesks(sortedJds);
+          saveState('jobdesks', sortedJds);
+        }
+        if (Array.isArray(res.announcements)) {
+          const normalizedAnns: AnnouncementItem[] = res.announcements.map((a: any) => ({
+            ...a,
+            publishDate:
+              a.publishDate ||
+              (a.createdAt ? String(a.createdAt).slice(0, 10) : new Date().toISOString().slice(0, 10)),
+            targetType: a.targetType || 'all',
+            targetTeamIds: a.targetTeamIds || []
+          }));
+          setAnnouncements(normalizedAnns);
+          saveState('announcements', normalizedAnns);
+        }
+        if (Array.isArray(res.requests)) {
+          setRequests(res.requests);
+          saveState('requests', res.requests);
+        }
+        if (Array.isArray(res.leaves)) {
+          setLeaves(res.leaves);
+          saveState('leaves', res.leaves);
+        }
+        if (Array.isArray(res.activityLogs)) {
+          const cappedActivityLogs = res.activityLogs.slice(0, 1000);
+          setActivityLogs(cappedActivityLogs);
+          saveState('activity_logs', cappedActivityLogs);
+        }
+        if (Array.isArray(res.scheduleHistories)) {
+          const cappedHistories = res.scheduleHistories.slice(0, 1000);
+          setScheduleHistories(cappedHistories);
+          saveState('schedule_histories', cappedHistories);
         }
       }
     } catch (err) {
       console.warn('Auto sync failed:', err);
+    } finally {
+      isSyncingRef.current = false;
     }
   }, []);
 
-  // Initial Sync on mount (when authenticated) & throttled sync on window focus
+  // Initial Sync on mount/session restore + focus/visibility/online + lightweight 20s polling while visible
   useEffect(() => {
+    if (!currentUser) return;
+
     syncWithServer(true);
 
     const handleFocus = () => {
       syncWithServer(false);
     };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncWithServer(false);
+      }
+    };
+    const handleOnline = () => {
+      syncWithServer(true);
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncWithServer(false);
+      }
+    }, 20000);
+
     window.addEventListener('focus', handleFocus);
-    return () => window.removeEventListener('focus', handleFocus);
-  }, [syncWithServer]);
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('online', handleOnline);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [currentUser?.id, syncWithServer]);
 
   // Note: Automatic full-table /sync/push on state change was intentionally removed
   // to prevent lost-update race conditions and DB lock contention when multiple users
