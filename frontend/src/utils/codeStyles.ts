@@ -173,48 +173,24 @@ export const syncDynamicStyles = (shifts?: ShiftMasterItem[], jobdesks?: Jobdesk
 
   let css = '/* Dynamic Master Code Colors */\n';
 
-  // Generate shift styles (High-contrast distinct tint, text automatically adapts to Light/Dark mode)
+  // Generate shift styles (Exact original master color across all views with automatic contrast text)
   activeShifts.forEach((s) => {
     const slug = toCssSlug(s.code);
     const color = s.color || '#0284C7';
-
-    const cardBgLight = blendSolidColor(color, 0.30, '#FFFFFF');
-    const cardBorderLight = blendSolidColor(color, 0.65, '#FFFFFF');
-    const cardBgDark = blendSolidColor(color, 0.44, '#202020');
-    const cardBorderDark = blendSolidColor(color, 0.72, '#202020');
-
-    const badgeBgLight = blendSolidColor(color, 0.32, '#FFFFFF');
-    const badgeBorderLight = blendSolidColor(color, 0.75, '#FFFFFF');
-    const badgeBgDark = blendSolidColor(color, 0.50, '#202020');
-    const badgeBorderDark = blendSolidColor(color, 0.80, '#202020');
+    const customText = s.textColor && s.textColor.startsWith('#') ? s.textColor : undefined;
+    const shiftText = customText || getContrastTextColor(color);
 
     css += `
 .card-shift-${slug},
-.cell-shift-${slug} {
-  background-color: ${cardBgLight} !important;
-  border-color: transparent !important;
-  border-width: 0px !important;
-  color: #202020 !important;
-}
+.cell-shift-${slug},
 .dark .card-shift-${slug},
-.dark .cell-shift-${slug} {
-  background-color: ${cardBgDark} !important;
-  border-color: transparent !important;
-  border-width: 0px !important;
-  color: #FFFFFF !important;
-}
-
-.badge-shift-${slug} {
-  background-color: ${badgeBgLight} !important;
-  border-color: transparent !important;
-  border-width: 0px !important;
-  color: #202020 !important;
-}
+.dark .cell-shift-${slug},
+.badge-shift-${slug},
 .dark .badge-shift-${slug} {
-  background-color: ${badgeBgDark} !important;
+  background-color: ${color} !important;
   border-color: transparent !important;
   border-width: 0px !important;
-  color: #FFFFFF !important;
+  color: ${shiftText} !important;
 }
 `;
   });
@@ -280,8 +256,7 @@ export const getShiftBadgeStyle = (code: string, shiftsList?: ShiftMasterItem[])
 
   const activeColor = sh?.color || (c === 'off' || c === 'c' ? '#E11D48' : '#0284C7');
   const customText = sh?.textColor && sh.textColor.startsWith('#') ? sh.textColor : undefined;
-  const darkPastelBg = blendSolidColor(activeColor, 0.48, '#CBD5E1');
-  const activeText = customText || getContrastTextColor(darkPastelBg);
+  const activeText = customText || getContrastTextColor(activeColor);
   const slug = toCssSlug(sh?.code || code);
 
   return {
@@ -290,7 +265,7 @@ export const getShiftBadgeStyle = (code: string, shiftsList?: ShiftMasterItem[])
     cell: `cell-shift-${slug} border-0 font-bold`,
     border: 'transparent',
     style: {
-      backgroundColor: darkPastelBg,
+      backgroundColor: activeColor,
       borderColor: 'transparent',
       color: activeText
     }
@@ -464,6 +439,10 @@ export const getAgentPillStyle = (agentName: string): AgentColorStyle => {
     { bg: 'bg-fuchsia-600 text-white', dot: 'bg-fuchsia-200', border: 'border-fuchsia-400' },
     { bg: 'bg-blue-600 text-white', dot: 'bg-blue-200', border: 'border-blue-400' }
   ];
+
+  if (agentName.trim().toLowerCase() === 'agent 4') {
+    return { bg: 'bg-emerald-600 text-white', dot: 'bg-emerald-200', border: 'border-emerald-400' };
+  }
 
   let hash = 0;
   for (let i = 0; i < agentName.length; i++) {
