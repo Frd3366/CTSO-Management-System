@@ -14,7 +14,7 @@ export const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLA
   ({ className, ...props }, ref) => (
     <thead
       ref={ref}
-      className={cn('bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10', className)}
+      className={cn('bg-[#FAFAF7] dark:bg-white/5 border-b border-[#E7E6E0] dark:border-white/10', className)}
       {...props}
     />
   )
@@ -23,7 +23,7 @@ TableHeader.displayName = 'TableHeader';
 
 export const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <tbody ref={ref} className={cn('divide-y divide-slate-100 dark:divide-white/5', className)} {...props} />
+    <tbody ref={ref} className={cn('divide-y divide-[#E7E6E0]/70 dark:divide-white/5', className)} {...props} />
   )
 );
 TableBody.displayName = 'TableBody';
@@ -32,7 +32,7 @@ export const TableFooter = React.forwardRef<HTMLTableSectionElement, React.HTMLA
   ({ className, ...props }, ref) => (
     <tfoot
       ref={ref}
-      className={cn('border-t border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 font-medium', className)}
+      className={cn('border-t border-[#E7E6E0] dark:border-white/10 bg-[#FAFAF7] dark:bg-white/5 font-medium', className)}
       {...props}
     />
   )
@@ -43,7 +43,7 @@ export const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttribut
   ({ className, ...props }, ref) => (
     <tr
       ref={ref}
-      className={cn('transition-colors hover:bg-slate-50/80 dark:hover:bg-white/[0.03]', className)}
+      className={cn('transition-colors duration-[120ms] hover:bg-[#FAFAF7] dark:hover:bg-white/[0.03]', className)}
       {...props}
     />
   )
@@ -54,7 +54,7 @@ export const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttr
   ({ className, ...props }, ref) => (
     <th
       ref={ref}
-      className={cn('py-3 px-4 text-left align-middle font-bold text-slate-600 dark:text-gray-300', className)}
+      className={cn('py-3 px-4 text-left align-middle font-semibold text-[#62615C] dark:text-[#C9C8C3]', className)}
       {...props}
     />
   )
@@ -70,7 +70,7 @@ TableCell.displayName = 'TableCell';
 
 export const TableCaption = React.forwardRef<HTMLTableCaptionElement, React.HTMLAttributes<HTMLTableCaptionElement>>(
   ({ className, ...props }, ref) => (
-    <caption ref={ref} className={cn('mt-4 text-xs text-slate-500 dark:text-gray-400', className)} {...props} />
+    <caption ref={ref} className={cn('mt-4 text-xs text-[#62615C] dark:text-[#A8A6A0]', className)} {...props} />
   )
 );
 TableCaption.displayName = 'TableCaption';

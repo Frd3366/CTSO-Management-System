@@ -270,12 +270,35 @@ export const RequestsAndLeaves: React.FC = () => {
     currentUser?.role === 'SPV' ||
     (currentUser?.role as string) === 'Administrator';
 
+  const currentUserLinkedEmployee = employees.find(
+    (e) =>
+      (currentUser?.employeeId &&
+        (e.id === currentUser.employeeId || e.employeeNo === currentUser.employeeId)) ||
+      (currentUser?.name && e.name.trim().toLowerCase() === currentUser.name.trim().toLowerCase())
+  );
+
+  const isCurrentUserEmployee = (empId?: string, empName?: string): boolean => {
+    if (!currentUser) return false;
+    const idSet = new Set<string>();
+    if (currentUser.employeeId) idSet.add(currentUser.employeeId);
+    if (currentUserLinkedEmployee?.id) idSet.add(currentUserLinkedEmployee.id);
+    if (currentUserLinkedEmployee?.employeeNo) idSet.add(currentUserLinkedEmployee.employeeNo);
+    if (empId && idSet.has(empId)) return true;
+    const normalizedCurrentName = (currentUserLinkedEmployee?.name || currentUser.name || '')
+      .trim()
+      .toLowerCase();
+    if (empName && normalizedCurrentName && empName.trim().toLowerCase() === normalizedCurrentName) {
+      return true;
+    }
+    return false;
+  };
+
   // Filter Shift Requests
   const filteredShiftRequests = requests.filter((r) => {
     // Role filter: Employee sees only their own requests or where they are replacement
     if (currentUser?.role === 'Employee') {
-      const isOwner = r.requesterEmployeeId === currentUser.employeeId;
-      const isReplacement = r.replacementEmployeeId === currentUser.employeeId;
+      const isOwner = isCurrentUserEmployee(r.requesterEmployeeId, r.requesterName);
+      const isReplacement = isCurrentUserEmployee(r.replacementEmployeeId, r.replacementName);
       if (!isOwner && !isReplacement) return false;
     }
 
@@ -295,7 +318,7 @@ export const RequestsAndLeaves: React.FC = () => {
 
   // Filter Leave Requests
   const filteredLeaves = leaves.filter((l) => {
-    if (currentUser?.role === 'Employee' && l.employeeId !== currentUser.employeeId) {
+    if (currentUser?.role === 'Employee' && !isCurrentUserEmployee(l.employeeId, l.employeeName)) {
       return false;
     }
 
@@ -656,8 +679,8 @@ export const RequestsAndLeaves: React.FC = () => {
           ) : (
             <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/10 overflow-hidden shadow-2xs">
               {filteredShiftRequests.map((req) => {
-                const isRequester = req.requesterEmployeeId === currentUser?.employeeId;
-                const isReplacement = req.replacementEmployeeId === currentUser?.employeeId;
+                const isRequester = isCurrentUserEmployee(req.requesterEmployeeId, req.requesterName);
+                const isReplacement = isCurrentUserEmployee(req.replacementEmployeeId, req.replacementName);
 
                 return (
                   <div
@@ -793,7 +816,10 @@ export const RequestsAndLeaves: React.FC = () => {
                           )}
 
                         {/* Cancel Own Request */}
-                        {isRequester && (req.status === 'Pending Replacement' || req.status === 'Pending Approval') && (
+                        {(isAdminOrSpv || isRequester) &&
+                          (req.status === 'Pending Replacement' ||
+                            req.status === 'Pending Approval' ||
+                            (req.status as string) === 'Pending') && (
                           <button
                             type="button"
                             onClick={() => {
@@ -950,7 +976,21 @@ export const RequestsAndLeaves: React.FC = () => {
                           </>
                         )}
 
-                        {(isAdminOrSpv || leave.employeeId === currentUser?.employeeId) && (
+                        {(isAdminOrSpv || isCurrentUserEmployee(leave.employeeId, leave.employeeName)) &&
+                          leave.status === 'Pending' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              cancelLeave(leave.id);
+                              showToast('Pengajuan cuti/izin dibatalkan.', 'info');
+                            }}
+                            className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/15 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
+                          >
+                            Cancel
+                          </button>
+                        )}
+
+                        {(isAdminOrSpv || isCurrentUserEmployee(leave.employeeId, leave.employeeName)) && (
                           <button
                             type="button"
                             title="Delete Request"
@@ -1690,9 +1730,14 @@ export const RequestsAndLeaves: React.FC = () => {
                   </>
                 )}
 
-              {selectedShiftReview.requesterEmployeeId === currentUser?.employeeId &&
+              {(isAdminOrSpv ||
+                isCurrentUserEmployee(
+                  selectedShiftReview.requesterEmployeeId,
+                  selectedShiftReview.requesterName
+                )) &&
                 (selectedShiftReview.status === 'Pending Replacement' ||
-                  selectedShiftReview.status === 'Pending Approval') && (
+                  selectedShiftReview.status === 'Pending Approval' ||
+                  (selectedShiftReview.status as string) === 'Pending') && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1706,7 +1751,11 @@ export const RequestsAndLeaves: React.FC = () => {
                   </button>
                 )}
 
-              {(isAdminOrSpv || selectedShiftReview.requesterEmployeeId === currentUser?.employeeId) && (
+              {(isAdminOrSpv ||
+                isCurrentUserEmployee(
+                  selectedShiftReview.requesterEmployeeId,
+                  selectedShiftReview.requesterName
+                )) && (
                 <button
                   type="button"
                   title="Delete Request"
@@ -1865,7 +1914,30 @@ export const RequestsAndLeaves: React.FC = () => {
                 </>
               )}
 
-              {(isAdminOrSpv || selectedLeaveReview.employeeId === currentUser?.employeeId) && (
+              {(isAdminOrSpv ||
+                isCurrentUserEmployee(
+                  selectedLeaveReview.employeeId,
+                  selectedLeaveReview.employeeName
+                )) &&
+                selectedLeaveReview.status === 'Pending' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    cancelLeave(selectedLeaveReview.id);
+                    showToast('Pengajuan cuti/izin dibatalkan.', 'info');
+                    setSelectedLeaveReview(null);
+                  }}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
+                >
+                  Cancel
+                </button>
+              )}
+
+              {(isAdminOrSpv ||
+                isCurrentUserEmployee(
+                  selectedLeaveReview.employeeId,
+                  selectedLeaveReview.employeeName
+                )) && (
                 <button
                   type="button"
                   title="Delete Request"

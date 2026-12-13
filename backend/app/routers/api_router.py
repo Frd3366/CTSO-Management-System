@@ -732,6 +732,26 @@ def create_request(req: RosterRequestCreate, db: Session = Depends(get_db)):
     db.refresh(r)
     return {"success": True, "data": r}
 
+def _user_matches_employee(db: Session, current_user: UserModel, emp_id: Optional[str], emp_name: Optional[str] = None) -> bool:
+    """Check if current_user owns a record by employee_id, employee_no, or linked employee name."""
+    id_candidates = set()
+    if current_user.employee_id:
+        id_candidates.add(current_user.employee_id)
+        linked = db.query(EmployeeModel).filter(
+            (EmployeeModel.id == current_user.employee_id) |
+            (EmployeeModel.employee_no == current_user.employee_id)
+        ).first()
+        if linked:
+            id_candidates.add(linked.id)
+            if linked.employee_no:
+                id_candidates.add(linked.employee_no)
+    if emp_id and emp_id in id_candidates:
+        return True
+    if emp_name and current_user.name:
+        if emp_name.strip().lower() == current_user.name.strip().lower():
+            return True
+    return False
+
 @router.put("/requests/{req_id}/status")
 def update_request_status(
     req_id: str,
@@ -746,8 +766,10 @@ def update_request_status(
     next_status = ((payload or {}).get("status") if isinstance(payload, dict) else None) or status
     is_manager = current_user.role in ("Admin", "SPV", "Administrator")
     if not is_manager:
-        # Non-managers may only cancel their own request or respond as replacement
-        is_owner = current_user.employee_id in (r.requester_employee_id, r.replacement_employee_id)
+        # Non-managers may cancel their own request or respond as replacement
+        is_requester = _user_matches_employee(db, current_user, r.requester_employee_id, r.requester_name)
+        is_replacement = _user_matches_employee(db, current_user, r.replacement_employee_id, r.replacement_name)
+        is_owner = is_requester or is_replacement
         if not is_owner or next_status not in ("Cancelled", "Pending Approval", "Rejected"):
             raise HTTPException(status_code=403, detail="Hanya Admin atau SPV yang dapat menyetujui/mengubah status request.")
     r.status = next_status or r.status
@@ -764,7 +786,7 @@ def delete_request(
     if not r:
         raise HTTPException(status_code=404, detail="Request tidak ditemukan.")
     is_manager = current_user.role in ("Admin", "SPV", "Administrator")
-    if not is_manager and current_user.employee_id != r.requester_employee_id:
+    if not is_manager and not _user_matches_employee(db, current_user, r.requester_employee_id, r.requester_name):
         raise HTTPException(status_code=403, detail="Tidak memiliki izin untuk menghapus request ini.")
     db.delete(r)
     db.commit()
@@ -815,7 +837,7 @@ def update_leave_status(
     next_status = ((payload or {}).get("status") if isinstance(payload, dict) else None) or status
     is_manager = current_user.role in ("Admin", "SPV", "Administrator")
     if not is_manager:
-        if current_user.employee_id != l.employee_id or next_status != "Cancelled":
+        if not _user_matches_employee(db, current_user, l.employee_id, l.employee_name) or next_status != "Cancelled":
             raise HTTPException(status_code=403, detail="Hanya Admin atau SPV yang dapat menyetujui/menolak cuti.")
     l.status = next_status or l.status
     db.commit()
@@ -831,7 +853,7 @@ def delete_leave(
     if not l:
         raise HTTPException(status_code=404, detail="Leave tidak ditemukan.")
     is_manager = current_user.role in ("Admin", "SPV", "Administrator")
-    if not is_manager and current_user.employee_id != l.employee_id:
+    if not is_manager and not _user_matches_employee(db, current_user, l.employee_id, l.employee_name):
         raise HTTPException(status_code=403, detail="Tidak memiliki izin untuk menghapus leave ini.")
     db.delete(l)
     db.commit()

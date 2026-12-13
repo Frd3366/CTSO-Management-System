@@ -132,10 +132,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const navItemClass = (path: string) => {
     const isActive = location.pathname === path || (path !== '/dashboard' && location.pathname.startsWith(path));
-    return `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all group ${
+    return `flex items-center gap-3 px-3.5 py-2.5 rounded-[10px] text-[13px] font-medium transition-all duration-[120ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] group ${
       isActive
-        ? 'bg-[#F9C900] text-[#111111] shadow-sm'
-        : 'text-zinc-300 hover:text-white hover:bg-white/10'
+        ? 'bg-[#F9C900] text-[#111111] font-semibold shadow-gx-sm'
+        : 'text-[#C9C8C3] hover:text-white hover:bg-[#1F1F1D]'
     } ${isCollapsed ? 'justify-center px-2' : ''}`;
   };
 
@@ -166,7 +166,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <aside
         aria-label="Navigasi Utama"
-        className={`fixed top-0 bottom-0 left-0 z-40 flex flex-col bg-[#111111] text-white border-r border-white/10 lg:border lg:border-white/10 lg:top-3 lg:bottom-3 lg:left-3 lg:rounded-2xl lg:shadow-[0_8px_28px_-4px_rgba(0,0,0,0.35)] transition-all duration-300 ease-in-out ${
+        className={`fixed top-0 bottom-0 left-0 z-40 flex flex-col bg-[#111111] text-[#C9C8C3] border-r border-white/10 lg:border lg:border-white/10 lg:top-3 lg:bottom-3 lg:left-3 lg:rounded-[14px] lg:shadow-gx-lg transition-all duration-[120ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
           isCollapsed ? 'w-20' : 'w-64'
         } ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
@@ -179,10 +179,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             />
             {!isCollapsed && (
               <div className="flex flex-col truncate">
-                <span className="font-black text-sm tracking-tight text-white leading-none">
+                <span className="font-semibold text-sm tracking-[-0.015em] text-white leading-none">
                   CMS
                 </span>
-                <span className="text-[10px] font-semibold text-zinc-400 tracking-tight leading-tight mt-0.5 truncate">
+                <span className="text-[10px] font-medium text-[#8E8D88] tracking-tight leading-tight mt-0.5 truncate">
                   CTSO Management System
                 </span>
               </div>
@@ -204,7 +204,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={() => setIsSearchOpen(true)}
             aria-label="Pencarian cepat (Command K)"
-            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-white/10 bg-white/[0.06] hover:bg-white/[0.11] text-zinc-300 hover:text-white text-xs transition-colors shadow-2xs ${
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-[10px] border border-white/10 bg-[#1F1F1D] hover:bg-[#2A2926] text-[#C9C8C3] hover:text-white text-xs transition-colors duration-[120ms] ${
               isCollapsed ? 'justify-center px-2' : 'justify-between'
             }`}
             title="Search (⌘K)"
@@ -275,7 +275,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   aria-expanded={isManagementExpanded}
                   onClick={() => setIsManagementExpanded(!isManagementExpanded)}
-                  className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-bold text-zinc-400 uppercase tracking-wider hover:text-white"
+                  className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-semibold text-[#8E8D88] uppercase tracking-[0.06em] hover:text-white transition-colors duration-[120ms]"
                 >
                   <span>Management</span>
                   <ChevronDown

@@ -41,7 +41,7 @@ export const TabsList = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HT
       ref={ref}
       role="tablist"
       className={cn(
-        'inline-flex items-center justify-center rounded-xl bg-slate-100 dark:bg-white/5 p-1 text-slate-600 dark:text-gray-300 border border-slate-200/80 dark:border-white/10',
+        'inline-flex items-center justify-center rounded-[10px] bg-[#EEEDE8] dark:bg-[#1F1F1D] p-1 text-[#62615C] dark:text-[#C9C8C3] border border-[#E7E6E0] dark:border-white/10',
         className
       )}
       {...props}
@@ -66,10 +66,10 @@ export const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>
         aria-selected={isActive}
         onClick={() => ctx?.onValueChange(value)}
         className={cn(
-          'inline-flex items-center justify-center whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all',
+          'inline-flex items-center justify-center whitespace-nowrap rounded-[8px] px-3.5 py-1.5 text-[13px] font-medium transition-all duration-[120ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]',
           isActive
-            ? 'bg-[#111111] text-[#F9C900] dark:bg-white dark:text-[#111111] shadow-2xs'
-            : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white',
+            ? 'bg-[#111111] text-[#F9C900] dark:bg-white dark:text-[#111111] shadow-gx-sm'
+            : 'text-[#62615C] dark:text-[#A8A6A0] hover:text-[#111111] dark:hover:text-white',
           className
         )}
         {...props}

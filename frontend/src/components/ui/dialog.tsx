@@ -56,7 +56,7 @@ export const DialogContent = React.forwardRef<HTMLDivElement, React.HTMLAttribut
           ref={ref}
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            'relative w-full max-w-lg rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#18181A] p-6 shadow-2xl space-y-4',
+            'relative w-full max-w-lg rounded-[20px] border border-[#E7E6E0] dark:border-white/10 bg-white dark:bg-[#1D1C1A] p-6 shadow-gx-lg space-y-4',
             className
           )}
           {...props}
@@ -66,7 +66,7 @@ export const DialogContent = React.forwardRef<HTMLDivElement, React.HTMLAttribut
             type="button"
             aria-label="Close dialog"
             onClick={() => ctx.onOpenChange(false)}
-            className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white"
+            className="absolute right-4 top-4 rounded-lg p-1.5 text-[#62615C] hover:text-[#111111] dark:text-[#A8A6A0] dark:hover:text-white transition-colors duration-[120ms]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -95,7 +95,7 @@ export const DialogTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttrib
   ({ className, ...props }, ref) => (
     <h2
       ref={ref}
-      className={cn('text-base font-black leading-none tracking-tight text-slate-900 dark:text-white', className)}
+      className={cn('text-base font-semibold leading-[19.2px] tracking-[-0.015em] text-[#111111] dark:text-[#F5F5F2]', className)}
       {...props}
     />
   )
@@ -104,7 +104,7 @@ DialogTitle.displayName = 'DialogTitle';
 
 export const DialogDescription = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLParagraphElement>>(
   ({ className, ...props }, ref) => (
-    <p ref={ref} className={cn('text-xs text-slate-600 dark:text-gray-300', className)} {...props} />
+    <p ref={ref} className={cn('text-[13px] text-[#62615C] dark:text-[#A8A6A0]', className)} {...props} />
   )
 );
 DialogDescription.displayName = 'DialogDescription';
