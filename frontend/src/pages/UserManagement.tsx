@@ -616,9 +616,9 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                     <span
                       className={`inline-block px-2.5 py-0.5 rounded-md text-[10px] font-bold ${
                         acc.role === 'Admin'
-                          ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800/40'
+                          ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400'
                           : acc.role === 'SPV'
-                          ? 'bg-[#E7F0FE] dark:bg-white/10 text-[#111111] dark:text-[#F9C900] border border-[#CBD5E1] dark:border-white/10'
+                          ? 'bg-[#E7F0FE] dark:bg-white/10 text-[#111111] dark:text-[#F9C900]'
                           : 'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-gray-300'
                       }`}
                     >
@@ -646,10 +646,10 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                     <span
                       className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                         acc.status === 'active'
-                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400'
                           : acc.status === 'pending'
-                          ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700/50'
-                          : 'bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-gray-400 border border-slate-200 dark:border-white/10'
+                          ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                          : 'bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-gray-400'
                       }`}
                     >
                       {acc.status === 'active'

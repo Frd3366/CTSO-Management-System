@@ -11,7 +11,6 @@ import {
   Layers,
   ChevronDown,
   Search,
-  Bell,
   Users,
   UserCog,
   Clock,
@@ -36,15 +35,22 @@ import {
 interface SidebarProps {
   isMobileOpen: boolean;
   setIsMobileOpen: (open: boolean) => void;
-  onOpenNotification?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   isMobileOpen,
-  setIsMobileOpen,
-  onOpenNotification
+  setIsMobileOpen
 }) => {
-  const { currentUser, notifications, logout, employees } = useAuth();
+  const {
+    currentUser,
+    notifications,
+    markNotificationAsRead,
+    requests,
+    leaves,
+    users,
+    logout,
+    employees
+  } = useAuth();
   const { showToast } = useToast();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -67,11 +73,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const [isManagementExpanded, setIsManagementExpanded] = useState(true);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   const profileRef = useRef<HTMLDivElement>(null);
-  const notifRef = useRef<HTMLDivElement>(null);
 
   const toggleCollapse = () => {
     setIsCollapsed((prev) => {
@@ -86,9 +90,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const handleClickOutside = (e: MouseEvent) => {
       if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
         setIsProfileOpen(false);
-      }
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
-        setIsNotificationOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -114,14 +115,140 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setIsMobileOpen(false);
   }, [location.pathname, setIsMobileOpen]);
 
-  const unreadCount = notifications.filter((n) => {
+  const isAdminOrSpv =
+    currentUser?.role === 'Admin' ||
+    currentUser?.role === 'SPV' ||
+    (currentUser?.role as string) === 'Administrator';
+
+  const isUnreadForCurrentUser = (n: (typeof notifications)[number]) => {
     if (n.isRead) return false;
     if (n.targetRole === 'all') return true;
     if (currentUser?.role === 'Admin') return true;
     if (n.targetRole && n.targetRole === currentUser?.role) return true;
-    if (n.targetUserId && n.targetUserId === currentUser?.id) return true;
+    if (
+      n.targetUserId &&
+      (n.targetUserId === currentUser?.id ||
+        n.targetUserId === currentUser?.employeeId ||
+        (userEmployee && (n.targetUserId === userEmployee.id || n.targetUserId === userEmployee.employeeNo)))
+    ) {
+      return true;
+    }
     return false;
-  }).length;
+  };
+
+  const unreadNotificationsForUser = notifications.filter(isUnreadForCurrentUser);
+
+  const scheduleNotifCount = unreadNotificationsForUser.filter(
+    (n) => n.type === 'schedule_change'
+  ).length;
+
+  const jobdeskNotifCount = unreadNotificationsForUser.filter(
+    (n) => n.type === 'jobdesk_change'
+  ).length;
+
+  const announcementNotifCount = unreadNotificationsForUser.filter(
+    (n) => n.type === 'announcement' || n.linkPath === '/management/announcements'
+  ).length;
+
+  const pendingUsersCount =
+    currentUser?.role === 'Admin'
+      ? users.filter((u) => u.status === 'pending').length
+      : 0;
+
+  const requestsBadgeCount = (() => {
+    if (isAdminOrSpv) {
+      const pendingShiftReqs = requests.filter(
+        (r) =>
+          r.status === 'Pending Approval' ||
+          r.status === 'Pending Replacement' ||
+          (r.status as string) === 'Pending'
+      ).length;
+      const pendingLeaves = leaves.filter((l) => l.status === 'Pending').length;
+      return pendingShiftReqs + pendingLeaves;
+    }
+    // Employee: pending replacement consent requests + unread request/leave updates
+    const empIds = new Set<string>();
+    if (currentUser?.employeeId) empIds.add(currentUser.employeeId);
+    if (userEmployee?.id) empIds.add(userEmployee.id);
+    if (userEmployee?.employeeNo) empIds.add(userEmployee.employeeNo);
+    const pendingReplacementConsent = requests.filter(
+      (r) =>
+        r.status === 'Pending Replacement' &&
+        Boolean(r.replacementEmployeeId && empIds.has(r.replacementEmployeeId))
+    ).length;
+    const unreadReqNotifs = unreadNotificationsForUser.filter(
+      (n) =>
+        n.type === 'swap_request' ||
+        n.type === 'swap_consent' ||
+        n.type === 'swap_approved' ||
+        n.type === 'leave_status' ||
+        n.linkPath === '/requests' ||
+        n.linkPath === '/management/requests' ||
+        n.linkPath === '/management/leave'
+    ).length;
+    return Math.max(pendingReplacementConsent, unreadReqNotifs);
+  })();
+
+  const menuBadgeCounts: Record<string, number> = {
+    '/schedule': scheduleNotifCount,
+    '/jobdesk': jobdeskNotifCount,
+    '/requests': requestsBadgeCount,
+    '/management/announcements': announcementNotifCount,
+    '/management/users': pendingUsersCount
+  };
+
+  const managementTotalBadgeCount =
+    (currentUser?.role === 'Admin' ? pendingUsersCount : 0) + announcementNotifCount;
+
+  // Auto-clear informational unread notifications when user opens the corresponding menu
+  useEffect(() => {
+    const p = location.pathname;
+    unreadNotificationsForUser.forEach((n) => {
+      if (p.startsWith('/schedule') && n.type === 'schedule_change') {
+        markNotificationAsRead(n.id);
+      } else if (p.startsWith('/jobdesk') && n.type === 'jobdesk_change') {
+        markNotificationAsRead(n.id);
+      } else if (
+        p.startsWith('/requests') &&
+        (n.type === 'swap_request' ||
+          n.type === 'swap_consent' ||
+          n.type === 'swap_approved' ||
+          n.type === 'leave_status' ||
+          n.linkPath === '/requests' ||
+          n.linkPath === '/management/requests' ||
+          n.linkPath === '/management/leave')
+      ) {
+        markNotificationAsRead(n.id);
+      } else if (
+        p.startsWith('/management/announcements') &&
+        (n.type === 'announcement' || n.linkPath === '/management/announcements')
+      ) {
+        markNotificationAsRead(n.id);
+      } else if (
+        p.startsWith('/management/users') &&
+        (n.linkPath === '/users' || n.linkPath === '/management/users')
+      ) {
+        markNotificationAsRead(n.id);
+      }
+    });
+  }, [location.pathname, unreadNotificationsForUser, markNotificationAsRead]);
+
+  const renderMenuBadge = (count: number) => {
+    if (!count || count <= 0) return null;
+    const label = count > 99 ? '99+' : String(count);
+    if (isCollapsed) {
+      return (
+        <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold font-mono flex items-center justify-center ring-2 ring-[#111111]">
+          {label}
+        </span>
+      );
+    }
+    return (
+      <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold font-mono flex items-center justify-center shrink-0">
+        {label}
+      </span>
+    );
+  };
 
   const handleLogout = async () => {
     setIsProfileOpen(false);
@@ -132,7 +259,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const navItemClass = (path: string) => {
     const isActive = location.pathname === path || (path !== '/dashboard' && location.pathname.startsWith(path));
-    return `flex items-center gap-3 px-3.5 py-2.5 rounded-[10px] text-[13px] font-medium transition-all duration-[120ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] group ${
+    return `relative flex items-center gap-3 px-3.5 py-2.5 rounded-[10px] text-[13px] font-medium transition-all duration-[120ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] group ${
       isActive
         ? 'bg-[#F9C900] text-[#111111] font-semibold shadow-gx-sm'
         : 'text-[#C9C8C3] hover:text-white hover:bg-[#1F1F1D]'
@@ -236,11 +363,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <NavLink to="/schedule" aria-label="Schedule" className={() => navItemClass('/schedule')} title={isCollapsed ? 'Schedule' : undefined}>
               <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
               {!isCollapsed && <span>Schedule</span>}
+              {renderMenuBadge(menuBadgeCounts['/schedule'])}
             </NavLink>
 
             <NavLink to="/jobdesk" aria-label="Jobdesk" className={() => navItemClass('/jobdesk')} title={isCollapsed ? 'Jobdesk' : undefined}>
               <Layers className="w-4 h-4 shrink-0" aria-hidden="true" />
               {!isCollapsed && <span>Jobdesk</span>}
+              {renderMenuBadge(menuBadgeCounts['/jobdesk'])}
             </NavLink>
 
             <NavLink to="/agents" aria-label="Agents" className={() => navItemClass('/agents')} title={isCollapsed ? 'Agents' : undefined}>
@@ -251,6 +380,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <NavLink to="/requests" aria-label="Requests & Leaves" className={() => navItemClass('/requests')} title={isCollapsed ? 'Requests & Leaves' : undefined}>
               <ArrowLeftRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               {!isCollapsed && <span>Requests & Leaves</span>}
+              {renderMenuBadge(menuBadgeCounts['/requests'])}
             </NavLink>
 
             {showAnalytics && (
@@ -277,7 +407,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onClick={() => setIsManagementExpanded(!isManagementExpanded)}
                   className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-semibold text-[#8E8D88] uppercase tracking-[0.06em] hover:text-white transition-colors duration-[120ms]"
                 >
-                  <span>Management</span>
+                  <span className="flex items-center gap-2">
+                    <span>Management</span>
+                    {!isManagementExpanded && managementTotalBadgeCount > 0 && (
+                      <span className="min-w-[18px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold font-mono inline-flex items-center justify-center">
+                        {managementTotalBadgeCount > 99 ? '99+' : managementTotalBadgeCount}
+                      </span>
+                    )}
+                  </span>
                   <ChevronDown
                     aria-hidden="true"
                     className={`w-3 h-3 transition-transform duration-200 ${
@@ -300,7 +437,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         title={isCollapsed ? item.label : undefined}
                       >
                         <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        {!isCollapsed && <span>{item.label}</span>}
+                        {!isCollapsed && (
+                          item.path === '/management/shift-master' ? (
+                            <span className="leading-snug">
+                              Schedule &amp;
+                              <br />
+                              Jobdesk Master
+                            </span>
+                          ) : (
+                            <span className="leading-snug">{item.label}</span>
+                          )
+                        )}
+                        {renderMenuBadge(menuBadgeCounts[item.path] || 0)}
                       </NavLink>
                     );
                   })}
@@ -320,25 +468,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
               {theme === 'dark' ? <Sun className="w-4 h-4 text-[#F9C900]" aria-hidden="true" /> : <Moon className="w-4 h-4 text-zinc-300" aria-hidden="true" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (onOpenNotification) {
-                  onOpenNotification();
-                } else {
-                  setIsNotificationOpen(!isNotificationOpen);
-                }
-              }}
-              aria-label="Pusat Notifikasi"
-              className="relative p-2.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
-              title="Notification Center"
-            >
-              <Bell className="w-4 h-4" aria-hidden="true" />
-              {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F9C900] ring-2 ring-[#111111]" />
-              )}
             </button>
 
             <button

@@ -204,7 +204,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
         <div className="bg-white dark:bg-[#18181A] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Total Agent</span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/40 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 flex items-center justify-center">
               <Tag className="w-4 h-4" />
             </div>
           </div>
@@ -219,7 +219,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
         <div className="bg-white dark:bg-[#18181A] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Personel Ber-Agent</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/40 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
               <UserCheck className="w-4 h-4" />
             </div>
           </div>
@@ -234,7 +234,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
         <div className="bg-white dark:bg-[#18181A] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Belum Ber-Agent</span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/40 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center">
               <UserX className="w-4 h-4" />
             </div>
           </div>
@@ -249,7 +249,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
         <div className="bg-white dark:bg-[#18181A] p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Agent Terbanyak</span>
-            <div className="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/40 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 flex items-center justify-center">
               <Award className="w-4 h-4" />
             </div>
           </div>
@@ -414,7 +414,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                       <span className={`w-2 h-2 rounded-full ${pillStyle.dot}`} />
                       <span>{group.name}</span>
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-white/10 border border-slate-200 dark:border-white/15 text-[11px] font-bold font-mono text-slate-700 dark:text-slate-200">
+                    <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-white/10 text-[11px] font-bold font-mono text-slate-700 dark:text-slate-200">
                       {group.items.length} personel
                     </span>
                   </div>
@@ -504,7 +504,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                   <span className="w-2 h-2 rounded-full bg-slate-500 dark:bg-slate-400" />
                   <span>No Agent</span>
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-white/10 border border-slate-200 dark:border-white/15 text-[11px] font-bold font-mono text-slate-700 dark:text-slate-200">
+                <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-white/10 text-[11px] font-bold font-mono text-slate-700 dark:text-slate-200">
                   {unassignedItems.length} personel
                 </span>
               </div>

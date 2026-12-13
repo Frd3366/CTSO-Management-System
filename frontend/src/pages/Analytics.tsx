@@ -269,7 +269,7 @@ const EmployeeComboChart: React.FC<EmployeeComboChartProps> = ({
 
       {/* Mini Insight Highlights Row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/30">
+        <div className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/20">
           <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
             Masuk Kerja Tertinggi
           </div>
@@ -281,7 +281,7 @@ const EmployeeComboChart: React.FC<EmployeeComboChartProps> = ({
           </div>
         </div>
 
-        <div className="p-3 rounded-xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/30">
+        <div className="p-3 rounded-xl bg-rose-50/60 dark:bg-rose-950/20">
           <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
             Kerja Libur Tertinggi
           </div>
@@ -305,7 +305,7 @@ const EmployeeComboChart: React.FC<EmployeeComboChartProps> = ({
           </div>
         </div>
 
-        <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/30">
+        <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/20">
           <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
             Personel Masuk Libur
           </div>
@@ -1259,7 +1259,7 @@ export const Analytics: React.FC = () => {
         <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col justify-between min-h-[120px]">
           <div className="flex items-center justify-between w-full">
             <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Personel Dianalisis</span>
-            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 flex items-center justify-center">
               <Users className="w-4 h-4" />
             </div>
           </div>
@@ -1277,7 +1277,7 @@ export const Analytics: React.FC = () => {
         <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col justify-between min-h-[120px]">
           <div className="flex items-center justify-between w-full">
             <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Total Hari Kerja Aktif</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
               <UserCheck className="w-4 h-4" />
             </div>
           </div>
@@ -1295,7 +1295,7 @@ export const Analytics: React.FC = () => {
         <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col justify-between min-h-[120px]">
           <div className="flex items-center justify-between w-full">
             <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Dinas di Hari Libur</span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 flex items-center justify-center">
               <AlertTriangle className="w-4 h-4" />
             </div>
           </div>
@@ -1528,7 +1528,7 @@ export const Analytics: React.FC = () => {
                               d.isToday
                                 ? 'bg-[#F9C900] text-[#0F172A] border-[#E5B800] shadow-xs'
                                 : d.isHoliday || d.isSunday
-                                ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/50'
+                                ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
                                 : 'bg-slate-100 dark:bg-white/[0.06] text-slate-800 dark:text-gray-200 border-slate-200/80 dark:border-white/10'
                             }`}
                           >

@@ -1,12 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
-  Calendar,
-  ChevronDown,
-  ChevronUp,
-  Info,
-  Users
+  Calendar
 } from 'lucide-react';
 import {
   EmployeeItem,
@@ -568,7 +564,6 @@ export const ScheduleApprovalPreview: React.FC<ScheduleApprovalPreviewProps> = (
   shifts,
   employees
 }) => {
-  const [showTeamBreakdown, setShowTeamBreakdown] = useState(false);
 
   const previewData = useMemo(
     () =>
@@ -686,147 +681,6 @@ export const ScheduleApprovalPreview: React.FC<ScheduleApprovalPreviewProps> = (
               ))}
             </tbody>
           </table>
-        </div>
-      </div>
-
-      {/* Daily Shift Staffing Coverage Simulation */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-            <Users className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span>Dampak Kuota Shift Harian</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowTeamBreakdown((prev) => !prev)}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
-          >
-            <span>{showTeamBreakdown ? 'Sembunyikan Komposisi Tim' : 'Lihat Komposisi Tim'}</span>
-            {showTeamBreakdown ? (
-              <ChevronUp className="w-3.5 h-3.5" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5" />
-            )}
-          </button>
-        </div>
-
-        <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
-          {previewData.dateCoverages.map((dc) => {
-            const offChanged = dc.offBefore !== dc.offAfter;
-            return (
-              <div
-                key={dc.date}
-                className="rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 px-3 py-2 space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-100">
-                    {formatDateShortIndo(dc.date)}
-                  </span>
-                  {offChanged && (
-                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                      Libur/Cuti:{' '}
-                      <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
-                        {dc.offBefore} → {dc.offAfter}
-                      </span>
-                    </span>
-                  )}
-                </div>
-
-                {/* Shift Headcount Chips in Operational Order */}
-                <div className="flex flex-wrap gap-1.5">
-                  {dc.shifts.map((sh) => {
-                    const changed = sh.beforeCount !== sh.afterCount;
-                    const delta = sh.afterCount - sh.beforeCount;
-                    const becameEmpty = sh.beforeCount > 0 && sh.afterCount === 0;
-                    const badgeStyle = getShiftBadgeStyle(sh.code, shifts);
-
-                    return (
-                      <div
-                        key={sh.code}
-                        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[10px] transition-colors ${
-                          becameEmpty
-                            ? 'bg-rose-50 border-rose-300 text-rose-800 dark:bg-rose-500/15 dark:border-rose-500/40 dark:text-rose-200'
-                            : changed
-                            ? delta > 0
-                              ? 'bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-emerald-500/15 dark:border-emerald-500/40 dark:text-emerald-200'
-                              : 'bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-500/15 dark:border-amber-500/40 dark:text-amber-200'
-                            : 'bg-slate-50 border-slate-200 text-slate-600 dark:bg-slate-800/60 dark:border-slate-700 dark:text-slate-300'
-                        }`}
-                      >
-                        <span
-                          className="w-2 h-2 rounded-full shrink-0"
-                          style={{ backgroundColor: badgeStyle.border || '#64748B' }}
-                        />
-                        <span className="font-semibold">{sh.code}</span>
-                        <span className="font-mono font-bold">
-                          {changed ? `${sh.beforeCount} → ${sh.afterCount}` : sh.afterCount}
-                        </span>
-                        {becameEmpty && (
-                          <span className="px-1 py-0.2 rounded bg-rose-600 text-white text-[9px] font-bold uppercase">
-                            Kosong
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Expandable Mini Schedule Team Breakdown */}
-                {showTeamBreakdown && (
-                  <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {dc.shifts.map((sh) => {
-                      const badgeStyle = getShiftBadgeStyle(sh.code, shifts);
-                      return (
-                        <div
-                          key={`team-${dc.date}-${sh.code}`}
-                          className="rounded-md border border-slate-200/80 dark:border-slate-700/70 bg-slate-50/70 dark:bg-slate-800/40 p-2"
-                        >
-                          <div className="flex items-center justify-between gap-1 mb-1">
-                            <span
-                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold font-mono ${badgeStyle.badge}`}
-                              style={badgeStyle.style}
-                            >
-                              {sh.code}
-                            </span>
-                            <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                              {sh.afterCount} org
-                            </span>
-                          </div>
-                          {sh.afterEmployees.length === 0 ? (
-                            <p className="text-[10px] italic text-slate-400">Tidak ada personel</p>
-                          ) : (
-                            <div className="flex flex-wrap gap-1">
-                              {sh.afterEmployees.map((member) => (
-                                <span
-                                  key={member.employeeId}
-                                  className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] ${
-                                    member.isAffected
-                                      ? 'bg-indigo-100 text-indigo-800 font-semibold border border-indigo-300 dark:bg-indigo-500/25 dark:text-indigo-200 dark:border-indigo-500/40'
-                                      : 'bg-white text-slate-700 border border-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700'
-                                  }`}
-                                >
-                                  {member.employeeName}
-                                  {member.isAffected ? ' ★' : ''}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
-          <Info className="w-3 h-3 shrink-0" />
-          <span>
-            Perubahan baru akan diterapkan ke Schedule setelah Anda klik tombol{' '}
-            <strong className="text-slate-700 dark:text-slate-200">Konfirmasi &amp; Approve</strong>.
-          </span>
         </div>
       </div>
     </div>

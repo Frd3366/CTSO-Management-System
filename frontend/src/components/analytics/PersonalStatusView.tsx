@@ -72,15 +72,15 @@ const formatRequestTypeLabel = (type: string): string => {
 
 const getStatusBadgeClass = (status: string): string => {
   if (status === 'Approved') {
-    return 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50';
+    return 'bg-[#E6F4EC] text-[#11713F] dark:bg-emerald-950/50 dark:text-emerald-300';
   }
   if (status === 'Rejected') {
-    return 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/50';
+    return 'bg-[#FCEBEA] text-[#A63F05] dark:bg-rose-950/50 dark:text-rose-300';
   }
   if (status === 'Cancelled') {
-    return 'bg-slate-100 text-slate-500 border border-slate-200 dark:bg-white/5 dark:text-gray-400 dark:border-white/10';
+    return 'bg-[#EEEDE8] text-[#62615C] dark:bg-white/10 dark:text-gray-300';
   }
-  return 'bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50';
+  return 'bg-[#FFF8D9] text-[#7A5E00] dark:bg-amber-950/50 dark:text-amber-300';
 };
 
 export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
@@ -501,6 +501,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                   <th className="py-2.5 px-3 whitespace-nowrap">Shift</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">Jobdesk</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">Agent</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">Branch / Hub</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/5">
@@ -570,6 +571,16 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                           >
                             <span className={`w-1.5 h-1.5 rounded-full ${getAgentPillStyle(item.agent).dot}`} />
                             <span>{item.agent}</span>
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {item && !row.isOff && (item.location || employee?.defaultLocation) ? (
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-md bg-[#FAFAF7] dark:bg-white/5 border border-[#E7E6E0] dark:border-white/10 text-[10px] font-semibold text-[#44433F] dark:text-[#C9C8C3]">
+                            <MapPin className="w-3 h-3 text-[#7A5E00] dark:text-[#F9C900] shrink-0" />
+                            <span>{item.location || employee?.defaultLocation}</span>
                           </span>
                         ) : (
                           <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
@@ -879,12 +890,13 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                     <th className="py-2.5 px-3 whitespace-nowrap">Shift</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Jobdesk</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Agent</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Branch / Hub</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                   {monthlyStats.workingDays.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="py-6 text-center text-xs text-slate-400 italic">
+                      <td colSpan={5} className="py-6 text-center text-xs text-slate-400 italic">
                         Belum ada jadwal masuk pada {monthName}.
                       </td>
                     </tr>
@@ -938,6 +950,16 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                               >
                                 <span className={`w-1.5 h-1.5 rounded-full ${getAgentPillStyle(item.agent).dot}`} />
                                 <span>{item.agent}</span>
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            {item.location || employee?.defaultLocation ? (
+                              <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-md bg-[#FAFAF7] dark:bg-white/5 border border-[#E7E6E0] dark:border-white/10 text-[10px] font-semibold text-[#44433F] dark:text-[#C9C8C3]">
+                                <MapPin className="w-3 h-3 text-[#7A5E00] dark:text-[#F9C900] shrink-0" />
+                                <span>{item.location || employee?.defaultLocation}</span>
                               </span>
                             ) : (
                               <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>

@@ -220,17 +220,17 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
   const getActionBadge = (action: string) => {
     switch (action) {
       case 'CREATE':
-        return 'bg-emerald-100/90 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700';
+        return 'bg-emerald-100/90 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300';
       case 'UPDATE':
-        return 'bg-sky-100/90 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-700';
+        return 'bg-sky-100/90 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300';
       case 'DELETE':
-        return 'bg-rose-100/90 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-700';
+        return 'bg-rose-100/90 dark:bg-rose-500/20 text-rose-800 dark:text-rose-300';
       case 'PUBLISH':
-        return 'bg-amber-100/90 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700';
+        return 'bg-amber-100/90 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300';
       case 'SWAP':
-        return 'bg-violet-100/90 dark:bg-violet-500/20 text-violet-800 dark:text-violet-300 border-violet-300 dark:border-violet-700';
+        return 'bg-violet-100/90 dark:bg-violet-500/20 text-violet-800 dark:text-violet-300';
       default:
-        return 'bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-white/10';
+        return 'bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300';
     }
   };
 
@@ -365,7 +365,7 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
                     className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs"
                   >
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0 flex-1">
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-black border font-mono shrink-0 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-700/50">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-black font-mono shrink-0 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300">
                         {log.action}
                       </span>
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-gray-300 shrink-0">
@@ -398,7 +398,7 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
               {/* Left & Center: Action, Employee, Date, and Inline Before -> After */}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0 flex-1">
                 <span
-                  className={`px-2 py-0.5 rounded-md text-[10px] font-black border font-mono shrink-0 ${getActionBadge(
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-black font-mono shrink-0 ${getActionBadge(
                     h.action
                   )}`}
                 >
@@ -414,7 +414,7 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
                 </div>
 
                 {/* Inline Before -> After */}
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-white/[0.03] px-2.5 py-1 rounded-lg border border-slate-200/70 dark:border-white/5">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100/70 dark:bg-white/[0.04] px-2.5 py-1 rounded-lg">
                   <span className="text-[10px] text-slate-400 font-semibold">Sebelum:</span>
                   {h.beforeData ? (
                     <span className="inline-flex items-center gap-1">

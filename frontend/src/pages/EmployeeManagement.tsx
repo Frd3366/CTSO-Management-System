@@ -466,8 +466,8 @@ export const EmployeeManagement: React.FC = () => {
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${
                           emp.gender === 'female'
-                            ? 'bg-pink-50 dark:bg-pink-950/40 text-pink-700 dark:text-pink-300 border border-pink-200/70 dark:border-pink-800/40'
-                            : 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/40'
+                            ? 'bg-pink-50 dark:bg-pink-950/40 text-pink-700 dark:text-pink-300'
+                            : 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300'
                         }`}
                       >
                         {emp.gender === 'female' ? 'Perempuan' : 'Laki-laki'}
@@ -483,9 +483,9 @@ export const EmployeeManagement: React.FC = () => {
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${
                           (emp.role || 'Employee') === 'Admin'
-                            ? 'bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300/50'
+                            ? 'bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
                             : (emp.role || 'Employee') === 'SPV'
-                            ? 'bg-blue-100 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 border border-blue-300/50'
+                            ? 'bg-blue-100 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300'
                             : 'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-gray-300'
                         }`}
                       >
@@ -500,7 +500,7 @@ export const EmployeeManagement: React.FC = () => {
                       <span
                         className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                           emp.status === 'active'
-                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400'
                             : 'bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-gray-400'
                         }`}
                       >

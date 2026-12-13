@@ -163,15 +163,15 @@ export const RequestsAndLeaves: React.FC = () => {
 
   const getStatusBadgeClass = (status: string) => {
     if (status === 'Approved') {
-      return 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40';
+      return 'bg-[#E6F4EC] text-[#11713F] dark:bg-emerald-500/20 dark:text-emerald-300';
     }
     if (status === 'Rejected') {
-      return 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40';
+      return 'bg-[#FCEBEA] text-[#A63F05] dark:bg-rose-500/20 dark:text-rose-300';
     }
     if (status === 'Cancelled') {
-      return 'bg-slate-100 text-slate-600 border border-slate-200 dark:bg-white/10 dark:text-slate-300 dark:border-white/20';
+      return 'bg-[#EEEDE8] text-[#62615C] dark:bg-white/10 dark:text-slate-300';
     }
-    return 'bg-[#FFFBEA] text-[#8C6700] border border-[#FFEE85] dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40';
+    return 'bg-[#FFF8D9] text-[#7A5E00] dark:bg-amber-500/20 dark:text-amber-300';
   };
 
   const countLeaveDays = (startIso: string, endIso: string) => {
@@ -679,20 +679,15 @@ export const RequestsAndLeaves: React.FC = () => {
           ) : (
             <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/10 overflow-hidden shadow-2xs">
               {filteredShiftRequests.map((req) => {
-                const isRequester = isCurrentUserEmployee(req.requesterEmployeeId, req.requesterName);
-                const isReplacement = isCurrentUserEmployee(req.replacementEmployeeId, req.replacementName);
-
                 return (
                   <div
                     key={req.id}
-                    className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                    onClick={() => setSelectedShiftReview(req)}
+                    title="Klik untuk melihat detail & aksi pengajuan"
+                    className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3 cursor-pointer"
                   >
                     {/* Left & Center Info */}
-                    <div
-                      onClick={() => setSelectedShiftReview(req)}
-                      className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 min-w-0 flex-1 cursor-pointer"
-                      title="Klik untuk melihat detail pengajuan"
-                    >
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 min-w-0 flex-1">
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[10px] font-bold uppercase tracking-wider border border-slate-200 dark:border-white/15">
                           {formatRequestTypeLabel(req.requestType)}
@@ -736,119 +731,13 @@ export const RequestsAndLeaves: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Right Side: Status & Action Controls */}
-                    <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0 flex-wrap">
+                    {/* Right Side: Status Badge */}
+                    <div className="flex items-center justify-end gap-2 shrink-0">
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${getStatusBadgeClass(req.status)}`}
                       >
                         {req.status}
                       </span>
-
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <button
-                          type="button"
-                          title="Detail"
-                          aria-label="Detail"
-                          onClick={() => setSelectedShiftReview(req)}
-                          className="p-1.5 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-
-                        {/* Peer consent action */}
-                        {isReplacement && req.status === 'Pending Replacement' && (
-                          <>
-                            <button
-                              type="button"
-                              title="Decline"
-                              aria-label="Decline"
-                              onClick={() => {
-                                respondReplacementConsent(req.id, 'Rejected');
-                                showToast('Exchange request rejected.', 'info');
-                              }}
-                              className="p-1.5 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 cursor-pointer transition-colors"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              title="Accept"
-                              aria-label="Accept"
-                              onClick={() => {
-                                respondReplacementConsent(req.id, 'Accepted');
-                                showToast('Exchange consent approved. Forwarded to SPV.', 'success');
-                              }}
-                              className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-[#111111] cursor-pointer transition-colors"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        )}
-
-                        {/* SPV / Admin Final Approval */}
-                        {isAdminOrSpv &&
-                          (req.status === 'Pending Approval' ||
-                            req.status === 'Pending Replacement' ||
-                            (req.status as string) === 'Pending') && (
-                            <>
-                              <button
-                                type="button"
-                                title="Reject"
-                                aria-label="Reject"
-                                onClick={() => {
-                                  rejectRequest(req.id, 'Rejected by supervisor');
-                                  showToast('Request rejected.', 'info');
-                                }}
-                                className="p-1.5 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 cursor-pointer transition-colors"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Preview Schedule & Approve"
-                                aria-label="Preview Schedule & Approve"
-                                onClick={() => setSelectedShiftReview(req)}
-                                className="p-1.5 rounded-lg bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] cursor-pointer transition-colors"
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                              </button>
-                            </>
-                          )}
-
-                        {/* Cancel Own Request */}
-                        {(isAdminOrSpv || isRequester) &&
-                          (req.status === 'Pending Replacement' ||
-                            req.status === 'Pending Approval' ||
-                            (req.status as string) === 'Pending') && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              cancelRequest(req.id);
-                              showToast('Request cancelled.', 'info');
-                            }}
-                            className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/15 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
-                          >
-                            Cancel
-                          </button>
-                        )}
-
-                        {/* Delete Request */}
-                        {(isAdminOrSpv || isRequester) && (
-                          <button
-                            type="button"
-                            title="Delete Request"
-                            aria-label="Delete Request"
-                            onClick={() => {
-                              if (!window.confirm('Hapus request ini secara permanen?')) return;
-                              deleteRequest(req.id);
-                              showToast('Request berhasil dihapus.', 'info');
-                            }}
-                            className="p-1.5 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/15 dark:hover:text-rose-300 text-slate-500 dark:text-slate-300 cursor-pointer transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
                     </div>
                   </div>
                 );
@@ -895,14 +784,12 @@ export const RequestsAndLeaves: React.FC = () => {
                 return (
                   <div
                     key={leave.id}
-                    className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                    onClick={() => setSelectedLeaveReview(leave)}
+                    title="Klik untuk melihat detail & aksi pengajuan cuti/izin"
+                    className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3 cursor-pointer"
                   >
                     {/* Left & Center Info */}
-                    <div
-                      onClick={() => setSelectedLeaveReview(leave)}
-                      className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 min-w-0 flex-1 cursor-pointer"
-                      title="Klik untuk melihat detail pengajuan cuti/izin"
-                    >
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 min-w-0 flex-1">
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[10px] font-bold border border-slate-200 dark:border-white/15">
                           {formatLeaveTypeLabel(leave.type)}
@@ -931,81 +818,13 @@ export const RequestsAndLeaves: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Right Side: Status & Actions */}
-                    <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0 flex-wrap">
+                    {/* Right Side: Status Badge */}
+                    <div className="flex items-center justify-end gap-2 shrink-0">
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${getStatusBadgeClass(leave.status)}`}
                       >
                         {leave.status}
                       </span>
-
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <button
-                          type="button"
-                          title="Detail"
-                          aria-label="Detail"
-                          onClick={() => setSelectedLeaveReview(leave)}
-                          className="p-1.5 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-
-                        {isAdminOrSpv && leave.status === 'Pending' && (
-                          <>
-                            <button
-                              type="button"
-                              title="Reject"
-                              aria-label="Reject"
-                              onClick={() => {
-                                rejectLeave(leave.id);
-                                showToast('Leave request rejected.', 'info');
-                              }}
-                              className="p-1.5 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 cursor-pointer transition-colors"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              title="Preview Schedule & Approve"
-                              aria-label="Preview Schedule & Approve"
-                              onClick={() => setSelectedLeaveReview(leave)}
-                              className="p-1.5 rounded-lg bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] cursor-pointer transition-colors"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        )}
-
-                        {(isAdminOrSpv || isCurrentUserEmployee(leave.employeeId, leave.employeeName)) &&
-                          leave.status === 'Pending' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              cancelLeave(leave.id);
-                              showToast('Pengajuan cuti/izin dibatalkan.', 'info');
-                            }}
-                            className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/15 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
-                          >
-                            Cancel
-                          </button>
-                        )}
-
-                        {(isAdminOrSpv || isCurrentUserEmployee(leave.employeeId, leave.employeeName)) && (
-                          <button
-                            type="button"
-                            title="Delete Request"
-                            aria-label="Delete Request"
-                            onClick={() => {
-                              if (!window.confirm('Hapus pengajuan cuti/izin ini secara permanen?')) return;
-                              deleteLeave(leave.id);
-                              showToast('Pengajuan cuti/izin berhasil dihapus.', 'info');
-                            }}
-                            className="p-1.5 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/15 dark:hover:text-rose-300 text-slate-500 dark:text-slate-300 cursor-pointer transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
                     </div>
                   </div>
                 );
@@ -1666,7 +1485,10 @@ export const RequestsAndLeaves: React.FC = () => {
             )}
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/10 flex-wrap">
-              {selectedShiftReview.replacementEmployeeId === currentUser?.employeeId &&
+              {isCurrentUserEmployee(
+                selectedShiftReview.replacementEmployeeId,
+                selectedShiftReview.replacementName
+              ) &&
                 selectedShiftReview.status === 'Pending Replacement' && (
                   <>
                     <button
@@ -1715,8 +1537,8 @@ export const RequestsAndLeaves: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      title="Konfirmasi & Approve"
-                      aria-label="Konfirmasi & Approve"
+                      title="Approve"
+                      aria-label="Approve"
                       onClick={() => {
                         const res = approveRequest(selectedShiftReview.id);
                         showToast(res.message || 'Request disetujui & schedule otomatis diperbarui.', 'success');
@@ -1725,7 +1547,7 @@ export const RequestsAndLeaves: React.FC = () => {
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>Konfirmasi &amp; Approve</span>
+                      <span>Approve</span>
                     </button>
                   </>
                 )}
@@ -1772,13 +1594,6 @@ export const RequestsAndLeaves: React.FC = () => {
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => setSelectedShiftReview(null)}
-                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
-              >
-                Tutup
-              </button>
             </div>
           </div>
         </div>,
@@ -1899,8 +1714,8 @@ export const RequestsAndLeaves: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    title="Konfirmasi & Approve"
-                    aria-label="Konfirmasi & Approve"
+                    title="Approve"
+                    aria-label="Approve"
                     onClick={() => {
                       approveLeave(selectedLeaveReview.id);
                       showToast('Pengajuan cuti/izin disetujui & schedule diperbarui.', 'success');
@@ -1909,7 +1724,7 @@ export const RequestsAndLeaves: React.FC = () => {
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    <span>Konfirmasi &amp; Approve</span>
+                    <span>Approve</span>
                   </button>
                 </>
               )}
@@ -1954,13 +1769,6 @@ export const RequestsAndLeaves: React.FC = () => {
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => setSelectedLeaveReview(null)}
-                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
-              >
-                Tutup
-              </button>
             </div>
           </div>
         </div>,

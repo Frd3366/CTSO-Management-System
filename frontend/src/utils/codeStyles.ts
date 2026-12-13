@@ -192,24 +192,28 @@ export const syncDynamicStyles = (shifts?: ShiftMasterItem[], jobdesks?: Jobdesk
 .card-shift-${slug},
 .cell-shift-${slug} {
   background-color: ${cardBgLight} !important;
-  border-color: ${cardBorderLight} !important;
+  border-color: transparent !important;
+  border-width: 0px !important;
   color: #202020 !important;
 }
 .dark .card-shift-${slug},
 .dark .cell-shift-${slug} {
   background-color: ${cardBgDark} !important;
-  border-color: ${cardBorderDark} !important;
+  border-color: transparent !important;
+  border-width: 0px !important;
   color: #FFFFFF !important;
 }
 
 .badge-shift-${slug} {
   background-color: ${badgeBgLight} !important;
-  border-color: ${badgeBorderLight} !important;
+  border-color: transparent !important;
+  border-width: 0px !important;
   color: #202020 !important;
 }
 .dark .badge-shift-${slug} {
   background-color: ${badgeBgDark} !important;
-  border-color: ${badgeBorderDark} !important;
+  border-color: transparent !important;
+  border-width: 0px !important;
   color: #FFFFFF !important;
 }
 `;
@@ -282,7 +286,7 @@ export const getShiftBadgeStyle = (code: string, shiftsList?: ShiftMasterItem[])
 
   return {
     card: `card-shift-${slug} border-0 font-bold`,
-    badge: `badge-shift-${slug} border font-bold`,
+    badge: `badge-shift-${slug} border-0 font-bold`,
     cell: `cell-shift-${slug} border-0 font-bold`,
     border: 'transparent',
     style: {
@@ -300,7 +304,7 @@ export const getJobdeskBadgeStyle = (code?: string, jobdesksList?: JobdeskItem[]
   if (!c) {
     return {
       card: 'bg-slate-200 dark:bg-white/10 border-0 text-slate-800 dark:text-gray-200',
-      badge: 'bg-slate-200 dark:bg-white/10 text-slate-700 border border-slate-300 dark:border-white/10',
+      badge: 'bg-slate-200 dark:bg-white/10 text-slate-700 border-0',
       cell: 'text-slate-600 dark:text-gray-400 bg-slate-200/70 dark:bg-white/5 border-0',
       border: 'transparent'
     };
@@ -315,7 +319,7 @@ export const getJobdeskBadgeStyle = (code?: string, jobdesksList?: JobdeskItem[]
 
   return {
     card: `card-jobdesk-${slug} border-0 font-bold`,
-    badge: `badge-jobdesk-${slug} border font-bold`,
+    badge: `badge-jobdesk-${slug} border-0 font-bold`,
     cell: `cell-jobdesk-${slug} border-0 font-bold`,
     border: activeColor,
     style: {

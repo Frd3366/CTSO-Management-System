@@ -119,9 +119,9 @@
     /* shadcn/ui theme tokens (GX CPE Warm Dark) */
     --background: 0 0% 6.7%;    /* #111111 */
     --foreground: 60 14% 95%;   /* #F5F5F2 */
-    --card: 45 6% 11%;          /* #1D1C1A */
+    --card: 210 11% 15%;         /* #212529 */
     --card-foreground: 60 14% 95%;
-    --popover: 45 6% 11%;
+    --popover: 210 11% 15%;
     --popover-foreground: 60 14% 95%;
     --shadcn-primary: 48 100% 48.8%; /* #F9C900 */
     --shadcn-primary-foreground: 0 0% 6.7%;
@@ -133,9 +133,9 @@
     --accent-foreground: 48 100% 48.8%;
     --destructive: 347 77% 50%;
     --destructive-foreground: 0 0% 100%;
-    --shadcn-border: 45 5% 20%;
-    --input: 45 5% 24%;
-    --ring: 48 100% 48.8%;      /* #F9C900 */
+    --shadcn-border: 0 0% 100% / 0.15;
+    --input: 0 0% 100% / 0.18;
+    --ring: 48 100% 48.8%;       /* #F9C900 */
   }
 
   html {
@@ -177,7 +177,7 @@
   .dark textarea {
     background-color: var(--gx-color-rail-hover) !important;
     color: var(--gx-color-neutral-50) !important;
-    border-color: rgba(255, 255, 255, 0.14) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
   }
 
   .dark select option {
@@ -268,8 +268,8 @@
   }
 
   .dark .gx-card {
-    background-color: #1D1C1A;
-    border-color: rgba(255, 255, 255, 0.1);
+    background-color: #212529;
+    border-color: rgba(255, 255, 255, 0.18);
     color: var(--gx-color-neutral-50);
   }
 
@@ -283,7 +283,7 @@
   }
 
   .dark .gx-card__head {
-    border-bottom-color: rgba(255, 255, 255, 0.1);
+    border-bottom-color: rgba(255, 255, 255, 0.18);
   }
 
   .gx-input {
@@ -298,6 +298,12 @@
     height: var(--gx-size-control);
     transition: border-color var(--gx-motion-fast) var(--gx-motion-ease), background-color var(--gx-motion-fast) var(--gx-motion-ease);
   }
+}
+
+/* Dark mode card/container surface background (#212529) */
+.dark [class*="dark:bg-[#18181A]" i],
+.dark [class*="dark:bg-[#1D1C1A]" i] {
+  background-color: #212529 !important;
 }
 
 .fixed.inset-0 {

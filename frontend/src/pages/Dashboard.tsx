@@ -356,7 +356,7 @@ export const Dashboard: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Total Employees</span>
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 flex items-center justify-center">
               <Users className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
@@ -383,7 +383,7 @@ export const Dashboard: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Working Today</span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
               <UserCheck className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
@@ -418,7 +418,7 @@ export const Dashboard: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">OFF Day</span>
-            <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/40 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 flex items-center justify-center">
               <CalendarOff className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
@@ -447,7 +447,7 @@ export const Dashboard: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Badung Hub</span>
-            <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 flex items-center justify-center">
               <MapPin className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
@@ -478,7 +478,7 @@ export const Dashboard: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Denpasar Hub</span>
-            <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/40 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 flex items-center justify-center">
               <MapPin className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
@@ -538,7 +538,7 @@ export const Dashboard: React.FC = () => {
                           borderColor: badgeBorderColor,
                           color: col.textColor || getContrastTextColor(badgeBorderColor)
                         }}
-                        className="text-xs font-black font-mono px-3 py-1 rounded-xl border shadow-xs truncate"
+                        className="text-xs font-black font-mono px-3 py-1 rounded-xl shadow-xs truncate"
                       >
                         {col.code}
                       </span>

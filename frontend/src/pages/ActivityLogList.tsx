@@ -225,7 +225,7 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
                       {log.description}
                     </td>
                     <td className="py-1.5 px-3 text-center whitespace-nowrap">
-                      <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40">
+                      <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
                         {log.status}
                       </span>
                     </td>
