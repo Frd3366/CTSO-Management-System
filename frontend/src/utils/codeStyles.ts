@@ -330,6 +330,29 @@ export const getJobdeskBadgeStyle = (code?: string, jobdesksList?: JobdeskItem[]
   };
 };
 
+export const isDenpasarLocation = (loc?: string): boolean => {
+  return (loc || '').trim().toLowerCase().includes('denpasar');
+};
+
+export const getHubBadgeStyle = (loc?: string) => {
+  if (isDenpasarLocation(loc)) {
+    return {
+      isDenpasar: true,
+      badge: 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300',
+      icon: 'text-sky-600 dark:text-sky-400',
+      text: 'text-sky-600 dark:text-sky-400',
+      onSolid: 'bg-sky-500 text-white px-1.5 py-0.5 rounded-md'
+    };
+  }
+  return {
+    isDenpasar: false,
+    badge: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300',
+    icon: 'text-amber-600 dark:text-amber-400',
+    text: 'text-amber-700 dark:text-amber-300',
+    onSolid: ''
+  };
+};
+
 export interface JobdeskTaskDetail {
   title: string;
   detail: string;

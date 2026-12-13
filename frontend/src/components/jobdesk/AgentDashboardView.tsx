@@ -479,8 +479,19 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                             </div>
 
                             <div className="justify-self-end min-w-0">
-                              <span className="inline-flex items-center gap-1 text-[10px] font-mono text-white/95 truncate">
-                                <MapPin className="w-3 h-3 text-white/85 shrink-0" aria-hidden="true" />
+                              <span
+                                className={`inline-flex items-center gap-1 text-[10px] font-semibold font-mono truncate ${
+                                  loc.toLowerCase().includes('denpasar')
+                                    ? 'bg-sky-500 text-white px-1.5 py-0.5 rounded-md'
+                                    : 'text-white/95'
+                                }`}
+                              >
+                                <MapPin
+                                  className={`w-3 h-3 shrink-0 ${
+                                    loc.toLowerCase().includes('denpasar') ? 'text-white' : 'text-white/85'
+                                  }`}
+                                  aria-hidden="true"
+                                />
                                 <span className="truncate">{loc}</span>
                               </span>
                             </div>
@@ -569,8 +580,19 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                         </div>
 
                         <div className="justify-self-end min-w-0">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-mono text-slate-500 dark:text-gray-400 truncate">
-                            <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span
+                            className={`inline-flex items-center gap-1 text-[10px] font-semibold font-mono truncate ${
+                              loc.toLowerCase().includes('denpasar')
+                                ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 px-1.5 py-0.5 rounded-md'
+                                : 'text-slate-500 dark:text-gray-400'
+                            }`}
+                          >
+                            <MapPin
+                              className={`w-3 h-3 shrink-0 ${
+                                loc.toLowerCase().includes('denpasar') ? 'text-sky-600 dark:text-sky-400' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
                             <span className="truncate">{loc}</span>
                           </span>
                         </div>

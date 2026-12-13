@@ -1145,7 +1145,15 @@ export const AgentDashboard: React.FC = () => {
                 {!isOff && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 text-[11px] font-bold text-slate-700 dark:text-gray-200">
                     <MapPin className="w-3 h-3 text-slate-400" />
-                    <span>{selectedAssignmentForView.location || 'Badung'}</span>
+                    <span
+                      className={
+                        (selectedAssignmentForView.location || '').toLowerCase().includes('denpasar')
+                          ? 'text-sky-600 dark:text-sky-400 font-bold'
+                          : ''
+                      }
+                    >
+                      {selectedAssignmentForView.location || 'Badung'}
+                    </span>
                   </span>
                 )}
               </div>

@@ -22,6 +22,7 @@ import {
 import {
   getAgentPillStyle,
   getContrastTextColor,
+  getHubBadgeStyle,
   getJobdeskBadgeStyle,
   getShiftBadgeStyle,
   isOffShiftCode
@@ -577,12 +578,16 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                         )}
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
-                        {item && !row.isOff && (item.location || employee?.defaultLocation) ? (
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-md bg-[#FAFAF7] dark:bg-white/5 border border-[#E7E6E0] dark:border-white/10 text-[10px] font-semibold text-[#44433F] dark:text-[#C9C8C3]">
-                            <MapPin className="w-3 h-3 text-[#7A5E00] dark:text-[#F9C900] shrink-0" />
-                            <span>{item.location || employee?.defaultLocation}</span>
-                          </span>
-                        ) : (
+                        {item && !row.isOff && (item.location || employee?.defaultLocation) ? (() => {
+                          const loc = item.location || employee?.defaultLocation;
+                          const hubStyle = getHubBadgeStyle(loc);
+                          return (
+                            <span className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-md text-[10px] font-semibold ${hubStyle.badge}`}>
+                              <MapPin className={`w-3 h-3 shrink-0 ${hubStyle.icon}`} />
+                              <span>{loc}</span>
+                            </span>
+                          );
+                        })() : (
                           <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
                         )}
                       </td>
@@ -617,12 +622,15 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
             </p>
           </div>
 
-          {todayAssignment?.location && !isTodayOff && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-[11px] font-bold text-slate-700 dark:text-gray-200">
-              <MapPin className="w-3.5 h-3.5 text-[#E5B800]" />
-              <span>{todayAssignment.location}</span>
-            </span>
-          )}
+          {todayAssignment?.location && !isTodayOff && (() => {
+            const hubStyle = getHubBadgeStyle(todayAssignment.location);
+            return (
+              <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${hubStyle.badge}`}>
+                <MapPin className={`w-3.5 h-3.5 ${hubStyle.icon}`} />
+                <span>{todayAssignment.location}</span>
+              </span>
+            );
+          })()}
         </div>
 
         {!todayAssignment ? (
@@ -956,12 +964,16 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                             )}
                           </td>
                           <td className="py-2.5 px-3 whitespace-nowrap">
-                            {item.location || employee?.defaultLocation ? (
-                              <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-md bg-[#FAFAF7] dark:bg-white/5 border border-[#E7E6E0] dark:border-white/10 text-[10px] font-semibold text-[#44433F] dark:text-[#C9C8C3]">
-                                <MapPin className="w-3 h-3 text-[#7A5E00] dark:text-[#F9C900] shrink-0" />
-                                <span>{item.location || employee?.defaultLocation}</span>
-                              </span>
-                            ) : (
+                            {item.location || employee?.defaultLocation ? (() => {
+                              const loc = item.location || employee?.defaultLocation;
+                              const hubStyle = getHubBadgeStyle(loc);
+                              return (
+                                <span className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-md text-[10px] font-semibold ${hubStyle.badge}`}>
+                                  <MapPin className={`w-3 h-3 shrink-0 ${hubStyle.icon}`} />
+                                  <span>{loc}</span>
+                                </span>
+                              );
+                            })() : (
                               <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
                             )}
                           </td>

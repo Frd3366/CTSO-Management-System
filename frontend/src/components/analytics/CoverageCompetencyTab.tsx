@@ -307,19 +307,27 @@ export const CoverageCompetencyTab: React.FC<CoverageCompetencyTabProps> = (prop
           <div className="space-y-3 text-xs">
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-700 dark:text-slate-200">Badung vs Denpasar</span>
+                <span className="font-bold text-slate-700 dark:text-slate-200">
+                  <span className="text-amber-600 dark:text-amber-400">Badung</span> vs{' '}
+                  <span className="text-sky-600 dark:text-sky-400">Denpasar</span>
+                </span>
                 <span className="font-mono font-bold text-slate-900 dark:text-white">
-                  {summary.totalBadungMonth} ({((summary.totalBadungMonth / totalHubSlots) * 100).toFixed(0)}%) &bull;{' '}
-                  {summary.totalDenpasarMonth} ({((summary.totalDenpasarMonth / totalHubSlots) * 100).toFixed(0)}%)
+                  <span className="text-amber-600 dark:text-amber-400">
+                    {summary.totalBadungMonth} ({((summary.totalBadungMonth / totalHubSlots) * 100).toFixed(0)}%)
+                  </span>{' '}
+                  &bull;{' '}
+                  <span className="text-sky-600 dark:text-sky-400">
+                    {summary.totalDenpasarMonth} ({((summary.totalDenpasarMonth / totalHubSlots) * 100).toFixed(0)}%)
+                  </span>
                 </span>
               </div>
               <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden flex">
                 <div
-                  className="bg-indigo-600 dark:bg-indigo-400 h-full"
+                  className="bg-amber-500 dark:bg-[#F9C900] h-full"
                   style={{ width: `${(summary.totalBadungMonth / totalHubSlots) * 100}%` }}
                 />
                 <div
-                  className="bg-amber-500 dark:bg-[#F9C900] h-full"
+                  className="bg-sky-500 dark:bg-sky-400 h-full"
                   style={{ width: `${(summary.totalDenpasarMonth / totalHubSlots) * 100}%` }}
                 />
               </div>

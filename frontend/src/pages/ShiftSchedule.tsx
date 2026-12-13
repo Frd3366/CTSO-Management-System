@@ -1049,11 +1049,21 @@ export const ShiftSchedule: React.FC = () => {
                               <span className="text-[10px] text-current opacity-80 font-mono truncate">
                                 {item.employeeCode}
                               </span>
-                              {!shIsOff && (
-                                <span className="text-[10px] font-bold text-current opacity-85 shrink-0">
-                                  {item.location || 'Badung'}
-                                </span>
-                              )}
+                              {!shIsOff && (() => {
+                                const loc = item.location || 'Badung';
+                                const isDps = loc.toLowerCase().includes('denpasar');
+                                return (
+                                  <span
+                                    className={`text-[10px] font-bold shrink-0 ${
+                                      isDps
+                                        ? 'bg-sky-500 text-white px-1.5 py-0.5 rounded-md'
+                                        : 'text-current opacity-85'
+                                    }`}
+                                  >
+                                    {loc}
+                                  </span>
+                                );
+                              })()}
                             </div>
                           </button>
                         );
@@ -1740,7 +1750,16 @@ export const ShiftSchedule: React.FC = () => {
                 </span>
                 {!isOffShiftCode(viewingAssignment.shiftCode, shifts) && (
                   <span>
-                    Lokasi Hub: <strong className="text-slate-800 dark:text-white">{viewingAssignment.location || '-'}</strong>
+                    Lokasi Hub:{' '}
+                    <strong
+                      className={
+                        (viewingAssignment.location || '').toLowerCase().includes('denpasar')
+                          ? 'text-sky-600 dark:text-sky-400'
+                          : 'text-slate-800 dark:text-white'
+                      }
+                    >
+                      {viewingAssignment.location || '-'}
+                    </strong>
                   </span>
                 )}
               </div>

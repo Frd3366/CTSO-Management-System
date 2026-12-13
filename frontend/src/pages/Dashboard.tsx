@@ -18,7 +18,7 @@ import {
   Trash2,
   Monitor
 } from 'lucide-react';
-import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, isOffShiftCode } from '../utils/codeStyles';
+import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, getHubBadgeStyle, isDenpasarLocation, isOffShiftCode } from '../utils/codeStyles';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 
@@ -574,10 +574,20 @@ export const Dashboard: React.FC = () => {
                                 {item.shiftCode}
                               </span>
 
-                              <span className="flex items-center gap-1 text-white/95 text-[10px] font-medium font-mono">
-                                <MapPin className="w-3 h-3 text-white/85" aria-hidden="true" />
-                                {item.location || emp?.defaultLocation || '-'}
-                              </span>
+                              {(() => {
+                                const loc = item.location || emp?.defaultLocation || '-';
+                                const isDps = isDenpasarLocation(loc);
+                                return (
+                                  <span
+                                    className={`flex items-center gap-1 text-[10px] font-semibold font-mono ${
+                                      isDps ? 'bg-sky-500 text-white px-1.5 py-0.5 rounded-md' : 'text-white/95'
+                                    }`}
+                                  >
+                                    <MapPin className={`w-3 h-3 ${isDps ? 'text-white' : 'text-white/85'}`} aria-hidden="true" />
+                                    {loc}
+                                  </span>
+                                );
+                              })()}
                             </div>
                           </button>
                         );
@@ -752,12 +762,16 @@ export const Dashboard: React.FC = () => {
                           <td className="py-3 px-4 whitespace-nowrap">
                             {isOff ? (
                               <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 text-[#0F172A] dark:text-gray-200 font-medium whitespace-nowrap">
-                                <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-hidden="true" />
-                                {item.location || emp?.defaultLocation || '-'}
-                              </span>
-                            )}
+                            ) : (() => {
+                              const loc = item.location || emp?.defaultLocation || '-';
+                              const hubStyle = getHubBadgeStyle(loc);
+                              return (
+                                <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap ${hubStyle.badge}`}>
+                                  <MapPin className={`w-3.5 h-3.5 shrink-0 ${hubStyle.icon}`} aria-hidden="true" />
+                                  {loc}
+                                </span>
+                              );
+                            })()}
                           </td>
                           <td className="py-3 px-4 text-slate-600 dark:text-gray-300 font-mono text-[11px] whitespace-nowrap">
                             {getShiftHours(item.shiftCode)}
@@ -883,7 +897,18 @@ export const Dashboard: React.FC = () => {
                             {item.employeeName}
                           </div>
                           <div className="text-[11px] text-slate-500 dark:text-gray-400 font-mono mt-0.5">
-                            {item.employeeCode}{!isOff ? ` • ${item.location || emp?.defaultLocation || 'Hub'}` : ''}
+                            {item.employeeCode}
+                            {!isOff && (() => {
+                              const loc = item.location || emp?.defaultLocation || 'Hub';
+                              return (
+                                <>
+                                  {' • '}
+                                  <span className={isDenpasarLocation(loc) ? 'text-sky-600 dark:text-sky-400 font-bold' : ''}>
+                                    {loc}
+                                  </span>
+                                </>
+                              );
+                            })()}
                           </div>
                           {(item.role || emp?.role || emp?.level) && (
                             <div className="text-[10px] text-slate-400 dark:text-gray-500 mt-0.5">

@@ -2075,7 +2075,20 @@ export const Analytics: React.FC = () => {
                               </div>
                               <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono">
                                 {item.employeeCode}
-                                {!isOff && item.location ? ` • ${item.location}` : ''}
+                                {!isOff && item.location && (
+                                  <>
+                                    {' • '}
+                                    <span
+                                      className={
+                                        item.location.toLowerCase().includes('denpasar')
+                                          ? 'text-sky-600 dark:text-sky-400 font-bold'
+                                          : ''
+                                      }
+                                    >
+                                      {item.location}
+                                    </span>
+                                  </>
+                                )}
                               </div>
                             </td>
                             <td className="py-2.5 px-3 whitespace-nowrap">

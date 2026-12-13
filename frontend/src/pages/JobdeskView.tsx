@@ -828,14 +828,23 @@ export const JobdeskView: React.FC = () => {
                           </span>
 
                           <div className="flex items-center gap-1 min-w-0">
-                            <span className="inline-flex items-center gap-1 text-white/95 text-[10px] font-medium font-mono truncate">
-                              <MapPin className="w-3 h-3 text-white/85 shrink-0" aria-hidden="true" />
-                              <span className="truncate">
-                                {item.location ||
-                                  employees.find((e) => e.id === item.employeeId || e.employeeNo === item.employeeCode)?.defaultLocation ||
-                                  '-'}
-                              </span>
-                            </span>
+                            {(() => {
+                              const loc =
+                                item.location ||
+                                employees.find((e) => e.id === item.employeeId || e.employeeNo === item.employeeCode)?.defaultLocation ||
+                                '-';
+                              const isDps = loc.toLowerCase().includes('denpasar');
+                              return (
+                                <span
+                                  className={`inline-flex items-center gap-1 text-[10px] font-semibold font-mono truncate ${
+                                    isDps ? 'bg-sky-500 text-white px-1.5 py-0.5 rounded-md' : 'text-white/95'
+                                  }`}
+                                >
+                                  <MapPin className={`w-3 h-3 shrink-0 ${isDps ? 'text-white' : 'text-white/85'}`} aria-hidden="true" />
+                                  <span className="truncate">{loc}</span>
+                                </span>
+                              );
+                            })()}
                             {(() => {
                               const noteBadge = getScheduleNoteBadge(item.note);
                               if (!noteBadge) return null;
@@ -1299,7 +1308,18 @@ export const JobdeskView: React.FC = () => {
                   {!isOffShiftCode(selectedEmployeeSchedule.shiftCode, shifts) && (
                     <div className="text-slate-700 dark:text-gray-300 flex items-center gap-1">
                       <MapPin className="w-3 h-3 text-slate-400" />
-                      <span>Hub: <strong className="text-slate-900 dark:text-white">{selectedEmployeeSchedule.location || 'Badung'}</strong></span>
+                      <span>
+                        Hub:{' '}
+                        <strong
+                          className={
+                            (selectedEmployeeSchedule.location || '').toLowerCase().includes('denpasar')
+                              ? 'text-sky-600 dark:text-sky-400'
+                              : 'text-slate-900 dark:text-white'
+                          }
+                        >
+                          {selectedEmployeeSchedule.location || 'Badung'}
+                        </strong>
+                      </span>
                     </div>
                   )}
                 </div>
@@ -1592,7 +1612,16 @@ export const JobdeskView: React.FC = () => {
                 </span>
                 {!isOffShiftCode(selectedAssignmentForView.shiftCode, shifts) && (
                   <span>
-                    Hub: <strong className="text-slate-800 dark:text-white">{selectedAssignmentForView.location || 'Badung'}</strong>
+                    Hub:{' '}
+                    <strong
+                      className={
+                        (selectedAssignmentForView.location || '').toLowerCase().includes('denpasar')
+                          ? 'text-sky-600 dark:text-sky-400'
+                          : 'text-slate-800 dark:text-white'
+                      }
+                    >
+                      {selectedAssignmentForView.location || 'Badung'}
+                    </strong>
                   </span>
                 )}
               </div>
