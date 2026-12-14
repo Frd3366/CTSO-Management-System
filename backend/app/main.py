@@ -57,6 +57,7 @@ app.add_middleware(
 
 # Mount routers
 app.include_router(auth.router, prefix="/api")
+app.include_router(api_router.public_router, prefix="/api")
 app.include_router(api_router.router, prefix="/api")
 
 @app.get("/api/health")

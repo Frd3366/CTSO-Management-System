@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Calendar, Clock, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { apiClient } from '../api/client';
 import { PixelOfficeStage, OfficeAvatarData, OfficeTVStats } from '../components/office3d/PixelOfficeStage';
-import { EMPLOYEE_PROFILES, STUDIO_PROFILES } from '../components/office3d/employee.js';
-import { ShiftMasterItem } from '../types';
+import { EmployeeItem, JobdeskItem, ScheduleAssignment, ShiftMasterItem } from '../types';
 import cmsLogo from '../assets/cms-logo.jpeg';
 
 function getWitaClockParts(nowMs: number) {
@@ -77,12 +77,57 @@ export const Landing: React.FC = () => {
   const { isAuthenticated, schedules, employees, shifts, jobdesks } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [publicSnapshot, setPublicSnapshot] = useState<{
+    schedules: ScheduleAssignment[];
+    employees: EmployeeItem[];
+    shifts: ShiftMasterItem[];
+    jobdesks: JobdeskItem[];
+  } | null>(null);
 
   // Tick real-time WITA clock every second
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // Fetch public live-workspace snapshot when not logged in so Landing always shows real DB roster
+  useEffect(() => {
+    if (isAuthenticated) return;
+    let cancelled = false;
+    const loadPublicWorkspace = async () => {
+      try {
+        const data = await apiClient.get<{
+          schedules?: ScheduleAssignment[];
+          employees?: EmployeeItem[];
+          shifts?: ShiftMasterItem[];
+          jobdesks?: JobdeskItem[];
+        } | null>('/public/live-workspace', null);
+        if (!cancelled && data && Array.isArray(data.schedules)) {
+          setPublicSnapshot({
+            schedules: data.schedules || [],
+            employees: data.employees || [],
+            shifts: data.shifts || [],
+            jobdesks: data.jobdesks || [],
+          });
+        }
+      } catch {
+        // Ignore network errors; keep empty real state instead of dummy data
+      }
+    };
+    loadPublicWorkspace();
+    const poll = window.setInterval(loadPublicWorkspace, 60000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(poll);
+    };
+  }, [isAuthenticated]);
+
+  const effectiveSchedules = isAuthenticated ? schedules : publicSnapshot?.schedules ?? schedules;
+  const effectiveEmployees = isAuthenticated ? employees : publicSnapshot?.employees ?? employees;
+  const effectiveShifts =
+    isAuthenticated || !publicSnapshot?.shifts?.length ? shifts : publicSnapshot.shifts;
+  const effectiveJobdesks =
+    isAuthenticated || !publicSnapshot?.jobdesks?.length ? jobdesks : publicSnapshot.jobdesks;
 
   const wita = useMemo(() => getWitaClockParts(nowMs), [nowMs]);
 
@@ -91,10 +136,10 @@ export const Landing: React.FC = () => {
 
   // Integrate avatars directly with CMS schedules matching the REAL current WITA hour!
   const { mainRoster, studioRoster, tvStats } = useMemo(() => {
-    const shiftByCode = new Map(shifts.map((s) => [s.code.toUpperCase(), s]));
-    const jobdeskColorMap = new Map(jobdesks.map((j) => [j.code, j.color]));
+    const shiftByCode = new Map(effectiveShifts.map((s) => [s.code.toUpperCase(), s]));
+    const jobdeskColorMap = new Map(effectiveJobdesks.map((j) => [j.code, j.color]));
     const findEmp = (a: { employeeId?: string; employeeCode?: string; employeeName?: string }) =>
-      employees.find(
+      effectiveEmployees.find(
         (e) =>
           (a.employeeId && (e.id === a.employeeId || e.employeeNo === a.employeeId)) ||
           (a.employeeCode && e.employeeNo === a.employeeCode) ||
@@ -102,7 +147,7 @@ export const Landing: React.FC = () => {
       );
 
     // 1. Exact real-time on-duty assignments at current WITA hour
-    const activeNowAssignments = schedules.filter((a) => {
+    const activeNowAssignments = effectiveSchedules.filter((a) => {
       if (!a.shiftCode || a.shiftCode.toUpperCase() === 'OFF') return false;
       const shift = shiftByCode.get(a.shiftCode.toUpperCase());
       return isAssignmentActiveNow(a.date, shift, wita.todayIso, wita.yesterdayIso, wita.nowMinutes);
@@ -112,7 +157,7 @@ export const Landing: React.FC = () => {
     const todayAssignments =
       activeNowAssignments.length > 0
         ? activeNowAssignments
-        : schedules.filter((a) => {
+        : effectiveSchedules.filter((a) => {
             if (a.date !== wita.todayIso) return false;
             if (!a.shiftCode || a.shiftCode.toUpperCase() === 'OFF') return false;
             const shift = shiftByCode.get(a.shiftCode.toUpperCase());
@@ -194,64 +239,10 @@ export const Landing: React.FC = () => {
           isLive: true,
         };
       });
-    } else if (employees.length > 0) {
-      modeLabel = 'DATA KARYAWAN CMS AKTIF';
-      const activeEmps = employees.filter((e) => e.status === 'active');
-      const badungEmps = activeEmps.filter((e) => e.defaultLocation !== 'Denpasar');
-      const denpasarEmps = activeEmps.filter((e) => e.defaultLocation === 'Denpasar').slice(0, 4);
-
-      mainList = badungEmps.map((e) => ({
-        id: e.id,
-        name: e.nickname?.trim() || e.name,
-        nickname: e.nickname?.trim() || undefined,
-        fullName: e.name,
-        gender: e.gender,
-        role: e.level,
-        shiftCode: 'On-Duty',
-        shiftColor: '#22C55E',
-        jobdeskCode: e.defaultJobdesk || 'CT1',
-        jobdeskColor: jobdeskColorMap.get(e.defaultJobdesk || 'CT1'),
-        location: 'Badung',
-        isLive: false,
-      }));
-
-      studioList = denpasarEmps.map((e) => ({
-        id: e.id,
-        name: e.nickname?.trim() || e.name,
-        nickname: e.nickname?.trim() || undefined,
-        fullName: e.name,
-        gender: e.gender,
-        role: e.level,
-        shiftCode: 'On-Duty',
-        shiftColor: '#22C55E',
-        jobdeskCode: e.defaultJobdesk || 'CT2',
-        jobdeskColor: jobdeskColorMap.get(e.defaultJobdesk || 'CT2'),
-        location: 'Denpasar',
-        isLive: false,
-      }));
     } else {
-      modeLabel = 'SIMULASI OPERASIONAL REAL-TIME';
-      const demoShiftColors = ['#2563EB', '#16A34A', '#EA580C', '#7C3AED'];
-      mainList = EMPLOYEE_PROFILES.map((p, idx) => ({
-        id: `demo-main-${idx}`,
-        name: p.name,
-        role: p.role,
-        shiftCode: 'Shift Aktif',
-        shiftColor: demoShiftColors[idx % demoShiftColors.length],
-        jobdeskCode: ['CT1', 'CT2', 'CT4'][idx % 3],
-        location: 'Badung',
-        isLive: false,
-      }));
-      studioList = STUDIO_PROFILES.map((p, idx) => ({
-        id: `demo-studio-${idx}`,
-        name: p.name,
-        role: p.role,
-        shiftCode: 'Shift Aktif',
-        shiftColor: demoShiftColors[idx % demoShiftColors.length],
-        jobdeskCode: ['CT1', 'CT2', 'CT4'][idx % 3],
-        location: 'Denpasar',
-        isLive: false,
-      }));
+      modeLabel = 'BELUM ADA JADWAL AKTIF';
+      mainList = [];
+      studioList = [];
     }
 
     const jdCounts = new Map<string, number>();
@@ -278,7 +269,7 @@ export const Landing: React.FC = () => {
       studioRoster: studioList,
       tvStats: stats,
     };
-  }, [schedules, employees, shifts, jobdesks, wita]);
+  }, [effectiveSchedules, effectiveEmployees, effectiveShifts, effectiveJobdesks, wita]);
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] dark:bg-[#141414] text-[#202020] dark:text-[#F4F4F4] font-sans antialiased selection:bg-[#FFD416]/40">

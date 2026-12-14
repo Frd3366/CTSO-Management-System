@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func
 from typing import Optional
 from urllib.parse import urlparse
-from datetime import datetime
+from datetime import datetime, timedelta
 from ..database import get_db
 from ..models import (
     EmployeeModel, ShiftModel, JobdeskModel, ScheduleModel,
@@ -25,6 +25,7 @@ import re
 import json
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
+public_router = APIRouter()
 
 MAX_LOG_ROWS = 1000
 
@@ -1546,3 +1547,88 @@ def execute_gsheets_backup(
             return {"success": True, "result": res_text}
     except Exception as e:
         return {"success": False, "error": str(e)}
+
+
+# ==========================================
+# PUBLIC READ-ONLY LIVE WORKSPACE SNAPSHOT
+# ==========================================
+@public_router.get("/public/live-workspace")
+def get_public_live_workspace(db: Session = Depends(get_db)):
+    """Read-only non-sensitive snapshot for the public Live Workspace landing page."""
+    wita_now = datetime.utcnow() + timedelta(hours=8)
+    today_iso = wita_now.strftime("%Y-%m-%d")
+    yesterday_iso = (wita_now - timedelta(days=1)).strftime("%Y-%m-%d")
+
+    all_day_schedules = (
+        db.query(ScheduleModel)
+        .filter(ScheduleModel.date.in_([yesterday_iso, today_iso]))
+        .all()
+    )
+    published_schedules = [s for s in all_day_schedules if s.publication_status == "Published"]
+    visible_schedules = published_schedules if published_schedules else all_day_schedules
+
+    shifts = db.query(ShiftModel).all()
+    jobdesks = db.query(JobdeskModel).all()
+    employees = db.query(EmployeeModel).filter(EmployeeModel.status == "active").all()
+
+    return {
+        "schedules": [
+            {
+                "id": s.id,
+                "employeeId": s.employee_id,
+                "employeeName": s.employee_name,
+                "employeeCode": s.employee_code,
+                "date": s.date,
+                "shiftCode": s.shift_code,
+                "jobdeskCode": s.jobdesk_code,
+                "location": s.location,
+                "publicationStatus": s.publication_status or "Published",
+            }
+            for s in visible_schedules
+        ],
+        "shifts": [
+            {
+                "id": sh.id,
+                "code": sh.code,
+                "name": sh.name,
+                "startTime": sh.start_time,
+                "endTime": sh.end_time,
+                "endDayOffset": sh.end_day_offset or 0,
+                "color": sh.color or "#F9C900",
+                "isOff": bool(sh.is_off),
+                "order": 0,
+                "note": "",
+                "status": "active" if sh.is_active else "inactive",
+            }
+            for sh in shifts
+        ],
+        "jobdesks": [
+            {
+                "id": j.id,
+                "code": j.code,
+                "name": j.name,
+                "description": "",
+                "color": j.color or "#38BDF8",
+                "order": 0,
+                "status": "active" if j.is_active else "inactive",
+            }
+            for j in jobdesks
+        ],
+        "employees": [
+            {
+                "id": e.id,
+                "employeeNo": e.employee_no,
+                "name": e.name,
+                "nickname": e.nickname,
+                "gender": e.gender or "male",
+                "level": e.level or "Operations",
+                "defaultLocation": e.default_location or "Badung",
+                "status": e.status or "active",
+                "role": e.role or "Employee",
+                "email": "",
+                "phone": "",
+                "joinDate": "",
+            }
+            for e in employees
+        ],
+    }
