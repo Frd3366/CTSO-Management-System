@@ -135,6 +135,9 @@ interface AuthContextType {
     currentPassword: string,
     newPassword: string
   ) => Promise<{ success: boolean; error?: string; message?: string }>;
+  updateOwnProfile: (
+    data: { name: string; email: string; phone: string }
+  ) => Promise<{ success: boolean; error?: string; message?: string }>;
   deleteUser: (id: string) => boolean;
   register: (
     name: string,
@@ -1067,6 +1070,67 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     },
     [currentUser, users, addActivityLog]
+  );
+
+  const updateOwnProfile = useCallback(
+    async (data: {
+      name: string;
+      email: string;
+      phone: string;
+    }): Promise<{ success: boolean; error?: string; message?: string }> => {
+      if (!currentUser) {
+        return { success: false, error: 'Sesi pengguna tidak ditemukan.' };
+      }
+      const cleanName = data.name.trim();
+      const cleanEmail = data.email.trim().toLowerCase();
+      const cleanPhone = data.phone.trim();
+      if (!cleanName || !cleanEmail) {
+        return { success: false, error: 'Nama dan email wajib diisi.' };
+      }
+
+      const isUp = await apiClient.isBackendAvailable(true);
+      if (isUp) {
+        const res = await apiClient.put<{ success: boolean; message?: string }>('/auth/profile', {
+          name: cleanName,
+          email: cleanEmail,
+          phone: cleanPhone
+        });
+        if (!res.success) {
+          return { success: false, error: res.error || 'Gagal memperbarui profil di server.' };
+        }
+      }
+
+      const initials = cleanName
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((w) => w[0]?.toUpperCase() || '')
+        .join('');
+
+      setCurrentUser((prev) =>
+        prev
+          ? { ...prev, name: cleanName, email: cleanEmail, phone: cleanPhone, avatarText: initials || prev.avatarText }
+          : prev
+      );
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === currentUser.id
+            ? { ...u, name: cleanName, email: cleanEmail, phone: cleanPhone, avatarText: initials || u.avatarText }
+            : u
+        )
+      );
+      if (currentUser.employeeId) {
+        setEmployees((prev) =>
+          prev.map((e) =>
+            e.id === currentUser.employeeId || e.employeeNo === currentUser.employeeId
+              ? { ...e, name: cleanName, email: cleanEmail, phone: cleanPhone }
+              : e
+          )
+        );
+      }
+      addActivityLog('UPDATE_PROFILE', 'auth', `Pengguna ${cleanName} memperbarui informasi profil mandiri`);
+      return { success: true, message: 'Profil Anda berhasil diperbarui.' };
+    },
+    [currentUser, addActivityLog]
   );
 
   const deleteUser = useCallback(
@@ -3352,6 +3416,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         addUser,
         updateUser,
         changeOwnPassword,
+        updateOwnProfile,
         deleteUser,
         register,
         syncToServer

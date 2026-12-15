@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 export const SettingsProfile: React.FC = () => {
-  const { currentUser, employees, changeOwnPassword } = useAuth();
+  const { currentUser, employees, changeOwnPassword, updateOwnProfile } = useAuth();
   const { showToast } = useToast();
 
   const userEmployee = employees.find(
@@ -31,11 +31,22 @@ export const SettingsProfile: React.FC = () => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    showToast('Profil Anda berhasil diperbarui.', 'success');
+    setIsSavingProfile(true);
+    try {
+      const res = await updateOwnProfile({ name: displayName, email, phone });
+      if (!res.success) {
+        showToast(res.error || 'Gagal memperbarui profil.', 'error');
+        return;
+      }
+      showToast(res.message || 'Profil Anda berhasil diperbarui.', 'success');
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
@@ -171,10 +182,11 @@ export const SettingsProfile: React.FC = () => {
               <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                  disabled={isSavingProfile}
+                  className="px-4 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>Simpan Perubahan Profil</span>
+                  <span>{isSavingProfile ? 'Menyimpan...' : 'Simpan Perubahan Profil'}</span>
                 </button>
               </div>
             </form>

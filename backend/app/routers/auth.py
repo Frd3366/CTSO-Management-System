@@ -351,6 +351,58 @@ def update_user_by_admin(
         }
     }
 
+@router.put("/profile")
+def update_own_profile(
+    payload: dict,
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user)
+):
+    new_name = (payload.get("name") or "").strip()
+    new_email = (payload.get("email") or "").strip().lower()
+    new_phone = payload.get("phone")
+
+    if not new_name or not new_email:
+        raise HTTPException(status_code=400, detail="Nama dan email wajib diisi.")
+
+    user = db.query(UserModel).filter(UserModel.id == current_user.id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Akun pengguna tidak ditemukan.")
+
+    if new_email != (user.email or "").strip().lower():
+        conflict = db.query(UserModel).filter(
+            func.lower(func.trim(UserModel.email)) == new_email,
+            UserModel.id != user.id
+        ).first()
+        if conflict:
+            raise HTTPException(status_code=400, detail="Email sudah digunakan akun lain.")
+        user.email = new_email
+
+    user.name = new_name
+
+    if user.employee_id:
+        emp = db.query(EmployeeModel).filter(
+            (EmployeeModel.id == user.employee_id) |
+            (EmployeeModel.employee_no == user.employee_id)
+        ).first()
+        if emp:
+            emp.name = new_name
+            emp.email = new_email
+            if new_phone is not None:
+                emp.phone = str(new_phone).strip()
+
+    db.commit()
+    db.refresh(user)
+    return {
+        "success": True,
+        "message": "Profil Anda berhasil diperbarui.",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "phone": str(new_phone).strip() if new_phone is not None else None
+        }
+    }
+
 @router.put("/change-password")
 def change_own_password(
     payload: dict,

@@ -20,20 +20,13 @@ import {
 } from 'lucide-react';
 import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, getHubBadgeStyle, isDenpasarLocation, isOffShiftCode } from '../utils/codeStyles';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
+import { getTodayIso } from '../utils/dateUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 
 export const Dashboard: React.FC = () => {
   const { employees, schedules, shifts, jobdesks, leaves, currentUser, deleteSchedule } = useAuth();
   const navigate = useNavigate();
   const canManage = currentUser?.role === 'Admin' || currentUser?.role === 'SPV';
-
-  const getTodayIso = () => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  };
 
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayIso());
   const [locationFilter, setLocationFilter] = useState<'All' | 'Badung' | 'Denpasar'>('All');

@@ -4,6 +4,7 @@ import { useToast } from '../context/ToastContext';
 import { GoogleSheetsBackupModal } from '../components/common/GoogleSheetsBackupModal';
 import { getGoogleSheetsConfig, GoogleSheetsBackupConfig } from '../utils/googleSheetsBackup';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
+import { getTodayIso } from '../utils/dateUtils';
 import {
   FileText,
   Download,
@@ -25,11 +26,6 @@ export const Reports: React.FC = () => {
     currentUser?.role === 'Admin' ||
     currentUser?.role === 'SPV' ||
     (currentUser?.role as string) === 'Administrator';
-
-  const getTodayIso = () => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  };
 
   const [selectedReportType, setSelectedReportType] = useState<string>('daily_schedule');
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayIso());
