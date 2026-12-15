@@ -473,21 +473,24 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                             </div>
 
                             <div className="justify-self-end min-w-0">
-                              <span
-                                className={`inline-flex items-center gap-1 text-[10px] font-semibold font-mono truncate ${
-                                  loc.toLowerCase().includes('denpasar')
-                                    ? 'text-sky-200'
-                                    : 'text-white/95'
-                                }`}
-                              >
-                                <MapPin
-                                  className={`w-3 h-3 shrink-0 ${
-                                    loc.toLowerCase().includes('denpasar') ? 'text-sky-200' : 'text-white/85'
-                                  }`}
-                                  aria-hidden="true"
-                                />
-                                <span className="truncate">{loc}</span>
-                              </span>
+                              {(() => {
+                                const isDps = loc.toLowerCase().includes('denpasar');
+                                const isWarmCard = /(amber|orange|yellow)/.test(pillStyle.bg);
+                                const dpsClass = isWarmCard ? 'text-[#0A2E5C] font-extrabold' : 'text-cyan-200 font-bold';
+                                return (
+                                  <span
+                                    className={`inline-flex items-center gap-1 text-[10px] font-mono truncate ${
+                                      isDps ? dpsClass : 'text-white/95 font-semibold'
+                                    }`}
+                                  >
+                                    <MapPin
+                                      className={`w-3 h-3 shrink-0 ${isDps ? dpsClass : 'text-white/85'}`}
+                                      aria-hidden="true"
+                                    />
+                                    <span className="truncate">{loc}</span>
+                                  </span>
+                                );
+                              })()}
                             </div>
                           </div>
                         </button>
