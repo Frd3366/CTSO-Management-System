@@ -19,6 +19,34 @@ import {
 const PAGE_SIZE = 100;
 const MAX_LOG_RETENTION = 1000;
 
+const formatActivityTimestamp = (createdAt?: string, timestamp?: number): string => {
+  let date: Date | null = null;
+  const raw = (createdAt || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/.test(raw)) {
+    const normalized = /[zZ]|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : `${raw.replace(' ', 'T')}Z`;
+    const parsed = new Date(normalized);
+    if (!Number.isNaN(parsed.getTime())) date = parsed;
+  }
+  if (!date && typeof timestamp === 'number' && timestamp > 0) {
+    const parsed = new Date(timestamp);
+    if (!Number.isNaN(parsed.getTime())) date = parsed;
+  }
+  if (!date) return raw || '-';
+
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'Asia/Makassar'
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value || '00';
+  return `${get('year')}-${get('month')}-${get('day')}, ${get('hour')}:${get('minute')}:${get('second')}`;
+};
+
 export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ headerTabs }) => {
   const { activityLogs, currentUser } = useAuth();
   const { showToast } = useToast();
@@ -48,6 +76,7 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
           log.actorName.toLowerCase().includes(q) ||
           log.description.toLowerCase().includes(q) ||
           log.action.toLowerCase().includes(q) ||
+          formatActivityTimestamp(log.createdAt, log.timestamp).toLowerCase().includes(q) ||
           log.createdAt.toLowerCase().includes(q)
         );
       }
@@ -70,7 +99,7 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
   const handleExportCSV = () => {
     const headers = ['Timestamp', 'Pelaku', 'Role', 'Aksi', 'Kategori', 'Deskripsi', 'Status'];
     const rows = visibleLogs.map((l) => [
-      `"${l.createdAt}"`,
+      `"${formatActivityTimestamp(l.createdAt, l.timestamp)}"`,
       `"${l.actorName}"`,
       l.actorRole,
       l.action,
@@ -205,7 +234,7 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
                 paginatedLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
                     <td className="py-1.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                      {log.createdAt}
+                      {formatActivityTimestamp(log.createdAt, log.timestamp)}
                     </td>
                     <td className="py-1.5 px-3 whitespace-nowrap">
                       <span className="font-bold text-slate-900 dark:text-white">{log.actorName}</span>
