@@ -2078,15 +2078,7 @@ export const Analytics: React.FC = () => {
                                 {!isOff && item.location && (
                                   <>
                                     {' • '}
-                                    <span
-                                      className={
-                                        item.location.toLowerCase().includes('denpasar')
-                                          ? 'text-sky-600 dark:text-sky-400 font-bold'
-                                          : ''
-                                      }
-                                    >
-                                      {item.location}
-                                    </span>
+                                    <span>{item.location}</span>
                                   </>
                                 )}
                               </div>

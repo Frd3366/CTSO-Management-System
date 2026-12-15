@@ -34,7 +34,6 @@ import {
   serializeJobdeskTaskDetails,
   JobdeskTaskDetail,
   getAgentPillStyle,
-  getDenpasarOnCardTextClass,
   isOffShiftCode
 } from '../utils/codeStyles';
 import { getStoredHolidays, saveStoredHolidays, HolidayRecord } from '../utils/holidayUtils';
@@ -834,15 +833,9 @@ export const JobdeskView: React.FC = () => {
                                 item.location ||
                                 employees.find((e) => e.id === item.employeeId || e.employeeNo === item.employeeCode)?.defaultLocation ||
                                 '-';
-                              const isDps = loc.toLowerCase().includes('denpasar');
-                              const dpsClass = getDenpasarOnCardTextClass(col.color);
                               return (
-                                <span
-                                  className={`inline-flex items-center gap-1 text-[10px] font-mono truncate ${
-                                    isDps ? dpsClass : 'text-white/95 font-semibold'
-                                  }`}
-                                >
-                                  <MapPin className={`w-3 h-3 shrink-0 ${isDps ? dpsClass : 'text-white/85'}`} aria-hidden="true" />
+                                <span className="inline-flex items-center gap-1 text-[10px] font-mono truncate text-white/95 font-semibold">
+                                  <MapPin className="w-3 h-3 shrink-0 text-white/85" aria-hidden="true" />
                                   <span className="truncate">{loc}</span>
                                 </span>
                               );
@@ -1312,13 +1305,7 @@ export const JobdeskView: React.FC = () => {
                       <MapPin className="w-3 h-3 text-slate-400" />
                       <span>
                         Hub:{' '}
-                        <strong
-                          className={
-                            (selectedEmployeeSchedule.location || '').toLowerCase().includes('denpasar')
-                              ? 'text-sky-600 dark:text-sky-400'
-                              : 'text-slate-900 dark:text-white'
-                          }
-                        >
+                        <strong className="text-slate-900 dark:text-white">
                           {selectedEmployeeSchedule.location || 'Badung'}
                         </strong>
                       </span>
@@ -1615,13 +1602,7 @@ export const JobdeskView: React.FC = () => {
                 {!isOffShiftCode(selectedAssignmentForView.shiftCode, shifts) && (
                   <span>
                     Hub:{' '}
-                    <strong
-                      className={
-                        (selectedAssignmentForView.location || '').toLowerCase().includes('denpasar')
-                          ? 'text-sky-600 dark:text-sky-400'
-                          : 'text-slate-800 dark:text-white'
-                      }
-                    >
+                    <strong className="text-slate-800 dark:text-white">
                       {selectedAssignmentForView.location || 'Badung'}
                     </strong>
                   </span>

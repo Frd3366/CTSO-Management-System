@@ -11,7 +11,7 @@ import {
 } from '../components/requests/ScheduleApprovalPreview';
 import { getGoogleSheetsConfig, GoogleSheetsBackupConfig } from '../utils/googleSheetsBackup';
 import { LeaveRecord, RosterChangeRequest, ScheduleAssignment, WorkLocation } from '../types';
-import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, getDenpasarOnCardTextClass, toCssSlug, isOffShiftCode } from '../utils/codeStyles';
+import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, toCssSlug, isOffShiftCode } from '../utils/codeStyles';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getStoredHolidays, saveStoredHolidays, syncIndonesianHolidaysForYear, HolidayRecord } from '../utils/holidayUtils';
 import { parseLocalDate, formatLocalDateIso, getTodayIso, getWeekAheadIso, formatDateDMY, formatDateShortNoDayIndo } from '../utils/dateUtils';
@@ -1052,21 +1052,11 @@ export const ShiftSchedule: React.FC = () => {
                               <span className="text-[10px] text-current opacity-80 font-mono truncate">
                                 {item.employeeCode}
                               </span>
-                              {!shIsOff && (() => {
-                                const loc = item.location || 'Badung';
-                                const isDps = loc.toLowerCase().includes('denpasar');
-                                return (
-                                  <span
-                                    className={`text-[10px] font-bold shrink-0 ${
-                                      isDps
-                                        ? getDenpasarOnCardTextClass(sh.color || '#0284C7')
-                                        : 'text-current opacity-85'
-                                    }`}
-                                  >
-                                    {loc}
-                                  </span>
-                                );
-                              })()}
+                              {!shIsOff && (
+                                <span className="text-[10px] font-bold shrink-0 text-current opacity-85">
+                                  {item.location || 'Badung'}
+                                </span>
+                              )}
                             </div>
                           </button>
                         );
@@ -1754,13 +1744,7 @@ export const ShiftSchedule: React.FC = () => {
                 {!isOffShiftCode(viewingAssignment.shiftCode, shifts) && (
                   <span>
                     Lokasi Hub:{' '}
-                    <strong
-                      className={
-                        (viewingAssignment.location || '').toLowerCase().includes('denpasar')
-                          ? 'text-sky-600 dark:text-sky-400'
-                          : 'text-slate-800 dark:text-white'
-                      }
-                    >
+                    <strong className="text-slate-800 dark:text-white">
                       {viewingAssignment.location || '-'}
                     </strong>
                   </span>

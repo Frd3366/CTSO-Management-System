@@ -290,37 +290,7 @@ export const getJobdeskBadgeStyle = (code?: string, jobdesksList?: JobdeskItem[]
   };
 };
 
-export const isDenpasarLocation = (loc?: string): boolean => {
-  return (loc || '').trim().toLowerCase().includes('denpasar');
-};
-
-export const getDenpasarOnCardTextClass = (bgHex?: string): string => {
-  if (!bgHex || !bgHex.startsWith('#')) return 'text-cyan-200';
-  let c = bgHex.replace('#', '').trim();
-  if (c.length === 3) c = c.split('').map((x) => x + x).join('');
-  const num = parseInt(c, 16);
-  if (isNaN(num)) return 'text-cyan-200';
-  const r = (num >> 16) & 255;
-  const g = (num >> 8) & 255;
-  const b = num & 255;
-  const yiq = (r * 299 + g * 587 + b * 114) / 1000;
-  // Warm orange/amber/yellow backgrounds need deep vivid navy-blue for crisp readability
-  if (yiq >= 130 || (r > 180 && b < 90)) {
-    return 'text-[#0A2E5C] font-extrabold';
-  }
-  return 'text-cyan-200 font-bold';
-};
-
-export const getHubBadgeStyle = (loc?: string) => {
-  if (isDenpasarLocation(loc)) {
-    return {
-      isDenpasar: true,
-      badge: 'text-sky-600 dark:text-sky-400',
-      icon: 'text-sky-600 dark:text-sky-400',
-      text: 'text-sky-600 dark:text-sky-400',
-      onSolid: 'text-sky-200'
-    };
-  }
+export const getHubBadgeStyle = (_loc?: string) => {
   return {
     isDenpasar: false,
     badge: 'text-[#44433F] dark:text-[#C9C8C3]',
