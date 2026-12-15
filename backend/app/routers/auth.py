@@ -351,6 +351,34 @@ def update_user_by_admin(
         }
     }
 
+@router.put("/change-password")
+def change_own_password(
+    payload: dict,
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user)
+):
+    current_password = (payload.get("current_password") or payload.get("currentPassword") or "")
+    new_password = (payload.get("new_password") or payload.get("newPassword") or "")
+
+    if not current_password:
+        raise HTTPException(status_code=400, detail="Masukkan password saat ini.")
+    if not new_password or len(new_password) < 8:
+        raise HTTPException(status_code=400, detail="Password baru minimal 8 karakter.")
+
+    user = db.query(UserModel).filter(UserModel.id == current_user.id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Akun pengguna tidak ditemukan.")
+
+    if not verify_password(current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Password saat ini tidak sesuai.")
+
+    user.password_hash = get_password_hash(new_password)
+    db.commit()
+    return {
+        "success": True,
+        "message": "Password berhasil diubah. Silakan gunakan password baru saat login berikutnya."
+    }
+
 @router.put("/users/{user_id}/password")
 def update_user_password(
     user_id: str,

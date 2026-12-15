@@ -911,14 +911,17 @@ export const ShiftSchedule: React.FC = () => {
             <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div className="text-xs leading-relaxed">
               <div className="font-bold">
-                Peringatan Hari Jumat: Shift Siang / Midday tidak diperbolehkan untuk karyawan Muslim laki-laki ({conflicts.length} jadwal terdeteksi).
+                Peringatan Hari Jumat: Terdeteksi CTSO Muslim laki-laki
               </div>
-              <div className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">
-                {conflicts
-                  .slice(0, 5)
-                  .map((c) => `${c.schedule.employeeName} (${formatDateDMY(c.schedule.date)} • ${c.schedule.shiftCode})`)
-                  .join(', ')}
-                {conflicts.length > 5 ? ` +${conflicts.length - 5} lainnya` : ''}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-amber-800 dark:text-amber-300 mt-1">
+                {conflicts.map((c) => (
+                  <span key={c.schedule.id} className="inline-flex items-center gap-1">
+                    <span aria-hidden="true">&bull;</span>
+                    <span>
+                      {c.schedule.employeeName} ({formatDateDMY(c.schedule.date)})
+                    </span>
+                  </span>
+                ))}
               </div>
             </div>
           </div>

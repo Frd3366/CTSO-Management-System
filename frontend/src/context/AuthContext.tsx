@@ -131,6 +131,10 @@ interface AuthContextType {
   users: User[];
   addUser: (user: Partial<User> & { password?: string }) => User;
   updateUser: (id: string, user: Partial<User>) => Promise<{ success: boolean; error?: string }>;
+  changeOwnPassword: (
+    currentPassword: string,
+    newPassword: string
+  ) => Promise<{ success: boolean; error?: string; message?: string }>;
   deleteUser: (id: string) => boolean;
   register: (
     name: string,
@@ -992,11 +996,77 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           `Akun ${prevUser.name} (${prevUser.email}) disetujui (ACC) oleh Admin dan kini aktif`
         );
       } else {
-        addActivityLog('UPDATE_USER', 'auth', `Data akun ID ${id} diperbarui`);
+      addActivityLog('UPDATE_USER', 'auth', `Data akun ID ${id} diperbarui`);
       }
       return { success: true };
     },
     [users, employees, addActivityLog]
+  );
+
+  const changeOwnPassword = useCallback(
+    async (
+      currentPassword: string,
+      newPassword: string
+    ): Promise<{ success: boolean; error?: string; message?: string }> => {
+      if (!currentUser) {
+        return { success: false, error: 'Sesi pengguna tidak ditemukan. Silakan login ulang.' };
+      }
+      if (!currentPassword) {
+        return { success: false, error: 'Masukkan password saat ini.' };
+      }
+      if (!newPassword || newPassword.length < 8) {
+        return { success: false, error: 'Password baru minimal 8 karakter.' };
+      }
+
+      const isUp = await apiClient.isBackendAvailable(true);
+      if (isUp) {
+        const token = localStorage.getItem('ctso_cms_token');
+        if (!token) {
+          return {
+            success: false,
+            error: 'Sesi login tidak memiliki token server. Silakan Logout lalu Login ulang.'
+          };
+        }
+        const res = await apiClient.put<{ success: boolean; message?: string }>(
+          '/auth/change-password',
+          {
+            current_password: currentPassword,
+            new_password: newPassword
+          }
+        );
+        if (!res.success) {
+          return {
+            success: false,
+            error: res.error || 'Gagal mengubah password di server.'
+          };
+        }
+      } else {
+        // Offline / local fallback verification
+        const localUser = users.find(
+          (u) =>
+            u.id === currentUser.id ||
+            (u.email && currentUser.email && u.email.toLowerCase() === currentUser.email.toLowerCase())
+        );
+        if (localUser?.password && localUser.password !== currentPassword) {
+          return { success: false, error: 'Password saat ini tidak sesuai.' };
+        }
+      }
+
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === currentUser.id ||
+          (u.email && currentUser.email && u.email.toLowerCase() === currentUser.email.toLowerCase())
+            ? { ...u, password: newPassword }
+            : u
+        )
+      );
+      addActivityLog('CHANGE_PASSWORD', 'auth', `Pengguna ${currentUser.name} mengubah password akun sendiri`);
+      return {
+        success: true,
+        message: 'Password berhasil diubah. Silakan gunakan password baru saat login berikutnya.'
+      };
+    },
+    [currentUser, users, addActivityLog]
   );
 
   const deleteUser = useCallback(
@@ -3281,6 +3351,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         users: resolvedUsers,
         addUser,
         updateUser,
+        changeOwnPassword,
         deleteUser,
         register,
         syncToServer

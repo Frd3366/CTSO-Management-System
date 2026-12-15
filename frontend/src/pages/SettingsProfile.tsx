@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 export const SettingsProfile: React.FC = () => {
-  const { currentUser, employees, syncToServer } = useAuth();
+  const { currentUser, employees, changeOwnPassword } = useAuth();
   const { showToast } = useToast();
 
   const userEmployee = employees.find(
@@ -31,13 +31,14 @@ export const SettingsProfile: React.FC = () => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     showToast('Profil Anda berhasil diperbarui.', 'success');
   };
 
-  const handleChangePassword = (e: React.FormEvent) => {
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentPassword) {
       showToast('Masukkan password saat ini.', 'error');
@@ -51,10 +52,24 @@ export const SettingsProfile: React.FC = () => {
       showToast('Konfirmasi password tidak cocok.', 'error');
       return;
     }
-    showToast('Password berhasil diubah. Silakan gunakan password baru saat login berikutnya.', 'success');
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
+
+    setIsChangingPassword(true);
+    try {
+      const res = await changeOwnPassword(currentPassword, newPassword);
+      if (!res.success) {
+        showToast(res.error || 'Gagal mengubah password.', 'error');
+        return;
+      }
+      showToast(
+        res.message || 'Password berhasil diubah. Silakan gunakan password baru saat login berikutnya.',
+        'success'
+      );
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } finally {
+      setIsChangingPassword(false);
+    }
   };
 
   return (
@@ -231,10 +246,11 @@ export const SettingsProfile: React.FC = () => {
               <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white dark:hover:bg-slate-200 hover:bg-slate-800 text-white dark:text-slate-900 text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors"
+                  disabled={isChangingPassword}
+                  className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white dark:hover:bg-slate-200 hover:bg-slate-800 text-white dark:text-slate-900 text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-50"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Update Password</span>
+                  <span>{isChangingPassword ? 'Menyimpan...' : 'Update Password'}</span>
                 </button>
               </div>
             </form>
