@@ -195,44 +195,30 @@ export const syncDynamicStyles = (shifts?: ShiftMasterItem[], jobdesks?: Jobdesk
 `;
   });
 
-  // Generate jobdesk styles (Dark pastel without border for event blocks; solid for compact code badges)
+  // Generate jobdesk styles (Vivid high-contrast solid colors in both light & dark mode)
   activeJobdesks.forEach((j) => {
     const slug = toCssSlug(j.code);
     const color = j.color || '#0284C7';
     const customText = j.textColor && j.textColor.startsWith('#') ? j.textColor : undefined;
-    const badgeText = customText || '#FFFFFF';
-
-    const isCt2 = slug === 'ct2';
-    const cardBgLight = isCt2
-      ? blendSolidColor(color, 0.82, '#FDE68A')
-      : blendSolidColor(color, 0.48, '#CBD5E1');
-    const cardBgDark = isCt2
-      ? blendSolidColor(color, 0.72, '#1E293B')
-      : blendSolidColor(color, 0.44, '#1E293B');
-    const textLight = customText || '#FFFFFF';
-    const textDark = customText || '#F8FAFC';
+    const contrastText = customText || getContrastTextColor(color);
 
     css += `
 .card-jobdesk-${slug},
-.cell-jobdesk-${slug} {
-  background-color: ${cardBgLight} !important;
-  border-color: transparent !important;
-  border-width: 0px !important;
-  color: ${textLight} !important;
-}
+.cell-jobdesk-${slug},
 .dark .card-jobdesk-${slug},
 .dark .cell-jobdesk-${slug} {
-  background-color: ${cardBgDark} !important;
+  background-color: ${color} !important;
   border-color: transparent !important;
   border-width: 0px !important;
-  color: ${textDark} !important;
+  color: ${contrastText} !important;
 }
 
 .badge-jobdesk-${slug},
 .dark .badge-jobdesk-${slug} {
   background-color: ${color} !important;
-  border-color: ${color} !important;
-  color: ${badgeText} !important;
+  border-color: transparent !important;
+  border-width: 0px !important;
+  color: ${contrastText} !important;
 }
 `;
   });
@@ -288,8 +274,7 @@ export const getJobdeskBadgeStyle = (code?: string, jobdesksList?: JobdeskItem[]
   const jd = masterList.find((j) => j.code.toUpperCase().trim() === c);
   const activeColor = jd?.color || (c === 'OFF' ? '#E11D48' : '#0284C7');
   const customText = jd?.textColor && jd.textColor.startsWith('#') ? jd.textColor : undefined;
-  const darkPastelBg = blendSolidColor(activeColor, 0.48, '#CBD5E1');
-  const activeText = customText || '#FFFFFF';
+  const activeText = customText || getContrastTextColor(activeColor);
   const slug = toCssSlug(jd?.code || code || '');
 
   return {
@@ -298,8 +283,8 @@ export const getJobdeskBadgeStyle = (code?: string, jobdesksList?: JobdeskItem[]
     cell: `cell-jobdesk-${slug} border-0 font-bold`,
     border: activeColor,
     style: {
-      backgroundColor: darkPastelBg,
-      borderColor: activeColor,
+      backgroundColor: activeColor,
+      borderColor: 'transparent',
       color: activeText
     }
   };
@@ -309,19 +294,36 @@ export const isDenpasarLocation = (loc?: string): boolean => {
   return (loc || '').trim().toLowerCase().includes('denpasar');
 };
 
+export const getDenpasarOnCardTextClass = (bgHex?: string): string => {
+  if (!bgHex || !bgHex.startsWith('#')) return 'text-cyan-200';
+  let c = bgHex.replace('#', '').trim();
+  if (c.length === 3) c = c.split('').map((x) => x + x).join('');
+  const num = parseInt(c, 16);
+  if (isNaN(num)) return 'text-cyan-200';
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+  // Warm orange/amber/yellow backgrounds need deep vivid navy-blue for crisp readability
+  if (yiq >= 130 || (r > 180 && b < 90)) {
+    return 'text-[#0A2E5C] font-extrabold';
+  }
+  return 'text-cyan-200 font-bold';
+};
+
 export const getHubBadgeStyle = (loc?: string) => {
   if (isDenpasarLocation(loc)) {
     return {
       isDenpasar: true,
-      badge: 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300',
+      badge: 'text-sky-600 dark:text-sky-400',
       icon: 'text-sky-600 dark:text-sky-400',
       text: 'text-sky-600 dark:text-sky-400',
-      onSolid: 'bg-sky-500 text-white px-1.5 py-0.5 rounded-md'
+      onSolid: 'text-sky-200'
     };
   }
   return {
     isDenpasar: false,
-    badge: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300',
+    badge: 'text-[#44433F] dark:text-[#C9C8C3]',
     icon: 'text-amber-600 dark:text-amber-400',
     text: 'text-amber-700 dark:text-amber-300',
     onSolid: ''

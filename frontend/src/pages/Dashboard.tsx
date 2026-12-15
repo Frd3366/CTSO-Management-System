@@ -18,7 +18,7 @@ import {
   Trash2,
   Monitor
 } from 'lucide-react';
-import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, getHubBadgeStyle, isDenpasarLocation, isOffShiftCode } from '../utils/codeStyles';
+import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, getDenpasarOnCardTextClass, getHubBadgeStyle, isDenpasarLocation, isOffShiftCode } from '../utils/codeStyles';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { getTodayIso } from '../utils/dateUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
@@ -563,20 +563,21 @@ export const Dashboard: React.FC = () => {
                             </div>
 
                             <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-white/25">
-                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${getShiftBadgeStyle(item.shiftCode).badge}`}>
+                              <span className="text-[10px] font-bold font-mono text-current opacity-95">
                                 {item.shiftCode}
                               </span>
 
                               {(() => {
                                 const loc = item.location || emp?.defaultLocation || '-';
                                 const isDps = isDenpasarLocation(loc);
+                                const dpsClass = getDenpasarOnCardTextClass(col.color);
                                 return (
                                   <span
-                                    className={`flex items-center gap-1 text-[10px] font-semibold font-mono ${
-                                      isDps ? 'bg-sky-500 text-white px-1.5 py-0.5 rounded-md' : 'text-white/95'
+                                    className={`flex items-center gap-1 text-[10px] font-mono ${
+                                      isDps ? dpsClass : 'text-white/95 font-semibold'
                                     }`}
                                   >
-                                    <MapPin className={`w-3 h-3 ${isDps ? 'text-white' : 'text-white/85'}`} aria-hidden="true" />
+                                    <MapPin className={`w-3 h-3 ${isDps ? dpsClass : 'text-white/85'}`} aria-hidden="true" />
                                     {loc}
                                   </span>
                                 );

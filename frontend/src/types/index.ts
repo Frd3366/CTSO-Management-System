@@ -132,12 +132,14 @@ export interface ScheduleHistoryItem {
   beforeData: {
     shiftCode?: string;
     jobdeskCode?: string;
+    agent?: string;
     location?: string;
     publicationStatus?: string;
   } | null;
   afterData: {
     shiftCode?: string;
     jobdeskCode?: string;
+    agent?: string;
     location?: string;
     publicationStatus?: string;
   } | null;

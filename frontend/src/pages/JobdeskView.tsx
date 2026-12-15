@@ -34,6 +34,7 @@ import {
   serializeJobdeskTaskDetails,
   JobdeskTaskDetail,
   getAgentPillStyle,
+  getDenpasarOnCardTextClass,
   isOffShiftCode
 } from '../utils/codeStyles';
 import { getStoredHolidays, saveStoredHolidays, HolidayRecord } from '../utils/holidayUtils';
@@ -823,7 +824,7 @@ export const JobdeskView: React.FC = () => {
                         </div>
 
                         <div className="flex items-center justify-between gap-2 text-[11px] pt-1.5 border-t border-white/25">
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono shrink-0 ${getShiftBadgeStyle(item.shiftCode).badge}`}>
+                          <span className="text-[10px] font-bold font-mono text-current opacity-95 shrink-0">
                             {item.shiftCode}
                           </span>
 
@@ -834,13 +835,14 @@ export const JobdeskView: React.FC = () => {
                                 employees.find((e) => e.id === item.employeeId || e.employeeNo === item.employeeCode)?.defaultLocation ||
                                 '-';
                               const isDps = loc.toLowerCase().includes('denpasar');
+                              const dpsClass = getDenpasarOnCardTextClass(col.color);
                               return (
                                 <span
-                                  className={`inline-flex items-center gap-1 text-[10px] font-semibold font-mono truncate ${
-                                    isDps ? 'bg-sky-500 text-white px-1.5 py-0.5 rounded-md' : 'text-white/95'
+                                  className={`inline-flex items-center gap-1 text-[10px] font-mono truncate ${
+                                    isDps ? dpsClass : 'text-white/95 font-semibold'
                                   }`}
                                 >
-                                  <MapPin className={`w-3 h-3 shrink-0 ${isDps ? 'text-white' : 'text-white/85'}`} aria-hidden="true" />
+                                  <MapPin className={`w-3 h-3 shrink-0 ${isDps ? dpsClass : 'text-white/85'}`} aria-hidden="true" />
                                   <span className="truncate">{loc}</span>
                                 </span>
                               );
@@ -1007,7 +1009,7 @@ export const JobdeskView: React.FC = () => {
                                       <span className="font-mono font-black text-sm uppercase tracking-tight shrink-0 pl-0.5">
                                         {assignment.jobdeskCode}
                                       </span>
-                                      <span className={`px-2.5 py-1 rounded-full text-[9.5px] font-bold font-mono text-center whitespace-nowrap leading-tight ml-auto shadow-2xs ${getShiftBadgeStyle(assignment.shiftCode).badge}`}>
+                                      <span className="text-[10px] font-bold font-mono text-current opacity-95 whitespace-nowrap leading-tight ml-auto">
                                         {assignment.shiftCode}
                                       </span>
                                     </div>

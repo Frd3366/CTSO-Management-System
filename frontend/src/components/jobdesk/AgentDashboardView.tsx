@@ -15,8 +15,6 @@ import {
 } from '../../types';
 import {
   getAgentPillStyle,
-  getJobdeskBadgeStyle,
-  getShiftBadgeStyle,
   isOffShiftCode
 } from '../../utils/codeStyles';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../../utils/employeeSort';
@@ -461,18 +459,14 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
 
                           <div className="grid grid-cols-3 items-center gap-1 pt-1.5 border-t border-white/25">
                             <div className="justify-self-start">
-                              <span
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono shadow-2xs ${getShiftBadgeStyle(item.shiftCode).badge}`}
-                              >
+                              <span className="text-[10px] font-bold font-mono text-white/95">
                                 {item.shiftCode}
                               </span>
                             </div>
 
                             <div className="justify-self-center">
                               {item.jobdeskCode && (
-                                <span
-                                  className={`px-2 py-0.5 rounded-md text-[10px] font-black font-mono shadow-2xs ${getJobdeskBadgeStyle(item.jobdeskCode).badge}`}
-                                >
+                                <span className="text-[10px] font-black font-mono text-white">
                                   {item.jobdeskCode}
                                 </span>
                               )}
@@ -482,13 +476,13 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                               <span
                                 className={`inline-flex items-center gap-1 text-[10px] font-semibold font-mono truncate ${
                                   loc.toLowerCase().includes('denpasar')
-                                    ? 'bg-sky-500 text-white px-1.5 py-0.5 rounded-md'
+                                    ? 'text-sky-200'
                                     : 'text-white/95'
                                 }`}
                               >
                                 <MapPin
                                   className={`w-3 h-3 shrink-0 ${
-                                    loc.toLowerCase().includes('denpasar') ? 'text-white' : 'text-white/85'
+                                    loc.toLowerCase().includes('denpasar') ? 'text-sky-200' : 'text-white/85'
                                   }`}
                                   aria-hidden="true"
                                 />
@@ -562,18 +556,14 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
 
                       <div className="grid grid-cols-3 items-center gap-1 pt-1.5 border-t border-slate-200/70 dark:border-white/10">
                         <div className="justify-self-start">
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${getShiftBadgeStyle(item.shiftCode).badge}`}
-                          >
+                          <span className="text-[10px] font-bold font-mono text-slate-700 dark:text-slate-200">
                             {item.shiftCode}
                           </span>
                         </div>
 
                         <div className="justify-self-center">
                           {item.jobdeskCode && (
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-black font-mono ${getJobdeskBadgeStyle(item.jobdeskCode).badge}`}
-                            >
+                            <span className="text-[10px] font-black font-mono text-slate-800 dark:text-white">
                               {item.jobdeskCode}
                             </span>
                           )}
@@ -583,7 +573,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                           <span
                             className={`inline-flex items-center gap-1 text-[10px] font-semibold font-mono truncate ${
                               loc.toLowerCase().includes('denpasar')
-                                ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 px-1.5 py-0.5 rounded-md'
+                                ? 'text-sky-600 dark:text-sky-400'
                                 : 'text-slate-500 dark:text-gray-400'
                             }`}
                           >

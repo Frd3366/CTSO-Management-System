@@ -11,7 +11,7 @@ import {
 } from '../components/requests/ScheduleApprovalPreview';
 import { getGoogleSheetsConfig, GoogleSheetsBackupConfig } from '../utils/googleSheetsBackup';
 import { LeaveRecord, RosterChangeRequest, ScheduleAssignment, WorkLocation } from '../types';
-import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, toCssSlug, isOffShiftCode } from '../utils/codeStyles';
+import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, getDenpasarOnCardTextClass, toCssSlug, isOffShiftCode } from '../utils/codeStyles';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getStoredHolidays, saveStoredHolidays, syncIndonesianHolidaysForYear, HolidayRecord } from '../utils/holidayUtils';
 import { parseLocalDate, formatLocalDateIso, getTodayIso, getWeekAheadIso, formatDateDMY, formatDateShortNoDayIndo } from '../utils/dateUtils';
@@ -1059,7 +1059,7 @@ export const ShiftSchedule: React.FC = () => {
                                   <span
                                     className={`text-[10px] font-bold shrink-0 ${
                                       isDps
-                                        ? 'bg-sky-500 text-white px-1.5 py-0.5 rounded-md'
+                                        ? getDenpasarOnCardTextClass(sh.color || '#0284C7')
                                         : 'text-current opacity-85'
                                     }`}
                                   >

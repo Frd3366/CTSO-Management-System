@@ -1596,6 +1596,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         afterData: {
           shiftCode: newRecord.shiftCode,
           jobdeskCode: newRecord.jobdeskCode,
+          agent: newRecord.agent,
           location: newRecord.location,
           publicationStatus: newRecord.publicationStatus
         },
@@ -1614,7 +1615,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       addActivityLog(
         'CREATE_ROSTER',
         'schedule',
-        `Menambah jadwal ${newRecord.employeeName} (${newRecord.date}) sebagai ${newRecord.shiftCode} [${newRecord.publicationStatus}]`,
+        `Menambah jadwal ${newRecord.employeeName} (${newRecord.date}) sebagai ${newRecord.shiftCode}${newRecord.jobdeskCode ? ` / ${newRecord.jobdeskCode}` : ''}${newRecord.agent ? ` / ${newRecord.agent}` : ''} [${newRecord.publicationStatus}]`,
         newId
       );
 
@@ -1664,6 +1665,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const beforeSnapshot = {
         shiftCode: current.shiftCode,
         jobdeskCode: current.jobdeskCode,
+        agent: current.agent,
         location: current.location,
         publicationStatus: current.publicationStatus
       };
@@ -1671,6 +1673,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const afterSnapshot = {
         shiftCode,
         jobdeskCode: isOff ? undefined : jobdeskCode,
+        agent: resolvedAgent,
         location: isOff ? undefined : location,
         publicationStatus
       };
@@ -1770,10 +1773,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       });
 
+      const changeParts: string[] = [];
+      if (beforeSnapshot.shiftCode !== shiftCode) {
+        changeParts.push(`Shift: ${beforeSnapshot.shiftCode} -> ${shiftCode}`);
+      }
+      if ((beforeSnapshot.jobdeskCode || '') !== (afterSnapshot.jobdeskCode || '')) {
+        changeParts.push(`Jobdesk: ${beforeSnapshot.jobdeskCode || '-'} -> ${afterSnapshot.jobdeskCode || '-'}`);
+      }
+      if ((beforeSnapshot.agent || '') !== (afterSnapshot.agent || '')) {
+        changeParts.push(`Agent: ${beforeSnapshot.agent || '-'} -> ${afterSnapshot.agent || '-'}`);
+      }
+      if ((beforeSnapshot.location || '') !== (afterSnapshot.location || '')) {
+        changeParts.push(`Hub: ${beforeSnapshot.location || '-'} -> ${afterSnapshot.location || '-'}`);
+      }
+      const changeSummary = changeParts.length > 0 ? changeParts.join(', ') : `${beforeSnapshot.shiftCode} -> ${shiftCode}`;
+
       addActivityLog(
         'UPDATE_ROSTER',
         'schedule',
-        `Memperbarui jadwal ${current.employeeName} (${date}): ${beforeSnapshot.shiftCode} -> ${shiftCode}`,
+        `Memperbarui jadwal ${current.employeeName} (${date}): ${changeSummary}`,
         id
       );
 
@@ -1807,6 +1825,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         beforeData: {
           shiftCode: current.shiftCode,
           jobdeskCode: current.jobdeskCode,
+          agent: current.agent,
           location: current.location,
           publicationStatus: current.publicationStatus
         },
@@ -2326,8 +2345,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               employeeName: updatedA.employeeName,
               workDate: dateIso,
               action: 'SWAP',
-              beforeData: { shiftCode: shiftA, jobdeskCode: assignA.jobdeskCode, location: assignA.location },
-              afterData: { shiftCode: shiftB, jobdeskCode: updatedA.jobdeskCode, location: updatedA.location },
+              beforeData: { shiftCode: shiftA, jobdeskCode: assignA.jobdeskCode, agent: assignA.agent, location: assignA.location },
+              afterData: { shiftCode: shiftB, jobdeskCode: updatedA.jobdeskCode, agent: updatedA.agent, location: updatedA.location },
               changedByUserId: currentUser?.id || 'sys',
               changedByName: currentUser?.name || 'Approver',
               changedAt: nowStr,
@@ -2340,8 +2359,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               employeeName: updatedB.employeeName,
               workDate: dateIso,
               action: 'SWAP',
-              beforeData: { shiftCode: shiftB, jobdeskCode: assignB.jobdeskCode, location: assignB.location },
-              afterData: { shiftCode: shiftA, jobdeskCode: updatedB.jobdeskCode, location: updatedB.location },
+              beforeData: { shiftCode: shiftB, jobdeskCode: assignB.jobdeskCode, agent: assignB.agent, location: assignB.location },
+              afterData: { shiftCode: shiftA, jobdeskCode: updatedB.jobdeskCode, agent: updatedB.agent, location: updatedB.location },
               changedByUserId: currentUser?.id || 'sys',
               changedByName: currentUser?.name || 'Approver',
               changedAt: nowStr,

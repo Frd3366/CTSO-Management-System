@@ -4,7 +4,7 @@ import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { getTodayIso } from '../utils/dateUtils';
-import { getShiftBadgeStyle, getJobdeskBadgeStyle } from '../utils/codeStyles';
+import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle } from '../utils/codeStyles';
 import { isScheduleActivityLog } from '../utils/logCategories';
 import { ActivityLogItem, ScheduleHistoryItem } from '../types';
 import {
@@ -428,6 +428,12 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
                           {h.beforeData.jobdeskCode}
                         </span>
                       )}
+                      {h.beforeData.agent && (
+                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full font-mono font-bold text-[9px] ${getAgentPillStyle(h.beforeData.agent).bg}`}>
+                          <span className={`w-1 h-1 rounded-full ${getAgentPillStyle(h.beforeData.agent).dot}`} />
+                          <span>{h.beforeData.agent}</span>
+                        </span>
+                      )}
                       {h.beforeData.location && (
                         <span className="text-[10px] text-slate-500">({h.beforeData.location})</span>
                       )}
@@ -449,6 +455,12 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
                       {h.afterData.jobdeskCode && (
                         <span className={`px-1.5 py-0.2 rounded font-mono font-bold text-[9px] ${getJobdeskBadgeStyle(h.afterData.jobdeskCode).badge}`}>
                           {h.afterData.jobdeskCode}
+                        </span>
+                      )}
+                      {h.afterData.agent && (
+                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full font-mono font-bold text-[9px] ${getAgentPillStyle(h.afterData.agent).bg}`}>
+                          <span className={`w-1 h-1 rounded-full ${getAgentPillStyle(h.afterData.agent).dot}`} />
+                          <span>{h.afterData.agent}</span>
                         </span>
                       )}
                       {h.afterData.location && (

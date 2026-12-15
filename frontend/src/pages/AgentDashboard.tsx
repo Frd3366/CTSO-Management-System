@@ -828,11 +828,7 @@ export const AgentDashboard: React.FC = () => {
                                         />
                                         <span className="truncate">{assignment.agent}</span>
                                       </span>
-                                      <span
-                                        className={`px-2 py-0.5 rounded-full text-[9px] font-bold font-mono text-center whitespace-nowrap leading-tight shrink-0 shadow-2xs ${
-                                          getShiftBadgeStyle(assignment.shiftCode).badge
-                                        }`}
-                                      >
+                                      <span className="text-[9.5px] font-bold font-mono text-white/95 whitespace-nowrap leading-tight shrink-0">
                                         {assignment.shiftCode}
                                       </span>
                                     </div>
