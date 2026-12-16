@@ -767,11 +767,14 @@ def update_request_status(
     next_status = ((payload or {}).get("status") if isinstance(payload, dict) else None) or status
     is_manager = current_user.role in ("Admin", "SPV", "Administrator")
     if not is_manager:
-        # Non-managers may cancel their own request or respond as replacement
+        if r.status == "Approved":
+            raise HTTPException(status_code=403, detail="Hanya Admin atau SPV yang dapat membatalkan persetujuan (Need Review).")
+        # Non-managers may cancel their own pending request or respond as pending replacement
         is_requester = _user_matches_employee(db, current_user, r.requester_employee_id, r.requester_name)
         is_replacement = _user_matches_employee(db, current_user, r.replacement_employee_id, r.replacement_name)
         is_owner = is_requester or is_replacement
-        if not is_owner or next_status not in ("Cancelled", "Pending Approval", "Rejected"):
+        allowed_owner_statuses = ("Cancelled", "Pending Approval", "Rejected") if r.status == "Pending Replacement" else ("Cancelled",)
+        if not is_owner or next_status not in allowed_owner_statuses:
             raise HTTPException(status_code=403, detail="Hanya Admin atau SPV yang dapat menyetujui/mengubah status request.")
     r.status = next_status or r.status
     db.commit()
@@ -838,7 +841,7 @@ def update_leave_status(
     next_status = ((payload or {}).get("status") if isinstance(payload, dict) else None) or status
     is_manager = current_user.role in ("Admin", "SPV", "Administrator")
     if not is_manager:
-        if not _user_matches_employee(db, current_user, l.employee_id, l.employee_name) or next_status != "Cancelled":
+        if l.status == "Approved" or not _user_matches_employee(db, current_user, l.employee_id, l.employee_name) or next_status != "Cancelled":
             raise HTTPException(status_code=403, detail="Hanya Admin atau SPV yang dapat menyetujui/menolak cuti.")
     l.status = next_status or l.status
     db.commit()

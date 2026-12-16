@@ -103,6 +103,7 @@ interface AuthContextType {
   createRequest: (req: Omit<RosterChangeRequest, 'id' | 'createdAt' | 'status' | 'replacementConsentStatus'>) => void;
   respondReplacementConsent: (requestId: string, consent: 'Accepted' | 'Rejected') => void;
   approveRequest: (requestId: string) => { success: boolean; message: string };
+  cancelApproveRequest: (requestId: string) => { success: boolean; message: string };
   rejectRequest: (requestId: string, rejectionReason: string) => void;
   cancelRequest: (requestId: string) => void;
   deleteRequest: (requestId: string) => void;
@@ -110,6 +111,7 @@ interface AuthContextType {
   // Workflow: Leaves
   createLeave: (leave: Omit<LeaveRecord, 'id' | 'createdAt' | 'status'>) => void;
   approveLeave: (leaveId: string) => void;
+  cancelApproveLeave: (leaveId: string) => { success: boolean; message: string };
   rejectLeave: (leaveId: string) => void;
   cancelLeave: (leaveId: string) => void;
   deleteLeave: (leaveId: string) => void;
@@ -2201,6 +2203,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, []);
 
+  // Shared employee & assignment identity helpers for request/leave approval & rollback
+  const findEmployeeByIdentity = useCallback(
+    (idOrCode?: string, name?: string) =>
+      employees.find(
+        (e) =>
+          (idOrCode && (e.id === idOrCode || e.employeeNo === idOrCode)) ||
+          (name && e.name.trim().toLowerCase() === name.trim().toLowerCase())
+      ),
+    [employees]
+  );
+
+  const matchesEmployeeSchedule = useCallback(
+    (s: ScheduleAssignment, emp: EmployeeItem | undefined, idOrCode?: string) =>
+      (idOrCode && (s.employeeId === idOrCode || s.employeeCode === idOrCode)) ||
+      Boolean(emp && (s.employeeId === emp.id || s.employeeId === emp.employeeNo || s.employeeCode === emp.employeeNo)),
+    []
+  );
+
   // Approve Request with ATOMIC SWAP for Shift Exchange (PRD Section 8.2 & 18.3)
   const approveRequest = useCallback(
     (requestId: string) => {
@@ -2208,21 +2228,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!req) return { success: false, message: 'Request tidak ditemukan.' };
 
       const nowStr = getNowWITAString();
-
-      const findEmployee = (idOrCode?: string, name?: string) =>
-        employees.find(
-          (e) =>
-            (idOrCode && (e.id === idOrCode || e.employeeNo === idOrCode)) ||
-            (name && e.name.trim().toLowerCase() === name.trim().toLowerCase())
-        );
-
-      const matchesEmployeeSchedule = (
-        s: ScheduleAssignment,
-        emp: EmployeeItem | undefined,
-        idOrCode?: string
-      ) =>
-        (idOrCode && (s.employeeId === idOrCode || s.employeeCode === idOrCode)) ||
-        Boolean(emp && (s.employeeId === emp.id || s.employeeId === emp.employeeNo || s.employeeCode === emp.employeeNo));
+      const findEmployee = findEmployeeByIdentity;
 
       if (req.requestType === 'Shift Exchange') {
         const empA = findEmployee(req.requesterEmployeeId, req.requesterName);
@@ -2470,7 +2476,234 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       return { success: true, message: 'Request berhasil disetujui dan langsung diterapkan pada halaman schedule & jobdesk.' };
     },
-    [requests, schedules, employees, getNowWITAString, currentUser, updateSchedule, addSchedule, persistScheduleToBackend, addActivityLog, pushNotification]
+    [requests, schedules, shifts, findEmployeeByIdentity, matchesEmployeeSchedule, getNowWITAString, currentUser, updateSchedule, addSchedule, persistScheduleToBackend, addActivityLog, pushNotification]
+  );
+
+  // Cancel Approve (Need Review): revert Approved shift/jobdesk/exchange request back to Pending Approval & rollback schedule
+  const cancelApproveRequest = useCallback(
+    (requestId: string) => {
+      const req = requests.find((r) => r.id === requestId);
+      if (!req) return { success: false, message: 'Request tidak ditemukan.' };
+      if (req.status !== 'Approved') {
+        return { success: false, message: 'Hanya request berstatus Approved yang dapat dikembalikan ke Need Review.' };
+      }
+
+      const nowStr = getNowWITAString();
+      const histBase = Date.now();
+      const stripAutoNote = (note?: string, prefixes: string[] = []) =>
+        note && prefixes.some((p) => note.startsWith(p)) ? undefined : note;
+
+      if (req.requestType === 'Shift Exchange') {
+        const empA = findEmployeeByIdentity(req.requesterEmployeeId, req.requesterName);
+        const empB = findEmployeeByIdentity(req.replacementEmployeeId, req.replacementName);
+        const isCrossDay = Boolean(req.swapDate && req.swapDate !== req.workDate);
+        const datesToSwap = isCrossDay ? [req.workDate, req.swapDate!] : [req.workDate];
+
+        let workingSchedules = [...schedules];
+        const persistedUpdates: ScheduleAssignment[] = [];
+        const deletedIds: string[] = [];
+        const rollbackHistories: ScheduleHistoryItem[] = [];
+
+        datesToSwap.forEach((dateIso, dateIdx) => {
+          const assignA = workingSchedules.find(
+            (s) => s.date === dateIso && matchesEmployeeSchedule(s, empA, req.requesterEmployeeId)
+          );
+          const assignB = workingSchedules.find(
+            (s) => s.date === dateIso && matchesEmployeeSchedule(s, empB, req.replacementEmployeeId)
+          );
+
+          const findSwapHist = (assign: ScheduleAssignment | undefined, emp: EmployeeItem | undefined, idOrCode?: string) =>
+            scheduleHistories.find(
+              (h) =>
+                h.action === 'SWAP' &&
+                h.workDate === dateIso &&
+                ((assign && h.assignmentId === assign.id) ||
+                  (idOrCode && h.employeeId === idOrCode) ||
+                  (emp && (h.employeeId === emp.id || h.employeeId === emp.employeeNo)))
+            );
+
+          const histA = findSwapHist(assignA, empA, req.requesterEmployeeId);
+          const histB = findSwapHist(assignB, empB, req.replacementEmployeeId);
+
+          const revertSide = (
+            assign: ScheduleAssignment | undefined,
+            counterAssign: ScheduleAssignment | undefined,
+            hist: ScheduleHistoryItem | undefined,
+            fallbackShift: string | undefined,
+            seq: number
+          ) => {
+            if (!assign) return;
+            if (assign.id.startsWith('sched_swap_')) {
+              workingSchedules = workingSchedules.filter((s) => s.id !== assign.id);
+              deletedIds.push(assign.id);
+              rollbackHistories.push({
+                id: `hist_unswap_${histBase}_${dateIdx}_${seq}`,
+                assignmentId: assign.id,
+                employeeId: assign.employeeId,
+                employeeName: assign.employeeName,
+                workDate: dateIso,
+                action: 'DELETE',
+                beforeData: {
+                  shiftCode: assign.shiftCode,
+                  jobdeskCode: assign.jobdeskCode,
+                  agent: assign.agent,
+                  location: assign.location,
+                  publicationStatus: assign.publicationStatus
+                },
+                afterData: null,
+                changedByUserId: currentUser?.id || 'sys',
+                changedByName: currentUser?.name || 'Approver',
+                changedAt: nowStr,
+                timestamp: histBase + dateIdx * 2 + seq
+              });
+              return;
+            }
+
+            const prevShift =
+              hist?.beforeData?.shiftCode ||
+              counterAssign?.shiftCode ||
+              (fallbackShift && fallbackShift !== '-' ? fallbackShift : assign.shiftCode);
+            const prevIsOff = isOffShiftCode(prevShift, shifts);
+            const prevJob = prevIsOff ? undefined : hist ? hist.beforeData?.jobdeskCode : counterAssign?.jobdeskCode;
+            const prevAgent = prevIsOff ? undefined : hist ? hist.beforeData?.agent : counterAssign?.agent;
+            const prevLoc = (
+              prevIsOff
+                ? hist?.beforeData?.location
+                : hist?.beforeData?.location || counterAssign?.location || assign.location
+            ) as ScheduleAssignment['location'];
+
+            const restored: ScheduleAssignment = {
+              ...assign,
+              shiftCode: prevShift,
+              jobdeskCode: prevJob,
+              agent: prevAgent,
+              location: prevLoc,
+              note: stripAutoNote(assign.note, ['[Shift Exchange]']),
+              updatedAt: nowStr,
+              updatedBy: currentUser?.name
+            };
+            workingSchedules = workingSchedules.map((s) => (s.id === restored.id ? restored : s));
+            persistedUpdates.push(restored);
+            rollbackHistories.push({
+              id: `hist_unswap_${histBase}_${dateIdx}_${seq}`,
+              assignmentId: restored.id,
+              employeeId: restored.employeeId,
+              employeeName: restored.employeeName,
+              workDate: dateIso,
+              action: 'SWAP',
+              beforeData: {
+                shiftCode: assign.shiftCode,
+                jobdeskCode: assign.jobdeskCode,
+                agent: assign.agent,
+                location: assign.location
+              },
+              afterData: {
+                shiftCode: restored.shiftCode,
+                jobdeskCode: restored.jobdeskCode,
+                agent: restored.agent,
+                location: restored.location
+              },
+              changedByUserId: currentUser?.id || 'sys',
+              changedByName: currentUser?.name || 'Approver',
+              changedAt: nowStr,
+              timestamp: histBase + dateIdx * 2 + seq
+            });
+          };
+
+          revertSide(assignA, assignB, histA, dateIdx === 0 ? req.currentShift : req.swapCurrentShift, 0);
+          revertSide(assignB, assignA, histB, dateIdx === 0 ? req.replacementCurrentShift : req.swapReplacementCurrentShift, 1);
+        });
+
+        setSchedules(workingSchedules);
+        persistedUpdates.forEach((item) => persistScheduleToBackend(item));
+        deletedIds.forEach((id) => {
+          apiClient.delete(`/schedules/${id}`).catch((e) => console.warn('Failed to delete swap schedule on rollback', e));
+        });
+        if (rollbackHistories.length > 0) {
+          setScheduleHistories((prev) => [...rollbackHistories, ...prev].slice(0, 1000));
+          apiClient.isBackendAvailable().then((isUp) => {
+            if (isUp) {
+              apiClient.post('/schedule-histories', { items: rollbackHistories }).catch((e) => console.warn('Failed to persist rollback schedule histories', e));
+            }
+          });
+        }
+      } else {
+        const emp = findEmployeeByIdentity(req.requesterEmployeeId, req.requesterName);
+        const assign = schedules.find(
+          (s) => s.date === req.workDate && matchesEmployeeSchedule(s, emp, req.requesterEmployeeId)
+        );
+        if (assign) {
+          const matchedHist = scheduleHistories.find(
+            (h) =>
+              h.workDate === req.workDate &&
+              (h.assignmentId === assign.id ||
+                h.employeeId === assign.employeeId ||
+                (emp && (h.employeeId === emp.id || h.employeeId === emp.employeeNo)))
+          );
+          const wasCreatedByReq =
+            matchedHist?.action === 'CREATE' ||
+            (req.currentShift === '-' &&
+              Boolean(assign.note?.startsWith('[Request Shift]') || assign.note?.startsWith('[Jobdesk Change]')));
+
+          if (wasCreatedByReq) {
+            deleteSchedule(assign.id);
+          } else {
+            const prevShift =
+              matchedHist?.beforeData?.shiftCode ||
+              (req.currentShift && req.currentShift !== '-' ? req.currentShift : assign.shiftCode);
+            const prevIsOff = isOffShiftCode(prevShift, shifts);
+            const prevJob = prevIsOff
+              ? undefined
+              : matchedHist
+              ? matchedHist.beforeData?.jobdeskCode
+              : req.currentJobdesk ?? assign.jobdeskCode;
+            const prevAgent = prevIsOff
+              ? undefined
+              : matchedHist
+              ? matchedHist.beforeData?.agent
+              : assign.agent;
+            const prevLoc = (
+              prevIsOff
+                ? undefined
+                : matchedHist?.beforeData?.location || req.currentLocation || assign.location
+            ) as ScheduleAssignment['location'];
+
+            updateSchedule(assign.id, {
+              shiftCode: prevShift,
+              jobdeskCode: prevJob,
+              agent: prevAgent,
+              location: prevLoc,
+              note: stripAutoNote(assign.note, ['[Request Shift]', '[Jobdesk Change]'])
+            });
+          }
+        }
+      }
+
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === requestId
+            ? { ...r, status: 'Pending Approval', reviewedBy: undefined, reviewedAt: undefined, rejectionReason: undefined }
+            : r
+        )
+      );
+
+      apiClient.isBackendAvailable().then((isUp) => {
+        if (isUp) {
+          apiClient.put(`/requests/${requestId}/status`, { status: 'Pending Approval' })
+            .catch((e) => console.warn('Failed to revert request status on backend', e));
+        }
+      });
+
+      addActivityLog(
+        'CANCEL_APPROVE_REQUEST',
+        'request',
+        `Membatalkan approve (Need Review) ${req.requestType} #${req.id} untuk ${req.requesterName} (${req.workDate}), status kembali Pending Approval`,
+        requestId
+      );
+
+      return { success: true, message: 'Approve dibatalkan. Status dikembalikan ke Pending Approval (Need Review).' };
+    },
+    [requests, schedules, scheduleHistories, shifts, findEmployeeByIdentity, matchesEmployeeSchedule, getNowWITAString, currentUser, updateSchedule, deleteSchedule, persistScheduleToBackend, addActivityLog]
   );
 
   const rejectRequest = useCallback(
@@ -2651,6 +2884,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         (emp && s.employeeCode === emp.employeeNo);
 
       const affectedRecords: ScheduleAssignment[] = [];
+      const leaveHistories: ScheduleHistoryItem[] = [];
+      const histBase = Date.now();
       const updatedSchedules = schedules.map((s) => {
         if (matchesEmp(s) && leaveDates.includes(s.date)) {
           const rec: ScheduleAssignment = {
@@ -2664,16 +2899,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             updatedBy: currentUser?.name
           };
           affectedRecords.push(rec);
+          leaveHistories.push({
+            id: `hist_leave_${histBase}_${s.date}_${leaveHistories.length}`,
+            assignmentId: s.id,
+            employeeId: s.employeeId,
+            employeeName: s.employeeName,
+            workDate: s.date,
+            action: 'UPDATE',
+            beforeData: {
+              shiftCode: s.shiftCode,
+              jobdeskCode: s.jobdeskCode,
+              agent: s.agent,
+              location: s.location,
+              publicationStatus: s.publicationStatus
+            },
+            afterData: {
+              shiftCode: targetShiftCode,
+              publicationStatus: 'Published'
+            },
+            changedByUserId: currentUser?.id || 'sys',
+            changedByName: currentUser?.name || 'Approver',
+            changedAt: nowStr,
+            timestamp: histBase + leaveHistories.length
+          });
           return rec;
         }
         return s;
       });
 
-      leaveDates.forEach((dateStr) => {
+      leaveDates.forEach((dateStr, idx) => {
         const exists = updatedSchedules.some((s) => matchesEmp(s) && s.date === dateStr);
         if (!exists) {
           const newRec: ScheduleAssignment = {
-            id: `sched_leave_${Date.now()}_${dateStr}`,
+            id: `sched_leave_${histBase}_${dateStr}`,
             employeeId: emp?.id || target.employeeId,
             employeeName: emp?.name || target.employeeName,
             employeeCode: emp?.employeeNo || 'CTSO-0000',
@@ -2689,11 +2947,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           };
           affectedRecords.push(newRec);
           updatedSchedules.push(newRec);
+          leaveHistories.push({
+            id: `hist_leave_${histBase}_new_${idx}`,
+            assignmentId: newRec.id,
+            employeeId: newRec.employeeId,
+            employeeName: newRec.employeeName,
+            workDate: dateStr,
+            action: 'CREATE',
+            beforeData: null,
+            afterData: {
+              shiftCode: targetShiftCode,
+              publicationStatus: 'Published'
+            },
+            changedByUserId: currentUser?.id || 'sys',
+            changedByName: currentUser?.name || 'Approver',
+            changedAt: nowStr,
+            timestamp: histBase + leaveHistories.length
+          });
         }
       });
 
       setSchedules(updatedSchedules);
       affectedRecords.forEach((rec) => persistScheduleToBackend(rec));
+      if (leaveHistories.length > 0) {
+        setScheduleHistories((prev) => [...leaveHistories, ...prev].slice(0, 1000));
+        apiClient.isBackendAvailable().then((isUp) => {
+          if (isUp) {
+            apiClient.post('/schedule-histories', { items: leaveHistories }).catch((e) => console.warn('Failed to persist leave schedule histories', e));
+          }
+        });
+      }
 
       addActivityLog(
         'APPROVE_LEAVE',
@@ -2712,6 +2995,154 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
     },
     [leaves, schedules, employees, getNowWITAString, currentUser, persistScheduleToBackend, addActivityLog, pushNotification]
+  );
+
+  // Cancel Approve (Need Review): revert Approved leave back to Pending & rollback leave roster changes
+  const cancelApproveLeave = useCallback(
+    (leaveId: string) => {
+      const target = leaves.find((l) => l.id === leaveId);
+      if (!target) return { success: false, message: 'Pengajuan cuti/izin tidak ditemukan.' };
+      if (target.status !== 'Approved') {
+        return { success: false, message: 'Hanya pengajuan berstatus Approved yang dapat dikembalikan ke Need Review.' };
+      }
+
+      const nowStr = getNowWITAString();
+      const histBase = Date.now();
+      const leaveDates: string[] = [];
+      const curr = parseLocalDate(target.startDate);
+      const end = parseLocalDate(target.endDate);
+      while (curr <= end) {
+        leaveDates.push(formatLocalDateIso(curr));
+        curr.setDate(curr.getDate() + 1);
+      }
+
+      const emp = findEmployeeByIdentity(target.employeeId, target.employeeName);
+      const deletedIds: string[] = [];
+      const restoredRecords: ScheduleAssignment[] = [];
+      const rollbackHistories: ScheduleHistoryItem[] = [];
+
+      const nextSchedules: ScheduleAssignment[] = [];
+      schedules.forEach((s) => {
+        if (matchesEmployeeSchedule(s, emp, target.employeeId) && leaveDates.includes(s.date)) {
+          const hist = scheduleHistories.find(
+            (h) =>
+              h.workDate === s.date &&
+              (h.assignmentId === s.id ||
+                h.employeeId === s.employeeId ||
+                (emp && (h.employeeId === emp.id || h.employeeId === emp.employeeNo))) &&
+              ['Cuti', 'Sakit', 'Ijin'].includes(h.afterData?.shiftCode || '')
+          );
+
+          if (s.id.startsWith('sched_leave_') || hist?.action === 'CREATE') {
+            deletedIds.push(s.id);
+            rollbackHistories.push({
+              id: `hist_unleave_${histBase}_${s.date}`,
+              assignmentId: s.id,
+              employeeId: s.employeeId,
+              employeeName: s.employeeName,
+              workDate: s.date,
+              action: 'DELETE',
+              beforeData: {
+                shiftCode: s.shiftCode,
+                jobdeskCode: s.jobdeskCode,
+                agent: s.agent,
+                location: s.location,
+                publicationStatus: s.publicationStatus
+              },
+              afterData: null,
+              changedByUserId: currentUser?.id || 'sys',
+              changedByName: currentUser?.name || 'Approver',
+              changedAt: nowStr,
+              timestamp: histBase + rollbackHistories.length
+            });
+            return;
+          }
+
+          if (hist?.beforeData?.shiftCode) {
+            const restored: ScheduleAssignment = {
+              ...s,
+              shiftCode: hist.beforeData.shiftCode,
+              jobdeskCode: hist.beforeData.jobdeskCode,
+              agent: hist.beforeData.agent,
+              location: hist.beforeData.location as ScheduleAssignment['location'],
+              publicationStatus: (hist.beforeData.publicationStatus as 'Draft' | 'Published') || 'Published',
+              note:
+                s.note && (s.note.startsWith('[Cuti]') || s.note.startsWith('[Sakit]') || s.note.startsWith('[Ijin]'))
+                  ? undefined
+                  : s.note,
+              updatedAt: nowStr,
+              updatedBy: currentUser?.name
+            };
+            restoredRecords.push(restored);
+            nextSchedules.push(restored);
+            rollbackHistories.push({
+              id: `hist_unleave_${histBase}_${s.date}`,
+              assignmentId: restored.id,
+              employeeId: restored.employeeId,
+              employeeName: restored.employeeName,
+              workDate: s.date,
+              action: 'UPDATE',
+              beforeData: {
+                shiftCode: s.shiftCode,
+                jobdeskCode: s.jobdeskCode,
+                agent: s.agent,
+                location: s.location,
+                publicationStatus: s.publicationStatus
+              },
+              afterData: hist.beforeData,
+              changedByUserId: currentUser?.id || 'sys',
+              changedByName: currentUser?.name || 'Approver',
+              changedAt: nowStr,
+              timestamp: histBase + rollbackHistories.length
+            });
+            return;
+          }
+
+          if (['Sakit', 'Cuti', 'Ijin'].includes(s.shiftCode)) {
+            deletedIds.push(s.id);
+            return;
+          }
+        }
+        nextSchedules.push(s);
+      });
+
+      setSchedules(nextSchedules);
+      restoredRecords.forEach((rec) => persistScheduleToBackend(rec));
+      deletedIds.forEach((id) => {
+        apiClient.delete(`/schedules/${id}`).catch((e) => console.warn('Failed to delete leave schedule on rollback', e));
+      });
+      if (rollbackHistories.length > 0) {
+        setScheduleHistories((prev) => [...rollbackHistories, ...prev].slice(0, 1000));
+        apiClient.isBackendAvailable().then((isUp) => {
+          if (isUp) {
+            apiClient.post('/schedule-histories', { items: rollbackHistories }).catch((e) => console.warn('Failed to persist rollback leave histories', e));
+          }
+        });
+      }
+
+      setLeaves((prev) =>
+        prev.map((l) =>
+          l.id === leaveId ? { ...l, status: 'Pending', reviewedBy: undefined, reviewedAt: undefined } : l
+        )
+      );
+
+      apiClient.isBackendAvailable().then((isUp) => {
+        if (isUp) {
+          apiClient.put(`/leaves/${leaveId}/status`, { status: 'Pending' })
+            .catch((e) => console.warn('Failed to revert leave status on backend', e));
+        }
+      });
+
+      addActivityLog(
+        'CANCEL_APPROVE_LEAVE',
+        'leave',
+        `Membatalkan approve (Need Review) ${target.type} untuk ${target.employeeName} (${target.startDate} s.d ${target.endDate}), status kembali Pending`,
+        leaveId
+      );
+
+      return { success: true, message: 'Approve cuti/izin dibatalkan. Status dikembalikan ke Pending (Need Review).' };
+    },
+    [leaves, schedules, scheduleHistories, findEmployeeByIdentity, matchesEmployeeSchedule, getNowWITAString, currentUser, persistScheduleToBackend, addActivityLog]
   );
 
   const rejectLeave = useCallback(
@@ -3415,11 +3846,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         createRequest,
         respondReplacementConsent,
         approveRequest,
+        cancelApproveRequest,
         rejectRequest,
         cancelRequest,
         deleteRequest,
         createLeave,
         approveLeave,
+        cancelApproveLeave,
         rejectLeave,
         cancelLeave,
         deleteLeave,

@@ -37,7 +37,8 @@ import {
   Key,
   Hash,
   Eye,
-  Trash2
+  Trash2,
+  RotateCcw
 } from 'lucide-react';
 
 export const RequestsAndLeaves: React.FC = () => {
@@ -52,11 +53,13 @@ export const RequestsAndLeaves: React.FC = () => {
     createRequest,
     respondReplacementConsent,
     approveRequest,
+    cancelApproveRequest,
     rejectRequest,
     cancelRequest,
     deleteRequest,
     createLeave,
     approveLeave,
+    cancelApproveLeave,
     rejectLeave,
     cancelLeave,
     deleteLeave
@@ -303,7 +306,13 @@ export const RequestsAndLeaves: React.FC = () => {
     }
 
     if (shiftFilter !== 'all' && r.requestType !== shiftFilter) return false;
-    if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+    if (statusFilter !== 'all') {
+      const matchesStatus =
+        statusFilter === 'Pending Approval'
+          ? r.status === 'Pending Approval' || (r.status as string) === 'Pending'
+          : r.status === statusFilter;
+      if (!matchesStatus) return false;
+    }
 
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
@@ -323,7 +332,13 @@ export const RequestsAndLeaves: React.FC = () => {
     }
 
     if (leaveFilter !== 'all' && l.type !== leaveFilter) return false;
-    if (statusFilter !== 'all' && l.status !== statusFilter) return false;
+    if (statusFilter !== 'all') {
+      const matchesStatus =
+        statusFilter === 'Pending Approval'
+          ? l.status === 'Pending' || (l.status as string) === 'Pending Approval'
+          : l.status === statusFilter;
+      if (!matchesStatus) return false;
+    }
 
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
@@ -1573,6 +1588,26 @@ export const RequestsAndLeaves: React.FC = () => {
                   </button>
                 )}
 
+              {isAdminOrSpv && selectedShiftReview.status === 'Approved' && (
+                <button
+                  type="button"
+                  title="Cancel Approve & kembalikan ke status Pending Approval"
+                  aria-label="Need Review"
+                  onClick={() => {
+                    const res = cancelApproveRequest(selectedShiftReview.id);
+                    showToast(
+                      res.message || 'Status dikembalikan ke Pending Approval (Need Review).',
+                      res.success ? 'info' : 'error'
+                    );
+                    setSelectedShiftReview(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25 text-xs font-bold cursor-pointer transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Need Review</span>
+                </button>
+              )}
+
               {(isAdminOrSpv ||
                 isCurrentUserEmployee(
                   selectedShiftReview.requesterEmployeeId,
@@ -1745,6 +1780,26 @@ export const RequestsAndLeaves: React.FC = () => {
                   className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
                 >
                   Cancel
+                </button>
+              )}
+
+              {isAdminOrSpv && selectedLeaveReview.status === 'Approved' && (
+                <button
+                  type="button"
+                  title="Cancel Approve & kembalikan ke status Pending"
+                  aria-label="Need Review"
+                  onClick={() => {
+                    const res = cancelApproveLeave(selectedLeaveReview.id);
+                    showToast(
+                      res.message || 'Status dikembalikan ke Pending (Need Review).',
+                      res.success ? 'info' : 'error'
+                    );
+                    setSelectedLeaveReview(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25 text-xs font-bold cursor-pointer transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Need Review</span>
                 </button>
               )}
 
