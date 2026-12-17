@@ -39,6 +39,9 @@ services:
       WORKSPACE_KEY: ${WORKSPACE_KEY:-}
       SSO_APP: ${SSO_APP:-cms}
       WORKSPACE_PUBLIC_URL: ${WORKSPACE_PUBLIC_URL:-}
+    networks:
+      - default
+      - coolify
 
   frontend:
     build:
@@ -54,6 +57,13 @@ services:
       - "${WEB_PORT:-8088}:80"
     labels:
       - "coolify.managed=true"
+    networks:
+      - default
+      - coolify
 
 volumes:
   cms_db_data:
+
+networks:
+  coolify:
+    external: true

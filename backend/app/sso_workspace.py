@@ -1,11 +1,11 @@
-"""Client helper for CTSO WorkSpace v5.1 SSO (/api/sso/token, verify, revoke)."""
+"""Client helper for CTSO WorkSpace v5.2 SSO, identity sync, and release publishing."""
 
 import json
 import threading
 import time
 import urllib.error
 import urllib.request
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from .config import settings
 
@@ -23,23 +23,24 @@ class WorkspaceSsoError(Exception):
         self.ended = ended
 
 
-def _post_workspace(path: str, payload: Dict[str, Any], timeout: float = 8.0) -> Dict[str, Any]:
+def _request_workspace(
+    method: str,
+    path: str,
+    payload: Optional[Dict[str, Any]] = None,
+    timeout: float = 8.0,
+) -> Dict[str, Any]:
     base = settings.WORKSPACE_URL.strip().rstrip("/")
     key = settings.WORKSPACE_KEY.strip()
     if not base or not key:
         raise WorkspaceSsoError(503, "SSO CTSO WorkSpace belum dikonfigurasi di server.")
 
     url = f"{base}{path}"
-    body = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=body,
-        method="POST",
-        headers={
-            "Content-Type": "application/json",
-            "X-CTSO-Key": key,
-        },
-    )
+    body = json.dumps(payload).encode("utf-8") if payload is not None else None
+    headers = {"X-CTSO-Key": key}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+
+    req = urllib.request.Request(url, data=body, method=method, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
@@ -58,7 +59,7 @@ def _post_workspace(path: str, payload: Dict[str, Any], timeout: float = 8.0) ->
 
 
 def exchange_sso_code(code: str) -> Dict[str, Any]:
-    return _post_workspace("/api/sso/token", {"code": code, "app": settings.SSO_APP})
+    return _request_workspace("POST", "/api/sso/token", {"code": code, "app": settings.SSO_APP})
 
 
 def _cache_set(grant: str, ok: bool, ttl: float) -> None:
@@ -69,7 +70,7 @@ def _cache_set(grant: str, ok: bool, ttl: float) -> None:
 
 
 def verify_sso_grant(grant: str) -> Dict[str, Any]:
-    data = _post_workspace("/api/sso/verify", {"grant": grant, "app": settings.SSO_APP})
+    data = _request_workspace("POST", "/api/sso/verify", {"grant": grant, "app": settings.SSO_APP})
     _cache_set(grant, True, _GRANT_CACHE_TTL_SEC)
     return data
 
@@ -79,7 +80,7 @@ def revoke_sso_grant(grant: str) -> None:
     if not settings.sso_enabled or not grant:
         return
     try:
-        _post_workspace("/api/sso/revoke", {"grant": grant}, timeout=4.0)
+        _request_workspace("POST", "/api/sso/revoke", {"grant": grant}, timeout=4.0)
     except WorkspaceSsoError:
         pass
 
@@ -101,7 +102,7 @@ def verify_sso_grant_cached(grant: str) -> bool:
             return cached[0]
 
     try:
-        data = _post_workspace("/api/sso/verify", {"grant": grant, "app": settings.SSO_APP}, timeout=4.0)
+        data = _request_workspace("POST", "/api/sso/verify", {"grant": grant, "app": settings.SSO_APP}, timeout=4.0)
         role = data.get("role") or (data.get("user") or {}).get("apps", {}).get(settings.SSO_APP, "none")
         is_admin = bool((data.get("user") or {}).get("isAdmin"))
         ok = is_admin or role != "none"
@@ -111,7 +112,31 @@ def verify_sso_grant_cached(grant: str) -> bool:
         if e.status_code in (401, 403) or e.ended:
             _cache_set(grant, False, _GRANT_CACHE_TTL_SEC)
             return False
-        # Transient network error: preserve last known state briefly so restarts don't kick users
         prev_ok = cached[0] if cached else True
         _cache_set(grant, prev_ok, _DEGRADED_CACHE_TTL_SEC)
         return prev_ok
+
+
+def pull_workspace_identities() -> Dict[str, Any]:
+    """Pull v5.2 identity roster from WorkSpace (updates WorkSpace Sync status when key has app_key)."""
+    return _request_workspace(
+        "GET",
+        f"/api/directory/identities?app={settings.SSO_APP}",
+        timeout=10.0,
+    )
+
+
+def publish_workspace_release(version: str, title: str, items: List[str]) -> bool:
+    """Best-effort publish of CMS version notes into WorkSpace /updates."""
+    if not settings.sso_enabled:
+        return False
+    try:
+        _request_workspace(
+            "POST",
+            "/api/releases/publish",
+            {"version": version, "title": title, "items": items},
+            timeout=6.0,
+        )
+        return True
+    except WorkspaceSsoError:
+        return False

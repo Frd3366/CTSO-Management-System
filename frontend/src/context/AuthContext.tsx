@@ -130,6 +130,7 @@ interface AuthContextType {
 
   // Central Database Sync
   syncToServer: () => Promise<{ success: boolean; message: string }>;
+  refreshFromServer: () => Promise<void>;
 
   // User Management & Registration
   users: User[];
@@ -4010,7 +4011,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         updateOwnProfile,
         deleteUser,
         register,
-        syncToServer
+        syncToServer,
+        refreshFromServer: () => syncWithServer(true)
       }}
     >
       {children}

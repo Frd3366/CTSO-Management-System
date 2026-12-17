@@ -20,7 +20,8 @@ import {
   Phone,
   Trash2,
   UserPlus,
-  Link as LinkIcon
+  Link as LinkIcon,
+  RefreshCw
 } from 'lucide-react';
 
 function formatRealTimeLastLogin(raw?: string, nowMs?: number): { primary: string; relative?: string } {
@@ -59,11 +60,22 @@ function formatRealTimeLastLogin(raw?: string, nowMs?: number): { primary: strin
 }
 
 export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ headerTabs }) => {
-  const { users: accounts, addUser, updateUser, deleteUser, employees, addEmployee, updateEmployee, currentUser } = useAuth();
+  const { users: accounts, addUser, updateUser, deleteUser, employees, addEmployee, updateEmployee, currentUser, refreshFromServer } = useAuth();
   const { showToast } = useToast();
+  const [ssoEnabled, setSsoEnabled] = useState(false);
+  const [isSyncingWorkspace, setIsSyncingWorkspace] = useState(false);
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [liveLoginMap, setLiveLoginMap] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    apiClient
+      .get<{ enabled: boolean } | null>('/auth/sso/config', null)
+      .then((cfg) => {
+        if (cfg?.enabled) setSsoEnabled(true);
+      })
+      .catch(() => {});
+  }, []);
 
   // Real-time refresh of relative time and backend last_login timestamps
   useEffect(() => {
@@ -438,6 +450,33 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
     }
   };
 
+  const handleSyncWorkspace = async () => {
+    if (!isAdmin || isSyncingWorkspace) return;
+    setIsSyncingWorkspace(true);
+    try {
+      const res = await apiClient.post<{
+        total?: number;
+        created?: number;
+        updated?: number;
+        deactivated?: number;
+      }>('/auth/sso/sync-identities', {});
+      if (!res.success) {
+        showToast(res.error || 'Gagal menyinkronkan identitas dari CTSO WorkSpace.', 'error');
+        return;
+      }
+      await refreshFromServer();
+      const c = res.data?.created || 0;
+      const u = res.data?.updated || 0;
+      const d = res.data?.deactivated || 0;
+      showToast(
+        `Sync WorkSpace selesai: ${c} dibuat, ${u} diperbarui, ${d} dinonaktifkan.`,
+        'success'
+      );
+    } finally {
+      setIsSyncingWorkspace(false);
+    }
+  };
+
   const handleDeleteAccount = () => {
     if (!selectedAccount) return;
     if (selectedAccount.email === 'admin@ctso.net') {
@@ -468,7 +507,19 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
         </div>
 
         {isAdmin && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {ssoEnabled && (
+              <button
+                type="button"
+                onClick={handleSyncWorkspace}
+                disabled={isSyncingWorkspace}
+                className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-transparent hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-gray-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+                title="Tarik data Orang & Akun terbaru dari CTSO WorkSpace"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-slate-500 dark:text-gray-400 ${isSyncingWorkspace ? 'animate-spin' : ''}`} />
+                <span>{isSyncingWorkspace ? 'Menyinkronkan...' : 'Sync WorkSpace'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleSyncEmployees}

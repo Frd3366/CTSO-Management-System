@@ -16,13 +16,15 @@ from ..security import (
     decode_token,
     oauth2_scheme,
     get_current_user,
-    require_admin
+    require_admin,
+    require_admin_or_spv
 )
 from ..sso_workspace import (
     WorkspaceSsoError,
     exchange_sso_code,
     verify_sso_grant,
     revoke_sso_grant,
+    pull_workspace_identities,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -111,8 +113,13 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
 
 
 def _map_workspace_role(ws_user: dict, sso_role: str, existing_role: Optional[str] = None) -> str:
-    if ws_user.get("isAdmin"):
+    ctso_role = (ws_user.get("ctsoRole") or "").strip().lower()
+    if ws_user.get("isAdmin") or ctso_role == "admin":
         return "Admin"
+    if ctso_role == "spv":
+        return "SPV"
+    if ctso_role == "staff":
+        return "SPV" if sso_role == "editor" else "Employee"
     if sso_role == "editor":
         if existing_role in ("Admin", "SPV"):
             return existing_role
@@ -120,55 +127,64 @@ def _map_workspace_role(ws_user: dict, sso_role: str, existing_role: Optional[st
     return "Employee"
 
 
-def _find_matching_employee(db: Session, ws_user: dict) -> Optional[EmployeeModel]:
-    ws_username = (ws_user.get("username") or "").strip().lower()
-    display_name = (ws_user.get("displayName") or "").strip()
-    ctso_name = (ws_user.get("ctsoName") or "").strip()
+def _norm_spaces(val: Optional[str]) -> str:
+    return " ".join((val or "").strip().split())
+
+
+def _extract_ws_identity_fields(ws_user: dict) -> dict:
     person = ws_user.get("person") or {}
-    full_name = (person.get("fullName") or "").strip()
-    nickname = (person.get("nickname") or "").strip()
-    nik = (person.get("nik") or "").strip()
+    return {
+        "username": (ws_user.get("username") or "").strip().lower(),
+        "display_name": _norm_spaces(ws_user.get("displayName")),
+        "ctso_name": _norm_spaces(ws_user.get("ctsoName") or person.get("ctsoName")),
+        "full_name": _norm_spaces(ws_user.get("fullName") or person.get("fullName")),
+        "nickname": _norm_spaces(person.get("nickname")),
+        "nik": (person.get("nik") or "").strip(),
+    }
 
-    if nik:
-        emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.employee_no)) == nik.lower()).first()
+
+def _find_matching_employee(db: Session, ws_user: dict) -> Optional[EmployeeModel]:
+    f = _extract_ws_identity_fields(ws_user)
+
+    if f["nik"]:
+        emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.employee_no)) == f["nik"].lower()).first()
         if emp:
             return emp
 
-    name_candidates = [c.lower() for c in (ctso_name, full_name, display_name) if c]
-    if name_candidates:
-        emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.name)).in_(name_candidates)).first()
+    # Prioritaskan nama lengkap (fullName) lebih dulu agar validasi nama akurat
+    for candidate in (f["full_name"], f["ctso_name"], f["display_name"]):
+        if not candidate:
+            continue
+        emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.name)) == candidate.lower()).first()
         if emp:
             return emp
 
-    nick_candidates = [c.lower() for c in (nickname, ctso_name, display_name) if c]
-    if nick_candidates:
-        emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.nickname)).in_(nick_candidates)).first()
+    for candidate in (f["nickname"], f["ctso_name"], f["display_name"]):
+        if not candidate:
+            continue
+        emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.nickname)) == candidate.lower()).first()
         if emp:
             return emp
 
-    if ws_username:
-        emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.email)) == ws_username).first()
+    if f["username"]:
+        emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.email)) == f["username"]).first()
         if emp:
             return emp
     return None
 
 
-def _resolve_or_provision_sso_user(db: Session, ws_user: dict, sso_role: str) -> UserModel:
-    ws_username = (ws_user.get("username") or "").strip().lower()
-    display_name = (ws_user.get("displayName") or "").strip()
-    ctso_name = (ws_user.get("ctsoName") or "").strip()
-    person = ws_user.get("person") or {}
-    full_name = (person.get("fullName") or "").strip()
-    nik = (person.get("nik") or "").strip()
-
+def _locate_user_and_emp(db: Session, ws_user: dict) -> tuple[Optional[UserModel], Optional[EmployeeModel], dict]:
+    f = _extract_ws_identity_fields(ws_user)
     emp = _find_matching_employee(db, ws_user)
 
     email_candidates = []
-    if ws_username:
-        email_candidates.append(ws_username)
-        if "@" not in ws_username:
-            email_candidates.append(f"{ws_username}@workspace.ctso")
-    if ws_username in ("admin", "administrator", "ctso-admin") and ws_user.get("isAdmin"):
+    if f["username"]:
+        email_candidates.append(f["username"])
+        if "@" not in f["username"]:
+            email_candidates.append(f"{f['username']}@workspace.ctso")
+    if f["username"] in ("admin", "administrator", "ctso-admin") and (
+        ws_user.get("isAdmin") or (ws_user.get("ctsoRole") or "").strip().lower() == "admin"
+    ):
         email_candidates.append("admin@ctso.net")
 
     user = None
@@ -183,22 +199,52 @@ def _resolve_or_provision_sso_user(db: Session, ws_user: dict, sso_role: str) ->
             user = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == emp.email.strip().lower()).first()
 
     if not user:
-        name_candidates = [c.lower() for c in (ctso_name, full_name) if c]
-        if name_candidates:
-            user = db.query(UserModel).filter(func.lower(func.trim(UserModel.name)).in_(name_candidates)).first()
+        for candidate in (f["full_name"], f["ctso_name"]):
+            if not candidate:
+                continue
+            user = db.query(UserModel).filter(func.lower(func.trim(UserModel.name)) == candidate.lower()).first()
+            if user:
+                break
 
+    return user, emp, f
+
+
+def _sync_single_sso_user(
+    db: Session,
+    ws_user: dict,
+    sso_role: str,
+    *,
+    is_allowed: bool = True,
+    touch_login: bool = False,
+    create_if_missing: bool = True,
+) -> tuple[Optional[UserModel], str]:
+    user, emp, f = _locate_user_and_emp(db, ws_user)
     target_role = _map_workspace_role(ws_user, sso_role, user.role if user else None)
-    preferred_name = ctso_name or full_name or display_name or ws_username or "User CTSO"
+    preferred_name = f["full_name"] or f["ctso_name"] or f["display_name"] or f["username"] or "User CTSO"
 
+    outcome = "unchanged"
     if user:
-        user.role = target_role
-        user.status = "active"
-        user.last_login = datetime.utcnow()
+        target_status = "active" if is_allowed else "inactive"
+        changed = False
+        if user.role != target_role:
+            user.role = target_role
+            changed = True
+        if (user.status or "active") != target_status:
+            user.status = target_status
+            changed = True
         if emp and not user.employee_id:
             user.employee_id = emp.employee_no
-    else:
-        chosen_email = ws_username if "@" in ws_username else f"{ws_username}@workspace.ctso"
-        if emp and emp.email and "@" not in ws_username:
+            changed = True
+        if preferred_name and user.email != "admin@ctso.net" and user.name != preferred_name:
+            user.name = preferred_name
+            changed = True
+        if touch_login:
+            user.last_login = datetime.utcnow()
+            changed = True
+        outcome = "deactivated" if not is_allowed else ("updated" if changed else "unchanged")
+    elif create_if_missing and is_allowed and f["username"]:
+        chosen_email = f["username"] if "@" in f["username"] else f"{f['username']}@workspace.ctso"
+        if emp and emp.email and "@" not in f["username"]:
             emp_email = emp.email.strip().lower()
             taken = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == emp_email).first()
             if not taken:
@@ -209,17 +255,62 @@ def _resolve_or_provision_sso_user(db: Session, ws_user: dict, sso_role: str) ->
             password_hash=get_password_hash(secrets.token_urlsafe(32)),
             role=target_role,
             status="active",
-            employee_id=emp.employee_no if emp else (nik or None),
-            last_login=datetime.utcnow(),
+            employee_id=emp.employee_no if emp else (f["nik"] or None),
+            last_login=datetime.utcnow() if touch_login else None,
         )
         db.add(user)
+        outcome = "created"
 
-    if emp and emp.role != target_role:
+    if emp and is_allowed and emp.role != target_role:
         emp.role = target_role
 
+    return user, outcome
+
+
+def _resolve_or_provision_sso_user(db: Session, ws_user: dict, sso_role: str) -> UserModel:
+    user, _ = _sync_single_sso_user(db, ws_user, sso_role, is_allowed=True, touch_login=True, create_if_missing=True)
     db.commit()
     db.refresh(user)
     return user
+
+
+def sync_workspace_identities(db: Session) -> dict:
+    """Pull /api/directory/identities (v5.2) and align CMS users/roles/status."""
+    data = pull_workspace_identities()
+    people = data.get("people") or []
+    counts = {"total": len(people), "created": 0, "updated": 0, "deactivated": 0, "unchanged": 0}
+
+    for p in people:
+        username = (p.get("username") or "").strip().lower()
+        if not username:
+            continue
+        role_key = (p.get("role") or "staff").strip().lower()
+        perm = (p.get("permission") or "read").strip().lower()
+        is_allowed = bool(p.get("active")) and bool(p.get("hasAccount")) and (role_key == "admin" or perm != "none")
+        ws_user = {
+            "username": username,
+            "fullName": p.get("fullName"),
+            "ctsoName": p.get("ctsoName"),
+            "displayName": p.get("fullName") or p.get("ctsoName") or username,
+            "ctsoRole": role_key,
+            "isAdmin": role_key == "admin",
+            "person": {
+                "fullName": p.get("fullName"),
+                "ctsoName": p.get("ctsoName"),
+            },
+        }
+        _, outcome = _sync_single_sso_user(
+            db,
+            ws_user,
+            perm,
+            is_allowed=is_allowed,
+            touch_login=False,
+            create_if_missing=is_allowed,
+        )
+        counts[outcome] = counts.get(outcome, 0) + 1
+
+    db.commit()
+    return counts
 
 
 @router.get("/sso/config")
@@ -332,6 +423,21 @@ def sso_logout(token: Optional[str] = Depends(oauth2_scheme)):
     if grant:
         revoke_sso_grant(grant)
     return {"ok": True}
+
+
+@router.post("/sso/sync-identities")
+def trigger_sso_identity_sync(
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(require_admin_or_spv),
+):
+    if not settings.sso_enabled:
+        raise HTTPException(status_code=503, detail="SSO CTSO WorkSpace belum dikonfigurasi di server.")
+    try:
+        counts = sync_workspace_identities(db)
+        return {"success": True, **counts}
+    except WorkspaceSsoError as e:
+        code_status = 401 if e.status_code == 401 else (503 if e.status_code >= 500 else 400)
+        raise HTTPException(status_code=code_status, detail=e.message)
 
 @router.get("/users")
 def get_users(db: Session = Depends(get_db), current_user: UserModel = Depends(get_current_user)):

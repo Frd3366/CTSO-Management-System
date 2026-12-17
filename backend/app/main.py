@@ -1,9 +1,15 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
+import logging
+import threading
+import time
 from .config import settings
 from .routers import auth, api_router
-from .database import engine, Base
+from .database import engine, Base, SessionLocal
+from .sso_workspace import publish_workspace_release
+
+logger = logging.getLogger("cms.main")
 
 # Auto create tables if not present (safe for multi-worker startup)
 try:
@@ -61,11 +67,55 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(api_router.public_router, prefix="/api")
 app.include_router(api_router.router, prefix="/api")
 
+@app.on_event("startup")
+def start_workspace_sync_worker():
+    if not settings.sso_enabled:
+        return
+
+    def _run():
+        time.sleep(3)
+        published = False
+        while True:
+            try:
+                with engine.connect() as conn:
+                    # Advisory lock prevents duplicate sync/publish across multiple uvicorn workers
+                    acquired = conn.execute(text("SELECT pg_try_advisory_lock(5202026)")).scalar()
+                    if not acquired:
+                        return
+                    if not published:
+                        published = publish_workspace_release(
+                            app.version,
+                            "Integrasi SSO & Sinkron Identitas WorkSpace",
+                            [
+                                "Login with CTSO WorkSpace (v5.1+ grant & v5.2 ctsoRole Staff/SPV/Admin)",
+                                "Sinkronisasi identitas & status aktif dari CTSO WorkSpace",
+                                "Sign out di WorkSpace otomatis mengeluarkan sesi CMS",
+                            ],
+                        )
+                    while True:
+                        conn.execute(text("SELECT 1"))
+                        db = SessionLocal()
+                        try:
+                            auth.sync_workspace_identities(db)
+                        except Exception as e:
+                            logger.warning("[workspace-sync] %s", e)
+                        finally:
+                            db.close()
+                        time.sleep(600)
+            except Exception as e:
+                logger.warning("[workspace-sync] reconnecting after error: %s", e)
+                time.sleep(60)
+
+    threading.Thread(target=_run, name="workspace-sync", daemon=True).start()
+
+
 @app.get("/api/health")
 def health_check():
     return {
+        "ok": True,
         "status": "healthy",
         "service": settings.PROJECT_NAME,
+        "version": app.version,
         "database": "connected"
     }
 
