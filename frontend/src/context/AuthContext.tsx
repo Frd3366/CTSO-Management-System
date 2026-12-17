@@ -14,10 +14,17 @@ import {
   AnnouncementItem,
   SpvPermissionConfig,
   EmployeePermissionConfig,
+  PageAccessLevel,
+  RolePagePermissions,
+  RoleAccessMatrix,
   Team,
   LocationItem,
   WorkLocation
 } from '../types';
+import {
+  DEFAULT_ROLE_ACCESS_MATRIX,
+  mergeRoleAccessMatrix
+} from '../data/pagePermissions';
 import {
   INITIAL_USERS,
   INITIAL_EMPLOYEES,
@@ -57,6 +64,8 @@ interface AuthContextType {
   locations: LocationItem[];
   spvPermissions: SpvPermissionConfig;
   employeePermissions: EmployeePermissionConfig;
+  roleAccessMatrix: RoleAccessMatrix;
+  getPageAccess: (pageKey: string) => PageAccessLevel;
 
   // Single Source of Truth Roster
   schedules: ScheduleAssignment[];
@@ -127,6 +136,7 @@ interface AuthContextType {
   deleteAnnouncement: (id: string) => void;
   updateSpvPermissions: (perms: Partial<SpvPermissionConfig>) => void;
   updateEmployeePermissions: (perms: Partial<EmployeePermissionConfig>) => void;
+  updateRoleAccessMatrix: (role: 'Employee' | 'SPV', perms: RolePagePermissions) => void;
 
   // Central Database Sync
   syncToServer: () => Promise<{ success: boolean; message: string }>;
@@ -338,6 +348,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [employeePermissions, setEmployeePermissions] = useState<EmployeePermissionConfig>(() =>
     loadState<EmployeePermissionConfig>('employee_permissions', INITIAL_EMPLOYEE_PERMISSION)
   );
+  const [roleAccessMatrix, setRoleAccessMatrix] = useState<RoleAccessMatrix>(() =>
+    mergeRoleAccessMatrix(loadState<Partial<RoleAccessMatrix>>('role_access_matrix', DEFAULT_ROLE_ACCESS_MATRIX))
+  );
 
   const [schedules, setSchedules] = useState<ScheduleAssignment[]>(() => {
     const loaded = loadState<ScheduleAssignment[]>('schedules', INITIAL_SCHEDULES);
@@ -404,6 +417,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => saveState('notifications', notifications), [notifications]);
   useEffect(() => saveState('announcements', announcements), [announcements]);
   useEffect(() => saveState('spv_permissions', spvPermissions), [spvPermissions]);
+  useEffect(() => saveState('employee_permissions', employeePermissions), [employeePermissions]);
+  useEffect(() => saveState('role_access_matrix', roleAccessMatrix), [roleAccessMatrix]);
 
   // Auto-purge orphaned schedule assignments (assignments belonging to deleted or non-existent employees)
   useEffect(() => {
@@ -3893,6 +3908,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [addActivityLog]
   );
 
+  const updateRoleAccessMatrix = useCallback(
+    (role: 'Employee' | 'SPV', perms: RolePagePermissions) => {
+      setRoleAccessMatrix((prev) =>
+        mergeRoleAccessMatrix({
+          ...prev,
+          [role]: { ...prev[role], ...perms },
+        })
+      );
+      addActivityLog(
+        'UPDATE_PERMISSIONS',
+        'permission',
+        `Memperbarui hak akses halaman untuk role ${role === 'Employee' ? 'Employee (Staff)' : 'Supervisor (SPV)'}`
+      );
+    },
+    [addActivityLog]
+  );
+
+  const getPageAccess = useCallback(
+    (pageKey: string): PageAccessLevel => {
+      const role = currentUser?.role;
+      if (!role || role === 'Admin' || (role as string) === 'Administrator') return 'edit';
+      if (role === 'SPV') return roleAccessMatrix.SPV[pageKey] || 'no_access';
+      return roleAccessMatrix.Employee[pageKey] || 'no_access';
+    },
+    [currentUser?.role, roleAccessMatrix]
+  );
+
   // Unified Single-Source-of-Truth Employee ID across all pages (Employees <-> User Accounts <-> Schedules <-> Session)
   const resolvedEmployees = useMemo(() => {
     return dedupeEmployees(employees);
@@ -4008,6 +4050,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         locations,
         spvPermissions,
         employeePermissions,
+        roleAccessMatrix,
+        getPageAccess,
         schedules: resolvedSchedules,
         scheduleHistories,
         activityLogs,
@@ -4054,6 +4098,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         deleteAnnouncement,
         updateSpvPermissions,
         updateEmployeePermissions,
+        updateRoleAccessMatrix,
         users: resolvedUsers,
         addUser,
         updateUser,

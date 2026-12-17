@@ -1,0 +1,130 @@
+export interface ReleaseChange {
+  type: 'feat' | 'improve' | 'fix';
+  text: string;
+}
+
+export interface ReleaseEntry {
+  version: string;
+  date: string;
+  title: string;
+  changes: ReleaseChange[];
+}
+
+export const APP_VERSION = 'v1.6.0';
+
+export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.6.0',
+    date: '17 Des 2026',
+    title: 'Role & Permission Matrix, Seri Versi & Modal Login',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Redesign Role & Permissions dengan kontrol akses per halaman (No Access, View, Edit) dan urutan role Employee (Staff), Supervisor (SPV), Administrator.',
+      },
+      {
+        type: 'feat',
+        text: 'Penambahan seri versi aplikasi dan halaman What\'s New untuk memantau riwayat pembaruan sistem.',
+      },
+      {
+        type: 'improve',
+        text: 'Menghapus halaman Login terpisah dan gambar background; tombol Masuk di Live Workspace kini membuka modal form Login & Daftar Akun secara langsung.',
+      },
+    ],
+  },
+  {
+    version: 'v1.5.0',
+    date: '17 Des 2026',
+    title: 'Registrasi Lengkap, Urutan Dashboard & Popup Hari Penting',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Form registrasi akun kini mencakup ID Employee, Nama Panggilan, Gender, dan Agama dengan default Level Training dan Role Employee.',
+      },
+      {
+        type: 'feat',
+        text: 'Employee dapat mengklik tanggal Hari Besar dan Hari Penting di Schedule, Jobdesk, dan Agents untuk melihat catatan detail.',
+      },
+      {
+        type: 'improve',
+        text: 'Pengurutan otomatis Jobdesk Allocation Today & Distribusi Shift di Dashboard (Pagi 7 → Pagi 8 → Siang → Sore → Malam → Ijin → Sakit → Cuti → OFF) serta urutan abjad pada User & Role Accounts.',
+      },
+      {
+        type: 'improve',
+        text: 'Halaman utama diarahkan langsung ke Dashboard; notifikasi toast kini selalu tampil di atas modal tanpa badge status/CTSO Hub.',
+      },
+    ],
+  },
+  {
+    version: 'v1.4.0',
+    date: '16 Des 2026',
+    title: 'Sinkronisasi Hapus Akun, Hari Besar vs Hari Penting & Kunci Profil',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Aturan hapus dua arah: menghapus data Employee otomatis menghapus User Account terkait, begitu pula sebaliknya.',
+      },
+      {
+        type: 'feat',
+        text: 'Pemisahan penanda Hari Besar (Day Off) dan Hari Penting di Schedule serta tampilannya di My Status, Jobdesk, dan Agents.',
+      },
+      {
+        type: 'improve',
+        text: 'Menghapus kolom Nomor Telepon dari seluruh sistem dan mengunci pengeditan profil mandiri agar hanya dapat diubah Admin di menu Employees.',
+      },
+    ],
+  },
+  {
+    version: 'v1.3.0',
+    date: '15 Des 2026',
+    title: 'Need Review Requests, Paginasi & Activity Log Agents',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Menambahkan aksi Need Review (Cancel Approve) untuk mengembalikan status request/cuti ke Pending sekaligus rollback jadwal terkait.',
+      },
+      {
+        type: 'improve',
+        text: 'Item Pending pada Requests & Leaves dipin ke bagian atas dengan paginasi 50 baris per halaman.',
+      },
+      {
+        type: 'improve',
+        text: 'Pencatatan log untuk perubahan Agent dan penyeragaman format waktu Activity Log menjadi YYYY-MM-DD, HH:mm:ss (WITA).',
+      },
+    ],
+  },
+  {
+    version: 'v1.2.0',
+    date: '14 Des 2026',
+    title: 'Live Workspace Real-Time, Peringatan Jumat & Ubah Sandi Mandiri',
+    changes: [
+      {
+        type: 'fix',
+        text: 'Live Workspace publik kini memuat data roster asli dari database tanpa fallback data dummy.',
+      },
+      {
+        type: 'fix',
+        text: 'Perbaikan fitur ganti kata sandi mandiri di halaman Account Profile agar tersimpan langsung ke backend.',
+      },
+      {
+        type: 'improve',
+        text: 'Pembaruan format Peringatan Hari Jumat shift Siang (Midday) dan penggunaan warna master shift asli di seluruh tampilan.',
+      },
+    ],
+  },
+  {
+    version: 'v1.1.0',
+    date: '13 Des 2026',
+    title: 'GX CPE Design System & Badge Notifikasi Sidebar',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Penerapan tema GX CPE (Light & Dark Mode) dengan bubble badge notifikasi per menu di Sidebar.',
+      },
+      {
+        type: 'feat',
+        text: 'Pembukaan izin Cancel & Delete mandiri untuk Employee pada halaman Requests & Leaves.',
+      },
+    ],
+  },
+];

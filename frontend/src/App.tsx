@@ -32,6 +32,7 @@ const Logging = lazyNamed(() => import('./pages/Logging'), 'Logging');
 const Reports = lazyNamed(() => import('./pages/Reports'), 'Reports');
 const Analytics = lazyNamed(() => import('./pages/Analytics'), 'Analytics');
 const SettingsProfile = lazyNamed(() => import('./pages/SettingsProfile'), 'SettingsProfile');
+const WhatsNew = lazyNamed(() => import('./pages/WhatsNew'), 'WhatsNew');
 
 const PageLoader: React.FC = () => (
   <div className="min-h-[50vh] flex items-center justify-center">
@@ -42,13 +43,21 @@ const PageLoader: React.FC = () => (
   </div>
 );
 
-const ProtectedRoute: React.FC<{ children: React.ReactNode; allowedRoles?: ('Admin' | 'SPV' | 'Employee')[] }> = ({
-  children,
-  allowedRoles
-}) => {
-  const { isAuthenticated, currentUser } = useAuth();
+const ProtectedRoute: React.FC<{
+  children: React.ReactNode;
+  allowedRoles?: ('Admin' | 'SPV' | 'Employee')[];
+  pageKey?: string;
+}> = ({ children, allowedRoles, pageKey }) => {
+  const { isAuthenticated, currentUser, getPageAccess } = useAuth();
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (pageKey) {
+    if (getPageAccess(pageKey) === 'no_access') {
+      return <Navigate to="/dashboard" replace />;
+    }
+    return <>{children}</>;
   }
 
   // Role gate checking
@@ -89,24 +98,23 @@ export const App: React.FC = () => {
                   }
                 >
                   <Route path="dashboard" element={<Dashboard />} />
-                  <Route path="my-status" element={<MyStatus />} />
-                  <Route path="schedule" element={<ShiftSchedule />} />
-                  <Route path="jobdesk" element={<JobdeskView />} />
-                  <Route path="agents" element={<AgentDashboard />} />
+                  <Route path="my-status" element={<ProtectedRoute pageKey="my-status"><MyStatus /></ProtectedRoute>} />
+                  <Route path="schedule" element={<ProtectedRoute pageKey="schedule"><ShiftSchedule /></ProtectedRoute>} />
+                  <Route path="jobdesk" element={<ProtectedRoute pageKey="jobdesk"><JobdeskView /></ProtectedRoute>} />
+                  <Route path="agents" element={<ProtectedRoute pageKey="agents"><AgentDashboard /></ProtectedRoute>} />
                   
                   {/* Unified Requests & Leaves page (English title, combined workflow) */}
-                  <Route path="requests" element={<RequestsAndLeaves />} />
+                  <Route path="requests" element={<ProtectedRoute pageKey="requests"><RequestsAndLeaves /></ProtectedRoute>} />
                   <Route path="management/requests" element={<Navigate to="/requests" replace />} />
                   <Route path="management/leave" element={<Navigate to="/requests" replace />} />
 
-                  {/* Management & Master Data with Role Gating */}
-                  <Route path="management/employees" element={<EmployeeManagement />} />
+                  {/* Management & Master Data driven by Role Access Matrix */}
+                  <Route path="management/employees" element={<ProtectedRoute pageKey="employees"><EmployeeManagement /></ProtectedRoute>} />
                   
-                  {/* Restricted for Employee: User & Role Accounts, Logging */}
                   <Route
                     path="management/users"
                     element={
-                      <ProtectedRoute allowedRoles={['Admin']}>
+                      <ProtectedRoute pageKey="users">
                         <UserRoleAccounts />
                       </ProtectedRoute>
                     }
@@ -114,7 +122,7 @@ export const App: React.FC = () => {
                   <Route
                     path="management/shift-master"
                     element={
-                      <ProtectedRoute allowedRoles={['Admin', 'SPV']}>
+                      <ProtectedRoute pageKey="shift-master">
                         <ScheduleJobdeskMaster />
                       </ProtectedRoute>
                     }
@@ -122,7 +130,7 @@ export const App: React.FC = () => {
                   <Route
                     path="management/jobdesk-master"
                     element={
-                      <ProtectedRoute allowedRoles={['Admin', 'SPV']}>
+                      <ProtectedRoute pageKey="shift-master">
                         <Navigate to="/management/shift-master?tab=jobdesk-master" replace />
                       </ProtectedRoute>
                     }
@@ -130,7 +138,7 @@ export const App: React.FC = () => {
                   <Route
                     path="management/permissions"
                     element={
-                      <ProtectedRoute allowedRoles={['Admin']}>
+                      <ProtectedRoute pageKey="users">
                         <Navigate to="/management/users?tab=permissions" replace />
                       </ProtectedRoute>
                     }
@@ -138,7 +146,7 @@ export const App: React.FC = () => {
                   <Route
                     path="management/announcements"
                     element={
-                      <ProtectedRoute allowedRoles={['Admin', 'SPV']}>
+                      <ProtectedRoute pageKey="announcements">
                         <AnnouncementManagement />
                       </ProtectedRoute>
                     }
@@ -146,7 +154,7 @@ export const App: React.FC = () => {
                   <Route
                     path="management/logging"
                     element={
-                      <ProtectedRoute allowedRoles={['Admin', 'SPV']}>
+                      <ProtectedRoute pageKey="logging">
                         <Logging />
                       </ProtectedRoute>
                     }
@@ -154,7 +162,7 @@ export const App: React.FC = () => {
                   <Route
                     path="management/activity-logs"
                     element={
-                      <ProtectedRoute allowedRoles={['Admin', 'SPV']}>
+                      <ProtectedRoute pageKey="logging">
                         <Navigate to="/management/logging?tab=activity-logs" replace />
                       </ProtectedRoute>
                     }
@@ -162,17 +170,17 @@ export const App: React.FC = () => {
                   <Route
                     path="management/schedule-history"
                     element={
-                      <ProtectedRoute allowedRoles={['Admin', 'SPV']}>
+                      <ProtectedRoute pageKey="logging">
                         <Navigate to="/management/logging?tab=schedule-history" replace />
                       </ProtectedRoute>
                     }
                   />
 
-                  {/* Reports, Analytics & Profile */}
+                  {/* Reports, Analytics, Profile & What's New */}
                   <Route
                     path="analytics"
                     element={
-                      <ProtectedRoute allowedRoles={['Admin', 'SPV']}>
+                      <ProtectedRoute pageKey="analytics">
                         <Analytics />
                       </ProtectedRoute>
                     }
@@ -180,12 +188,13 @@ export const App: React.FC = () => {
                   <Route
                     path="reports"
                     element={
-                      <ProtectedRoute allowedRoles={['Admin', 'SPV']}>
+                      <ProtectedRoute pageKey="reports">
                         <Reports />
                       </ProtectedRoute>
                     }
                   />
-                  <Route path="settings/profile" element={<SettingsProfile />} />
+                  <Route path="settings/profile" element={<ProtectedRoute pageKey="profile"><SettingsProfile /></ProtectedRoute>} />
+                  <Route path="whats-new" element={<WhatsNew />} />
                 </Route>
 
                 {/* Catch all */}

@@ -278,6 +278,15 @@ export interface EmployeePermissionConfig {
   canDownloadSchedule: boolean;
 }
 
+// Per-Page Role Access Matrix
+export type PageAccessLevel = 'no_access' | 'view' | 'edit';
+export type RolePagePermissions = Record<string, PageAccessLevel>;
+export interface RoleAccessMatrix {
+  Employee: RolePagePermissions;
+  SPV: RolePagePermissions;
+  Admin: RolePagePermissions;
+}
+
 // Toast System (PRD Section 10.1)
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 

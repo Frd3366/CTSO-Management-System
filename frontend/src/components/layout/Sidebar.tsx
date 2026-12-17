@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useTheme } from '../../context/ThemeContext';
 import { GlobalSearchModal } from './GlobalSearchModal';
+import { APP_VERSION } from '../../data/changelog';
 import cmsLogo from '../../assets/cms-logo.jpeg';
 import {
   LayoutDashboard,
@@ -29,7 +30,8 @@ import {
   ChevronsRight,
   BarChart3,
   Tag,
-  UserCheck
+  UserCheck,
+  Gift
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -49,7 +51,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     leaves,
     users,
     logout,
-    employees
+    employees,
+    getPageAccess
   } = useAuth();
   const { showToast } = useToast();
   const { theme, toggleTheme } = useTheme();
@@ -74,6 +77,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [isManagementExpanded, setIsManagementExpanded] = useState(true);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [hasUnseenVersion, setHasUnseenVersion] = useState<boolean>(() => {
+    return localStorage.getItem('cms_last_seen_version') !== APP_VERSION;
+  });
+
+  useEffect(() => {
+    const syncSeen = () => {
+      setHasUnseenVersion(localStorage.getItem('cms_last_seen_version') !== APP_VERSION);
+    };
+    window.addEventListener('cms_version_seen', syncSeen);
+    return () => window.removeEventListener('cms_version_seen', syncSeen);
+  }, []);
 
   const profileRef = useRef<HTMLDivElement>(null);
 
@@ -267,19 +281,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const allManagementItems = [
-    { label: 'Announcements', path: '/management/announcements', icon: Megaphone, roles: ['Admin', 'SPV'] },
-    { label: 'Schedule & Jobdesk Master', path: '/management/shift-master', icon: Clock, roles: ['Admin', 'SPV'] },
-    { label: 'Employees', path: '/management/employees', icon: Users, roles: ['Admin', 'SPV'] },
-    { label: 'User & Role Accounts', path: '/management/users', icon: UserCog, roles: ['Admin'] },
-    { label: 'Logging', path: '/management/logging', icon: History, roles: ['Admin', 'SPV'] },
+    { key: 'announcements', label: 'Announcements', path: '/management/announcements', icon: Megaphone },
+    { key: 'shift-master', label: 'Schedule & Jobdesk Master', path: '/management/shift-master', icon: Clock },
+    { key: 'employees', label: 'Employees', path: '/management/employees', icon: Users },
+    { key: 'users', label: 'User & Role Accounts', path: '/management/users', icon: UserCog },
+    { key: 'logging', label: 'Logging', path: '/management/logging', icon: History },
   ];
 
-  const visibleManagementItems = allManagementItems.filter((item) =>
-    currentUser?.role ? item.roles.includes(currentUser.role) : false
+  const visibleManagementItems = allManagementItems.filter(
+    (item) => getPageAccess(item.key) !== 'no_access'
   );
 
-  const showReports = currentUser?.role === 'Admin' || currentUser?.role === 'SPV';
-  const showAnalytics = currentUser?.role === 'Admin' || currentUser?.role === 'SPV';
+  const showMyStatus = getPageAccess('my-status') !== 'no_access';
+  const showSchedule = getPageAccess('schedule') !== 'no_access';
+  const showJobdesk = getPageAccess('jobdesk') !== 'no_access';
+  const showAgents = getPageAccess('agents') !== 'no_access';
+  const showRequests = getPageAccess('requests') !== 'no_access';
+  const showReports = getPageAccess('reports') !== 'no_access';
+  const showAnalytics = getPageAccess('analytics') !== 'no_access';
   const showManagement = visibleManagementItems.length > 0;
 
   return (
@@ -355,33 +374,43 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {!isCollapsed && <span>Dashboard</span>}
             </NavLink>
 
-            <NavLink to="/my-status" aria-label="My Status" className={() => navItemClass('/my-status')} title={isCollapsed ? 'My Status' : undefined}>
-              <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {!isCollapsed && <span>My Status</span>}
-            </NavLink>
+            {showMyStatus && (
+              <NavLink to="/my-status" aria-label="My Status" className={() => navItemClass('/my-status')} title={isCollapsed ? 'My Status' : undefined}>
+                <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {!isCollapsed && <span>My Status</span>}
+              </NavLink>
+            )}
 
-            <NavLink to="/schedule" aria-label="Schedule" className={() => navItemClass('/schedule')} title={isCollapsed ? 'Schedule' : undefined}>
-              <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {!isCollapsed && <span>Schedule</span>}
-              {renderMenuBadge(menuBadgeCounts['/schedule'])}
-            </NavLink>
+            {showSchedule && (
+              <NavLink to="/schedule" aria-label="Schedule" className={() => navItemClass('/schedule')} title={isCollapsed ? 'Schedule' : undefined}>
+                <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {!isCollapsed && <span>Schedule</span>}
+                {renderMenuBadge(menuBadgeCounts['/schedule'])}
+              </NavLink>
+            )}
 
-            <NavLink to="/jobdesk" aria-label="Jobdesk" className={() => navItemClass('/jobdesk')} title={isCollapsed ? 'Jobdesk' : undefined}>
-              <Layers className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {!isCollapsed && <span>Jobdesk</span>}
-              {renderMenuBadge(menuBadgeCounts['/jobdesk'])}
-            </NavLink>
+            {showJobdesk && (
+              <NavLink to="/jobdesk" aria-label="Jobdesk" className={() => navItemClass('/jobdesk')} title={isCollapsed ? 'Jobdesk' : undefined}>
+                <Layers className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {!isCollapsed && <span>Jobdesk</span>}
+                {renderMenuBadge(menuBadgeCounts['/jobdesk'])}
+              </NavLink>
+            )}
 
-            <NavLink to="/agents" aria-label="Agents" className={() => navItemClass('/agents')} title={isCollapsed ? 'Agents' : undefined}>
-              <Tag className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {!isCollapsed && <span>Agents</span>}
-            </NavLink>
+            {showAgents && (
+              <NavLink to="/agents" aria-label="Agents" className={() => navItemClass('/agents')} title={isCollapsed ? 'Agents' : undefined}>
+                <Tag className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {!isCollapsed && <span>Agents</span>}
+              </NavLink>
+            )}
 
-            <NavLink to="/requests" aria-label="Requests & Leaves" className={() => navItemClass('/requests')} title={isCollapsed ? 'Requests & Leaves' : undefined}>
-              <ArrowLeftRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {!isCollapsed && <span>Requests & Leaves</span>}
-              {renderMenuBadge(menuBadgeCounts['/requests'])}
-            </NavLink>
+            {showRequests && (
+              <NavLink to="/requests" aria-label="Requests & Leaves" className={() => navItemClass('/requests')} title={isCollapsed ? 'Requests & Leaves' : undefined}>
+                <ArrowLeftRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {!isCollapsed && <span>Requests & Leaves</span>}
+                {renderMenuBadge(menuBadgeCounts['/requests'])}
+              </NavLink>
+            )}
 
             {showAnalytics && (
               <NavLink to="/analytics" aria-label="Analytics" className={() => navItemClass('/analytics')} title={isCollapsed ? 'Analytics' : undefined}>
@@ -469,6 +498,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               {theme === 'dark' ? <Sun className="w-4 h-4 text-[#F9C900]" aria-hidden="true" /> : <Moon className="w-4 h-4 text-zinc-300" aria-hidden="true" />}
             </button>
+
+            <NavLink
+              to="/whats-new"
+              aria-label={`What's New ${APP_VERSION}`}
+              title={`What's New (${APP_VERSION})`}
+              className="relative p-2.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center"
+            >
+              {({ isActive }) => (
+                <>
+                  <Gift className="w-4 h-4" aria-hidden="true" />
+                  {hasUnseenVersion && !isActive && (
+                    <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-zinc-300" aria-hidden="true" />
+                  )}
+                </>
+              )}
+            </NavLink>
 
             <button
               type="button"
