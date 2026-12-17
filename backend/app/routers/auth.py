@@ -2,16 +2,27 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from datetime import datetime
+from typing import Optional
+import secrets
 import uuid
+from ..config import settings
 from ..database import get_db
 from ..models import UserModel, EmployeeModel
-from ..schemas import LoginRequest, TokenResponse, UserCreate, UserUpdate, PasswordUpdate
+from ..schemas import LoginRequest, SsoCallbackRequest, TokenResponse, UserCreate, UserUpdate, PasswordUpdate
 from ..security import (
     verify_password,
     get_password_hash,
     create_access_token,
+    decode_token,
+    oauth2_scheme,
     get_current_user,
     require_admin
+)
+from ..sso_workspace import (
+    WorkspaceSsoError,
+    exchange_sso_code,
+    verify_sso_grant,
+    revoke_sso_grant,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -97,6 +108,230 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
             "lastLogin": user.last_login.isoformat() + "Z" if user.last_login else None
         }
     }
+
+
+def _map_workspace_role(ws_user: dict, sso_role: str, existing_role: Optional[str] = None) -> str:
+    if ws_user.get("isAdmin"):
+        return "Admin"
+    if sso_role == "editor":
+        if existing_role in ("Admin", "SPV"):
+            return existing_role
+        return "SPV"
+    return "Employee"
+
+
+def _find_matching_employee(db: Session, ws_user: dict) -> Optional[EmployeeModel]:
+    ws_username = (ws_user.get("username") or "").strip().lower()
+    display_name = (ws_user.get("displayName") or "").strip()
+    ctso_name = (ws_user.get("ctsoName") or "").strip()
+    person = ws_user.get("person") or {}
+    full_name = (person.get("fullName") or "").strip()
+    nickname = (person.get("nickname") or "").strip()
+    nik = (person.get("nik") or "").strip()
+
+    if nik:
+        emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.employee_no)) == nik.lower()).first()
+        if emp:
+            return emp
+
+    name_candidates = [c.lower() for c in (ctso_name, full_name, display_name) if c]
+    if name_candidates:
+        emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.name)).in_(name_candidates)).first()
+        if emp:
+            return emp
+
+    nick_candidates = [c.lower() for c in (nickname, ctso_name, display_name) if c]
+    if nick_candidates:
+        emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.nickname)).in_(nick_candidates)).first()
+        if emp:
+            return emp
+
+    if ws_username:
+        emp = db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.email)) == ws_username).first()
+        if emp:
+            return emp
+    return None
+
+
+def _resolve_or_provision_sso_user(db: Session, ws_user: dict, sso_role: str) -> UserModel:
+    ws_username = (ws_user.get("username") or "").strip().lower()
+    display_name = (ws_user.get("displayName") or "").strip()
+    ctso_name = (ws_user.get("ctsoName") or "").strip()
+    person = ws_user.get("person") or {}
+    full_name = (person.get("fullName") or "").strip()
+    nik = (person.get("nik") or "").strip()
+
+    emp = _find_matching_employee(db, ws_user)
+
+    email_candidates = []
+    if ws_username:
+        email_candidates.append(ws_username)
+        if "@" not in ws_username:
+            email_candidates.append(f"{ws_username}@workspace.ctso")
+    if ws_username in ("admin", "administrator", "ctso-admin") and ws_user.get("isAdmin"):
+        email_candidates.append("admin@ctso.net")
+
+    user = None
+    if email_candidates:
+        user = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)).in_(email_candidates)).first()
+
+    if not user and emp:
+        user = db.query(UserModel).filter(
+            (UserModel.employee_id == emp.employee_no) | (UserModel.employee_id == emp.id)
+        ).first()
+        if not user and emp.email:
+            user = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == emp.email.strip().lower()).first()
+
+    if not user:
+        name_candidates = [c.lower() for c in (ctso_name, full_name) if c]
+        if name_candidates:
+            user = db.query(UserModel).filter(func.lower(func.trim(UserModel.name)).in_(name_candidates)).first()
+
+    target_role = _map_workspace_role(ws_user, sso_role, user.role if user else None)
+    preferred_name = ctso_name or full_name or display_name or ws_username or "User CTSO"
+
+    if user:
+        user.role = target_role
+        user.status = "active"
+        user.last_login = datetime.utcnow()
+        if emp and not user.employee_id:
+            user.employee_id = emp.employee_no
+    else:
+        chosen_email = ws_username if "@" in ws_username else f"{ws_username}@workspace.ctso"
+        if emp and emp.email and "@" not in ws_username:
+            emp_email = emp.email.strip().lower()
+            taken = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == emp_email).first()
+            if not taken:
+                chosen_email = emp_email
+        user = UserModel(
+            email=chosen_email,
+            name=preferred_name,
+            password_hash=get_password_hash(secrets.token_urlsafe(32)),
+            role=target_role,
+            status="active",
+            employee_id=emp.employee_no if emp else (nik or None),
+            last_login=datetime.utcnow(),
+        )
+        db.add(user)
+
+    if emp and emp.role != target_role:
+        emp.role = target_role
+
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.get("/sso/config")
+def get_sso_config():
+    public_base = settings.WORKSPACE_PUBLIC_URL.strip().rstrip("/")
+    return {
+        "enabled": settings.sso_enabled,
+        "app": settings.SSO_APP,
+        "authorizeUrl": f"{public_base}/sso/authorize?app={settings.SSO_APP}",
+    }
+
+
+@router.post("/sso/callback")
+def sso_callback(req: SsoCallbackRequest, db: Session = Depends(get_db)):
+    if not settings.sso_enabled:
+        raise HTTPException(status_code=503, detail="SSO CTSO WorkSpace belum dikonfigurasi di server.")
+    code = (req.code or "").strip()
+    if not code:
+        raise HTTPException(status_code=400, detail="Kode login SSO tidak ditemukan.")
+
+    try:
+        data = exchange_sso_code(code)
+    except WorkspaceSsoError as e:
+        code_status = 401 if e.status_code == 401 else (503 if e.status_code >= 500 else 400)
+        raise HTTPException(status_code=code_status, detail=e.message)
+
+    ws_user = data.get("user") or {}
+    sso_role = data.get("role") or (ws_user.get("apps") or {}).get(settings.SSO_APP) or "none"
+    if sso_role == "none" and not ws_user.get("isAdmin"):
+        raise HTTPException(status_code=403, detail="Akun Anda belum memiliki akses ke aplikasi CMS di CTSO WorkSpace.")
+
+    grant = data.get("grant")
+    if not grant:
+        raise HTTPException(status_code=502, detail="Respons grant SSO dari CTSO WorkSpace tidak valid.")
+
+    user = _resolve_or_provision_sso_user(db, ws_user, sso_role)
+    token = create_access_token({
+        "sub": user.id,
+        "email": user.email,
+        "role": user.role,
+        "name": user.name,
+        "sso_grant": grant,
+    })
+
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "sso": True,
+        "user": {
+            "id": user.id,
+            "email": user.email,
+            "name": user.name,
+            "role": user.role,
+            "status": user.status or "active",
+            "employeeId": user.employee_id,
+            "lastLogin": user.last_login.isoformat() + "Z" if user.last_login else None,
+            "ctsoName": ws_user.get("ctsoName"),
+        },
+    }
+
+
+@router.post("/sso/verify")
+def sso_verify(
+    token: Optional[str] = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user),
+):
+    payload = decode_token(token) if token else None
+    grant = (payload or {}).get("sso_grant")
+    if not grant:
+        return {"ok": True, "sso": False, "role": current_user.role}
+
+    try:
+        data = verify_sso_grant(grant)
+    except WorkspaceSsoError as e:
+        if e.status_code in (401, 403) or e.ended:
+            raise HTTPException(status_code=401, detail="Sesi CTSO WorkSpace telah berakhir.", headers={"WWW-Authenticate": "Bearer"})
+        return {"ok": True, "sso": True, "degraded": True, "role": current_user.role}
+
+    ws_user = data.get("user") or {}
+    sso_role = data.get("role") or (ws_user.get("apps") or {}).get(settings.SSO_APP) or "none"
+    if sso_role == "none" and not ws_user.get("isAdmin"):
+        raise HTTPException(status_code=401, detail="Akses CMS di CTSO WorkSpace dicabut.", headers={"WWW-Authenticate": "Bearer"})
+
+    next_role = _map_workspace_role(ws_user, sso_role, current_user.role)
+    if current_user.role != next_role:
+        current_user.role = next_role
+        db.commit()
+        db.refresh(current_user)
+
+    return {
+        "ok": True,
+        "sso": True,
+        "role": current_user.role,
+        "user": {
+            "id": current_user.id,
+            "email": current_user.email,
+            "name": current_user.name,
+            "role": current_user.role,
+            "status": current_user.status or "active",
+            "employeeId": current_user.employee_id,
+        },
+    }
+
+
+@router.post("/sso/logout")
+def sso_logout(token: Optional[str] = Depends(oauth2_scheme)):
+    payload = decode_token(token) if token else None
+    grant = (payload or {}).get("sso_grant")
+    if grant:
+        revoke_sso_grant(grant)
+    return {"ok": True}
 
 @router.get("/users")
 def get_users(db: Session = Depends(get_db), current_user: UserModel = Depends(get_current_user)):
@@ -355,7 +590,7 @@ def update_user_by_admin(
 def update_own_profile(
     payload: dict,
     db: Session = Depends(get_db),
-    current_user: UserModel = Depends(get_current_user)
+    current_user: UserModel = Depends(require_admin)
 ):
     new_name = (payload.get("name") or "").strip()
     new_email = (payload.get("email") or "").strip().lower()

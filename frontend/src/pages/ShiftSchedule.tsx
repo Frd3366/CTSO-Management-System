@@ -11,9 +11,17 @@ import {
 } from '../components/requests/ScheduleApprovalPreview';
 import { getGoogleSheetsConfig, GoogleSheetsBackupConfig } from '../utils/googleSheetsBackup';
 import { LeaveRecord, RosterChangeRequest, ScheduleAssignment, WorkLocation } from '../types';
+import { apiClient } from '../api/client';
 import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, toCssSlug, isOffShiftCode } from '../utils/codeStyles';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
-import { getStoredHolidays, saveStoredHolidays, syncIndonesianHolidaysForYear, HolidayRecord } from '../utils/holidayUtils';
+import {
+  getStoredHolidays,
+  saveStoredHolidays,
+  getStoredImportantDays,
+  saveStoredImportantDays,
+  syncIndonesianHolidaysForYear,
+  HolidayRecord
+} from '../utils/holidayUtils';
 import { parseLocalDate, formatLocalDateIso, getTodayIso, getWeekAheadIso, formatDateDMY, formatDateShortNoDayIndo } from '../utils/dateUtils';
 import { getScheduleNoteBadge } from '../utils/scheduleNote';
 import {
@@ -42,7 +50,8 @@ import {
   FileSpreadsheet,
   Check,
   StickyNote,
-  X
+  X,
+  Bookmark
 } from 'lucide-react';
 
 export const ShiftSchedule: React.FC = () => {
@@ -286,17 +295,23 @@ export const ShiftSchedule: React.FC = () => {
     setDetailPreviewTarget(null);
   };
 
-  // Holiday (Hari Besar) State
+  // Holiday (Hari Besar) & Important Day (Hari Penting) State
   const [holidays, setHolidays] = useState<HolidayRecord>(() => getStoredHolidays());
+  const [importantDays, setImportantDays] = useState<HolidayRecord>(() => getStoredImportantDays());
   const [isHolidayModalOpen, setIsHolidayModalOpen] = useState(false);
   const [holidayDate, setHolidayDate] = useState('');
+  const [holidayTypeInput, setHolidayTypeInput] = useState<'holiday' | 'important'>('holiday');
   const [holidayNameInput, setHolidayNameInput] = useState('');
 
   useEffect(() => {
     const yr = parseLocalDate(currentDateStr).getFullYear();
     setHolidays(getStoredHolidays(yr));
+    setImportantDays(getStoredImportantDays());
     syncIndonesianHolidaysForYear(yr);
-    const handleHolidaysUpdated = () => setHolidays(getStoredHolidays(yr));
+    const handleHolidaysUpdated = () => {
+      setHolidays(getStoredHolidays(yr));
+      setImportantDays(getStoredImportantDays());
+    };
     window.addEventListener('cms_holidays_updated', handleHolidaysUpdated);
     return () => window.removeEventListener('cms_holidays_updated', handleHolidaysUpdated);
   }, [currentDateStr]);
@@ -304,22 +319,65 @@ export const ShiftSchedule: React.FC = () => {
   const handleOpenHolidayModal = (dateStr: string) => {
     if (!canManageSchedule) return;
     setHolidayDate(dateStr);
-    setHolidayNameInput(holidays[dateStr] || '');
+    if (importantDays[dateStr]) {
+      setHolidayTypeInput('important');
+      setHolidayNameInput(importantDays[dateStr]);
+    } else {
+      setHolidayTypeInput('holiday');
+      setHolidayNameInput(holidays[dateStr] || '');
+    }
     setIsHolidayModalOpen(true);
+  };
+
+  const deleteDateMarker = (dateStr: string) => {
+    const nextHolidays = { ...holidays };
+    delete nextHolidays[dateStr];
+    const nextImportant = { ...importantDays };
+    delete nextImportant[dateStr];
+    setHolidays(nextHolidays);
+    setImportantDays(nextImportant);
+    saveStoredHolidays(nextHolidays);
+    saveStoredImportantDays(nextImportant);
+    apiClient.isBackendAvailable().then((isUp) => {
+      if (isUp) {
+        apiClient.delete(`/holidays/${dateStr}`).catch((err) => console.warn('Failed to delete holiday marker', err));
+      }
+    });
+    showToast(`Penanda pada ${formatDateDMY(dateStr)} berhasil dihapus.`, 'info');
+    setIsHolidayModalOpen(false);
   };
 
   const handleSaveHoliday = (e: React.FormEvent) => {
     e.preventDefault();
-    const next = { ...holidays };
-    if (holidayNameInput.trim()) {
-      next[holidayDate] = holidayNameInput.trim();
-      showToast(`Catatan Hari Besar "${holidayNameInput.trim()}" berhasil disimpan pada ${holidayDate}.`, 'success');
-    } else {
-      delete next[holidayDate];
-      showToast(`Catatan Hari Besar pada ${holidayDate} berhasil dihapus.`, 'info');
+    const cleanName = holidayNameInput.trim();
+    if (!cleanName) {
+      deleteDateMarker(holidayDate);
+      return;
     }
-    setHolidays(next);
-    saveStoredHolidays(next);
+
+    const nextHolidays = { ...holidays };
+    const nextImportant = { ...importantDays };
+    if (holidayTypeInput === 'important') {
+      delete nextHolidays[holidayDate];
+      nextImportant[holidayDate] = cleanName;
+      showToast(`Hari Penting "${cleanName}" berhasil ditandai pada ${formatDateDMY(holidayDate)}.`, 'success');
+    } else {
+      delete nextImportant[holidayDate];
+      nextHolidays[holidayDate] = cleanName;
+      showToast(`Hari Besar "${cleanName}" berhasil disimpan (Day Off) pada ${formatDateDMY(holidayDate)}.`, 'success');
+    }
+    setHolidays(nextHolidays);
+    setImportantDays(nextImportant);
+    saveStoredImportantDays(nextImportant);
+    saveStoredHolidays(nextHolidays);
+
+    apiClient.isBackendAvailable().then((isUp) => {
+      if (isUp) {
+        apiClient
+          .post('/holidays', { date: holidayDate, name: cleanName, kind: holidayTypeInput })
+          .catch((err) => console.warn('Failed to persist holiday marker', err));
+      }
+    });
     setIsHolidayModalOpen(false);
   };
 
@@ -854,6 +912,18 @@ export const ShiftSchedule: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {canManageSchedule && viewMode === 'daily' && (
+            <button
+              type="button"
+              onClick={() => handleOpenHolidayModal(currentDateStr)}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202020] hover:bg-amber-50 dark:hover:bg-amber-500/10 text-xs font-bold text-slate-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+              title="Atur Hari Besar (Day Off) atau Hari Penting pada tanggal ini"
+            >
+              <Bookmark className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
+              <span>Tandai Tanggal</span>
+            </button>
+          )}
+
           <EmployeeMultiSelectFilter
             employees={activeEmployees}
             selectedIds={selectedEmployeeIds}
@@ -924,6 +994,47 @@ export const ShiftSchedule: React.FC = () => {
                 ))}
               </div>
             </div>
+          </div>
+        );
+      })()}
+
+      {/* Daily View Date Marker Banner (Hari Besar / Hari Penting visible to all employees) */}
+      {viewMode === 'daily' && (() => {
+        const dailyHoliday = holidays[currentDateStr];
+        const dailyImportant = !dailyHoliday ? importantDays[currentDateStr] : undefined;
+        if (!dailyHoliday && !dailyImportant) return null;
+
+        const isHoliday = Boolean(dailyHoliday);
+        return (
+          <div
+            onClick={() => {
+              if (canManageSchedule) handleOpenHolidayModal(currentDateStr);
+            }}
+            className={`rounded-2xl px-4 py-2.5 border flex items-center justify-between gap-3 text-xs ${
+              canManageSchedule ? 'cursor-pointer hover:opacity-95 transition-opacity' : ''
+            } ${
+              isHoliday
+                ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 text-rose-900 dark:text-rose-200'
+                : 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Bookmark
+                className={`w-4 h-4 shrink-0 ${
+                  isHoliday ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="font-bold shrink-0">
+                {isHoliday ? 'Hari Besar (Day Off):' : 'Hari Penting:'}
+              </span>
+              <span className="font-semibold truncate">{dailyHoliday || dailyImportant}</span>
+            </div>
+            {canManageSchedule && (
+              <span className="text-[10px] font-bold uppercase tracking-wider opacity-75 shrink-0">
+                Ubah
+              </span>
+            )}
           </div>
         );
       })()}
@@ -1128,6 +1239,7 @@ export const ShiftSchedule: React.FC = () => {
                   {weeklyDays.map((d) => {
                     const isSunday = d.dayName === 'Min';
                     const holidayName = holidays[d.iso];
+                    const importantName = !holidayName ? importantDays[d.iso] : undefined;
 
                     return (
                       <th
@@ -1144,16 +1256,28 @@ export const ShiftSchedule: React.FC = () => {
                             ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
                             : holidayName
                             ? 'bg-rose-100 dark:bg-[#3A1620] text-rose-950 dark:text-rose-100 border-x border-rose-200 dark:border-rose-900/50'
+                            : importantName
+                            ? 'bg-amber-50 dark:bg-[#2E2510] text-amber-950 dark:text-amber-100 border-x border-amber-300/80 dark:border-amber-700/50'
                             : isSunday
                             ? 'bg-rose-50 dark:bg-[#2A161D] text-rose-800 dark:text-rose-300 border-x border-rose-200/80 dark:border-rose-900/40'
                             : 'bg-slate-50 dark:bg-[#1E1E22] hover:bg-slate-100 dark:hover:bg-[#26262B]'
                         }`}
-                        title={canManageSchedule ? 'Klik untuk atur / ubah Catatan Hari Besar' : undefined}
+                        title={
+                          importantName
+                            ? `Hari Penting: ${importantName}${canManageSchedule ? ' (Klik untuk ubah)' : ''}`
+                            : holidayName
+                            ? `Hari Besar: ${holidayName}${canManageSchedule ? ' (Klik untuk ubah)' : ''}`
+                            : canManageSchedule
+                            ? 'Klik untuk atur Hari Besar / Hari Penting'
+                            : undefined
+                        }
                       >
                         <div
                           className={`text-[10px] uppercase font-bold ${
                             isSunday || holidayName
                               ? 'text-rose-600 dark:text-rose-400 font-extrabold'
+                              : importantName
+                              ? 'text-amber-700 dark:text-amber-400 font-extrabold'
                               : 'text-slate-400 dark:text-gray-400'
                           }`}
                         >
@@ -1163,6 +1287,8 @@ export const ShiftSchedule: React.FC = () => {
                           className={`text-sm font-extrabold font-mono ${
                             isSunday || holidayName
                               ? 'text-rose-700 dark:text-rose-300 font-black'
+                              : importantName
+                              ? 'text-amber-900 dark:text-amber-200 font-black'
                               : 'text-slate-900 dark:text-white'
                           }`}
                         >
@@ -1174,6 +1300,15 @@ export const ShiftSchedule: React.FC = () => {
                             title={holidayName}
                           >
                             {holidayName}
+                          </div>
+                        )}
+                        {importantName && (
+                          <div
+                            className="mt-1 px-1.5 py-0.5 rounded-md bg-amber-400 text-[#111111] font-extrabold text-[9px] uppercase tracking-wide truncate shadow-2xs inline-flex items-center justify-center gap-1 max-w-full"
+                            title={`Hari Penting: ${importantName}`}
+                          >
+                            <Bookmark className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{importantName}</span>
                           </div>
                         )}
                       </th>
@@ -1203,6 +1338,7 @@ export const ShiftSchedule: React.FC = () => {
                       );
                       const isSunday = day.dayName === 'Min';
                       const holidayName = holidays[day.iso];
+                      const importantName = !holidayName ? importantDays[day.iso] : undefined;
                       const pendingGhost = getPendingGhostForCell(emp, day.iso);
 
                       const noteBadge = assignment ? getScheduleNoteBadge(assignment.note) : null;
@@ -1224,6 +1360,8 @@ export const ShiftSchedule: React.FC = () => {
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
                               : holidayName
                               ? 'bg-rose-50/50 dark:bg-rose-950/20 border-x border-rose-200/40 dark:border-rose-900/30'
+                              : importantName
+                              ? 'bg-amber-50/35 dark:bg-amber-500/[0.04] border-x border-amber-200/40 dark:border-amber-800/30'
                               : isSunday
                               ? 'bg-rose-50/30 dark:bg-rose-950/10 border-x border-rose-200/30 dark:border-rose-900/20'
                               : ''
@@ -1329,6 +1467,7 @@ export const ShiftSchedule: React.FC = () => {
                   {monthlyDays.map((d) => {
                     const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
                     const holidayName = holidays[d.iso];
+                    const importantName = !holidayName ? importantDays[d.iso] : undefined;
                     return (
                       <th
                         key={d.iso}
@@ -1344,15 +1483,19 @@ export const ShiftSchedule: React.FC = () => {
                             ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
                             : holidayName
                             ? 'bg-rose-100 dark:bg-[#3A1620] text-rose-950 dark:text-rose-100 border-x border-rose-200 dark:border-rose-900/50'
+                            : importantName
+                            ? 'bg-amber-50 dark:bg-[#2E2510] text-amber-950 dark:text-amber-100 border-x border-amber-300/80 dark:border-amber-700/50'
                             : isSunday
                             ? 'bg-rose-50 dark:bg-[#2A161D] text-rose-800 dark:text-rose-300 border-x border-rose-200/80 dark:border-rose-900/40'
                             : 'bg-slate-50 dark:bg-[#1E1E22] hover:bg-slate-100 dark:hover:bg-[#26262B]'
                         }`}
                         title={
                           holidayName
-                            ? `${d.dayNumber} ${d.monthName} • ${holidayName}`
+                            ? `${d.dayNumber} ${d.monthName} • Hari Besar: ${holidayName}`
+                            : importantName
+                            ? `${d.dayNumber} ${d.monthName} • Hari Penting: ${importantName}`
                             : canManageSchedule
-                            ? `${d.dayNumber} ${d.monthName} — Klik untuk atur Catatan Hari Besar`
+                            ? `${d.dayNumber} ${d.monthName} — Klik untuk atur Hari Besar / Hari Penting`
                             : `${d.dayNumber} ${d.monthName}`
                         }
                       >
@@ -1360,6 +1503,8 @@ export const ShiftSchedule: React.FC = () => {
                           className={`text-[8.5px] uppercase font-bold leading-none ${
                             isSunday || holidayName
                               ? 'text-rose-600 dark:text-rose-400 font-extrabold'
+                              : importantName
+                              ? 'text-amber-700 dark:text-amber-400 font-extrabold'
                               : 'text-slate-400 dark:text-gray-400'
                           }`}
                         >
@@ -1369,6 +1514,8 @@ export const ShiftSchedule: React.FC = () => {
                           className={`text-[11px] font-black font-mono leading-tight mt-0.5 ${
                             isSunday || holidayName
                               ? 'text-rose-900 dark:text-rose-300'
+                              : importantName
+                              ? 'text-amber-900 dark:text-amber-200'
                               : 'text-slate-900 dark:text-white'
                           }`}
                         >
@@ -1377,6 +1524,11 @@ export const ShiftSchedule: React.FC = () => {
                         {holidayName && (
                           <div className="mt-0.5 px-1 py-0.2 rounded text-[7.5px] font-bold bg-rose-600 text-white truncate max-w-[50px] mx-auto shadow-2xs">
                             {holidayName}
+                          </div>
+                        )}
+                        {importantName && (
+                          <div className="mt-0.5 px-1 py-0.2 rounded text-[7.5px] font-bold bg-amber-400 text-[#111111] truncate max-w-[50px] mx-auto shadow-2xs" title={importantName}>
+                            {importantName}
                           </div>
                         )}
                       </th>
@@ -1401,6 +1553,7 @@ export const ShiftSchedule: React.FC = () => {
                       );
                       const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
                       const hasHoliday = !!holidays[d.iso];
+                      const hasImportant = !hasHoliday && !!importantDays[d.iso];
                       const pendingGhost = getPendingGhostForCell(emp, d.iso);
 
                       const noteBadge = assignment ? getScheduleNoteBadge(assignment.note) : null;
@@ -1422,6 +1575,8 @@ export const ShiftSchedule: React.FC = () => {
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
                               : hasHoliday
                               ? 'bg-rose-50/35 dark:bg-rose-950/25'
+                              : hasImportant
+                              ? 'bg-amber-50/25 dark:bg-amber-500/[0.04]'
                               : isSunday
                               ? 'bg-rose-50/25 dark:bg-rose-950/15'
                               : ''
@@ -1998,11 +2153,11 @@ export const ShiftSchedule: React.FC = () => {
         </form>
       </Modal>
 
-      {/* MODAL 6: MANUAL NOTE & HARI BESAR / TANGGAL MERAH */}
+      {/* MODAL 6: PENANDA TANGGAL (HARI BESAR / HARI PENTING) */}
       <Modal
         isOpen={isHolidayModalOpen}
         onClose={() => setIsHolidayModalOpen(false)}
-        title="Catatan Hari Libur Nasional / Hari Besar"
+        title="Atur Hari Besar / Hari Penting"
         size="sm"
       >
         <form onSubmit={handleSaveHoliday} className="space-y-4">
@@ -2019,38 +2174,75 @@ export const ShiftSchedule: React.FC = () => {
           </div>
 
           <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1.5">
+              Jenis Penanda Tanggal
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setHolidayTypeInput('holiday')}
+                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                  holidayTypeInput === 'holiday'
+                    ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200 ring-1 ring-rose-500/40'
+                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5'
+                }`}
+              >
+                <div className="text-xs font-extrabold">Hari Besar</div>
+                <div className="text-[10px] opacity-80 mt-0.5 leading-snug">
+                  Tanggal merah, ubah hari menjadi Day Off (seperti Minggu).
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setHolidayTypeInput('important')}
+                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                  holidayTypeInput === 'important'
+                    ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/30 text-amber-950 dark:text-amber-200 ring-1 ring-amber-400/50'
+                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5'
+                }`}
+              >
+                <div className="text-xs font-extrabold flex items-center gap-1">
+                  <Bookmark className="w-3 h-3 text-amber-500 shrink-0" />
+                  <span>Hari Penting</span>
+                </div>
+                <div className="text-[10px] opacity-80 mt-0.5 leading-snug">
+                  Hanya tampilkan tanda info di tanggal ini (tetap masuk).
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">
-              Nama Hari Besar / Catatan Operasional
+              {holidayTypeInput === 'holiday' ? 'Nama Hari Besar / Libur Nasional' : 'Keterangan Hari Penting'}
             </label>
             <input
               type="text"
-              placeholder="Contoh: Tahun Baru Imlek 2577, Idul Fitri 1447 H, dsb."
+              placeholder={
+                holidayTypeInput === 'holiday'
+                  ? 'Contoh: Tahun Baru Imlek 2577, Idul Fitri 1447 H'
+                  : 'Contoh: Audit Operasional, Briefing Akbar, Maintenance'
+              }
               value={holidayNameInput}
               onChange={(e) => setHolidayNameInput(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white focus:outline-none focus:border-indigo-500"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white focus:outline-none focus:border-amber-400"
               autoFocus
             />
             <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-1">
-              Kosongkan atau klik Hapus Note untuk menghapus penanda pada tanggal ini.
+              Kosongkan atau klik Hapus Penanda untuk menghapus penanda pada tanggal ini.
             </p>
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
-            {holidays[holidayDate] ? (
+            {holidays[holidayDate] || importantDays[holidayDate] ? (
               <button
                 type="button"
-                onClick={() => {
-                  const next = { ...holidays };
-                  delete next[holidayDate];
-                  setHolidays(next);
-                  saveStoredHolidays(next);
-                  showToast(`Catatan pada ${formatDateDMY(holidayDate)} berhasil dihapus.`, 'info');
-                  setIsHolidayModalOpen(false);
-                }}
-                className="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1.5 transition-colors"
+                onClick={() => deleteDateMarker(holidayDate)}
+                className="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Hapus Note</span>
+                <span>Hapus Penanda</span>
               </button>
             ) : <div />}
 

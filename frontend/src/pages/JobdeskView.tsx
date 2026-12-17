@@ -36,7 +36,6 @@ import {
   getAgentPillStyle,
   isOffShiftCode
 } from '../utils/codeStyles';
-import { getStoredHolidays, saveStoredHolidays, HolidayRecord } from '../utils/holidayUtils';
 import { CUSTOM_AGENTS_STORAGE_KEY, CUSTOM_AGENTS_UPDATED_EVENT, getStoredAgents, saveStoredAgents } from '../utils/agentStorage';
 import { parseLocalDate, formatLocalDateIso, getTodayIso, formatDateShortNoDayIndo } from '../utils/dateUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
@@ -75,40 +74,6 @@ export const JobdeskView: React.FC = () => {
 
   const clearEmployeeSelection = () => {
     setSelectedEmployeeIds([]);
-  };
-
-  // Holiday (Hari Besar) State
-  const [holidays, setHolidays] = useState<HolidayRecord>(() => getStoredHolidays());
-  const [isHolidayModalOpen, setIsHolidayModalOpen] = useState(false);
-  const [holidayDate, setHolidayDate] = useState('');
-  const [holidayNameInput, setHolidayNameInput] = useState('');
-
-  useEffect(() => {
-    const handleHolidaysUpdated = () => setHolidays(getStoredHolidays());
-    window.addEventListener('cms_holidays_updated', handleHolidaysUpdated);
-    return () => window.removeEventListener('cms_holidays_updated', handleHolidaysUpdated);
-  }, []);
-
-  const handleOpenHolidayModal = (dateStr: string) => {
-    if (!canManageJobdesk) return;
-    setHolidayDate(dateStr);
-    setHolidayNameInput(holidays[dateStr] || '');
-    setIsHolidayModalOpen(true);
-  };
-
-  const handleSaveHoliday = (e: React.FormEvent) => {
-    e.preventDefault();
-    const next = { ...holidays };
-    if (holidayNameInput.trim()) {
-      next[holidayDate] = holidayNameInput.trim();
-      showToast(`Catatan Hari Besar "${holidayNameInput.trim()}" berhasil disimpan pada ${holidayDate}.`, 'success');
-    } else {
-      delete next[holidayDate];
-      showToast(`Catatan Hari Besar pada ${holidayDate} berhasil dihapus.`, 'info');
-    }
-    setHolidays(next);
-    saveStoredHolidays(next);
-    setIsHolidayModalOpen(false);
   };
 
   // Add / Assign Jobdesk Modal State
@@ -887,33 +852,23 @@ export const JobdeskView: React.FC = () => {
                   </th>
                   {weeklyDays.map((d) => {
                     const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
-                    const hasHoliday = !!holidays[d.iso];
                     return (
                       <th
                         key={d.iso}
-                        onClick={() => handleOpenHolidayModal(d.iso)}
-                        title={hasHoliday ? `${holidays[d.iso]} (Klik untuk ubah)` : 'Klik untuk tambah catatan hari besar'}
-                        className={`py-3 px-3 text-center min-w-[136px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 cursor-pointer transition-colors ${
+                        className={`py-3 px-3 text-center min-w-[136px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
                           d.isToday
                             ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
-                            : hasHoliday
-                            ? 'bg-rose-100 dark:bg-[#3A1620] text-rose-800 dark:text-rose-300 border-x border-rose-300 dark:border-rose-900/50'
                             : isSunday
                             ? 'bg-rose-50 dark:bg-[#2A161D] text-rose-700 dark:text-rose-400 border-x border-rose-200 dark:border-rose-900/40'
-                            : 'bg-slate-50 dark:bg-[#1E1E22] hover:bg-slate-100 dark:hover:bg-[#26262B]'
+                            : 'bg-slate-50 dark:bg-[#1E1E22]'
                         }`}
                       >
-                        <div className={`text-[10px] uppercase font-bold ${isSunday || hasHoliday ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400 dark:text-gray-400'}`}>
+                        <div className={`text-[10px] uppercase font-bold ${isSunday ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400 dark:text-gray-400'}`}>
                           {d.dayName}
                         </div>
-                        <div className={`text-sm font-extrabold font-mono ${isSunday || hasHoliday ? 'text-rose-900 dark:text-rose-300' : 'text-slate-900 dark:text-white'}`}>
+                        <div className={`text-sm font-extrabold font-mono ${isSunday ? 'text-rose-900 dark:text-rose-300' : 'text-slate-900 dark:text-white'}`}>
                           {d.dayNumber} {d.monthName}
                         </div>
-                        {hasHoliday && (
-                          <div className="mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-600 text-white truncate max-w-[110px] mx-auto shadow-2xs">
-                            {holidays[d.iso]}
-                          </div>
-                        )}
                       </th>
                     );
                   })}
@@ -938,7 +893,6 @@ export const JobdeskView: React.FC = () => {
                           s.date === day.iso
                       );
                       const isSunday = day.dayName === 'Min' || day.dayName === 'Minggu';
-                      const hasHoliday = !!holidays[day.iso];
 
                       return (
                         <td
@@ -952,11 +906,9 @@ export const JobdeskView: React.FC = () => {
                               showToast(`Karyawan sedang libur (${assignment.shiftCode}). Hari libur tidak dapat dialokasikan jobdesk.`, 'warning');
                               return;
                             }
-                            if (!assignment && (isSunday || hasHoliday)) {
+                            if (!assignment && isSunday) {
                               showToast(
-                                hasHoliday
-                                  ? `Hari Libur (${holidays[day.iso]}) otomatis Weekly Day Off. Tetapkan shift kerja di Shift Schedule terlebih dahulu jika ada dinas.`
-                                  : 'Hari Minggu otomatis Weekly Day Off. Tetapkan shift kerja di Shift Schedule terlebih dahulu jika ada dinas.',
+                                'Hari Minggu otomatis Weekly Day Off. Tetapkan shift kerja di Shift Schedule terlebih dahulu jika ada dinas.',
                                 'warning'
                               );
                               return;
@@ -970,8 +922,6 @@ export const JobdeskView: React.FC = () => {
                           className={`relative py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             day.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
-                              : hasHoliday
-                              ? 'bg-rose-50/35 dark:bg-rose-950/25'
                               : isSunday
                               ? 'bg-rose-50/25 dark:bg-rose-950/15'
                               : ''
@@ -1023,10 +973,10 @@ export const JobdeskView: React.FC = () => {
                                 </>
                               );
                             })()
-                          ) : isSunday || hasHoliday ? (
+                          ) : isSunday ? (
                             <div
                               className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center opacity-90 ${getShiftBadgeStyle('OFF').card}`}
-                              title={hasHoliday ? `Libur Nasional: ${holidays[day.iso]}` : 'Hari Minggu — Weekly Day Off otomatis'}
+                              title="Hari Minggu — Weekly Day Off otomatis"
                             >
                               <div>WEEKLY DAY OFF</div>
                             </div>
@@ -1061,37 +1011,24 @@ export const JobdeskView: React.FC = () => {
                   </th>
                   {monthlyDays.map((d) => {
                     const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
-                    const hasHoliday = !!holidays[d.iso];
                     return (
                       <th
                         key={d.iso}
-                        onClick={() => handleOpenHolidayModal(d.iso)}
-                        title={
-                          hasHoliday
-                            ? `${d.dayNumber} ${d.monthName} • ${holidays[d.iso]} (Klik untuk ubah)`
-                            : `${d.dayNumber} ${d.monthName} — Klik untuk tambah catatan hari besar`
-                        }
-                        className={`py-1.5 px-0.5 text-center min-w-[56px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 cursor-pointer transition-colors ${
+                        title={`${d.dayNumber} ${d.monthName}`}
+                        className={`py-1.5 px-0.5 text-center min-w-[56px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
                           d.isToday
                             ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
-                            : hasHoliday
-                            ? 'bg-rose-100 dark:bg-[#3A1620] text-rose-800 dark:text-rose-300 border-x border-rose-300 dark:border-rose-900/50'
                             : isSunday
                             ? 'bg-rose-50 dark:bg-[#2A161D] text-rose-700 dark:text-rose-400 border-x border-rose-200 dark:border-rose-900/40'
-                            : 'bg-slate-50 dark:bg-[#1E1E22] hover:bg-slate-100 dark:hover:bg-[#26262B]'
+                            : 'bg-slate-50 dark:bg-[#1E1E22]'
                         }`}
                       >
-                        <div className={`text-[8.5px] uppercase font-bold leading-none ${isSunday || hasHoliday ? 'text-rose-600 dark:text-rose-400 font-extrabold' : 'text-slate-400 dark:text-gray-400'}`}>
+                        <div className={`text-[8.5px] uppercase font-bold leading-none ${isSunday ? 'text-rose-600 dark:text-rose-400 font-extrabold' : 'text-slate-400 dark:text-gray-400'}`}>
                           {d.dayName}
                         </div>
-                        <div className={`text-[11px] font-black font-mono leading-tight mt-0.5 ${isSunday || hasHoliday ? 'text-rose-900 dark:text-rose-300' : 'text-slate-900 dark:text-white'}`}>
+                        <div className={`text-[11px] font-black font-mono leading-tight mt-0.5 ${isSunday ? 'text-rose-900 dark:text-rose-300' : 'text-slate-900 dark:text-white'}`}>
                           {d.dayNumber}
                         </div>
-                        {hasHoliday && (
-                          <div className="mt-0.5 px-1 py-0.2 rounded text-[7.5px] font-bold bg-rose-600 text-white truncate max-w-[50px] mx-auto shadow-2xs">
-                            {holidays[d.iso]}
-                          </div>
-                        )}
                       </th>
                     );
                   })}
@@ -1116,7 +1053,6 @@ export const JobdeskView: React.FC = () => {
                           s.date === day.iso
                       );
                       const isSunday = day.dayName === 'Min' || day.dayName === 'Minggu';
-                      const hasHoliday = !!holidays[day.iso];
 
                       return (
                         <td
@@ -1130,11 +1066,9 @@ export const JobdeskView: React.FC = () => {
                               showToast(`Karyawan sedang libur (${assignment.shiftCode}). Hari libur tidak dapat dialokasikan jobdesk.`, 'warning');
                               return;
                             }
-                            if (!assignment && (isSunday || hasHoliday)) {
+                            if (!assignment && isSunday) {
                               showToast(
-                                hasHoliday
-                                  ? `Hari Libur (${holidays[day.iso]}) otomatis Weekly Day Off. Tetapkan shift kerja di Shift Schedule terlebih dahulu jika ada dinas.`
-                                  : 'Hari Minggu otomatis Weekly Day Off. Tetapkan shift kerja di Shift Schedule terlebih dahulu jika ada dinas.',
+                                'Hari Minggu otomatis Weekly Day Off. Tetapkan shift kerja di Shift Schedule terlebih dahulu jika ada dinas.',
                                 'warning'
                               );
                               return;
@@ -1148,8 +1082,6 @@ export const JobdeskView: React.FC = () => {
                           className={`relative p-[1.5px] text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             day.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
-                              : hasHoliday
-                              ? 'bg-rose-50/35 dark:bg-rose-950/25'
                               : isSunday
                               ? 'bg-rose-50/25 dark:bg-rose-950/15'
                               : ''
@@ -1200,10 +1132,10 @@ export const JobdeskView: React.FC = () => {
                                 </>
                               );
                             })()
-                          ) : isSunday || hasHoliday ? (
+                          ) : isSunday ? (
                             <div
                               className={`h-8 w-full px-1 rounded-[5px] border-0 flex items-center justify-center text-center font-black uppercase transition-all opacity-90 ${getShiftBadgeStyle('OFF').card}`}
-                              title={hasHoliday ? `Libur Nasional: ${holidays[day.iso]}` : 'Hari Minggu — Weekly Day Off otomatis'}
+                              title="Hari Minggu — Weekly Day Off otomatis"
                             >
                               <div className="font-mono font-black text-[8.5px] tracking-tighter leading-none whitespace-nowrap">
                                 DAY OFF
@@ -1638,81 +1570,6 @@ export const JobdeskView: React.FC = () => {
             </div>
           </div>
         )}
-      </Modal>
-
-      {/* MODAL: MANUAL NOTE & HARI BESAR / TANGGAL MERAH */}
-      <Modal
-        isOpen={isHolidayModalOpen}
-        onClose={() => setIsHolidayModalOpen(false)}
-        title="Catatan Hari Libur Nasional / Hari Besar"
-        size="sm"
-      >
-        <form onSubmit={handleSaveHoliday} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">
-              Tanggal Terpilih
-            </label>
-            <input
-              type="text"
-              value={formatDateDMY(holidayDate)}
-              readOnly
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#202023] text-xs font-mono font-bold text-slate-700 dark:text-gray-300 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">
-              Nama Hari Besar / Catatan Operasional
-            </label>
-            <input
-              type="text"
-              placeholder="Contoh: Tahun Baru Imlek 2577, Idul Fitri 1447 H, dsb."
-              value={holidayNameInput}
-              onChange={(e) => setHolidayNameInput(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white focus:outline-none focus:border-indigo-500"
-              autoFocus
-            />
-            <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-1">
-              Kosongkan atau klik Hapus Note untuk menghapus penanda pada tanggal ini.
-            </p>
-          </div>
-
-          <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
-            {holidays[holidayDate] ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const next = { ...holidays };
-                  delete next[holidayDate];
-                  setHolidays(next);
-                  saveStoredHolidays(next);
-                  showToast(`Catatan pada ${formatDateDMY(holidayDate)} berhasil dihapus.`, 'info');
-                  setIsHolidayModalOpen(false);
-                }}
-                className="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1.5 transition-colors"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Hapus Note</span>
-              </button>
-            ) : <div />}
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsHolidayModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors shadow-xs"
-              >
-                Simpan Catatan
-              </button>
-            </div>
-          </div>
-        </form>
       </Modal>
 
       {/* MODAL: VIEW & INTEGRATED EDIT KETERANGAN JOBDESK (Synced with Jobdesk Master) */}

@@ -38,6 +38,7 @@ import {
 import { syncDynamicStyles, isOffShiftCode } from '../utils/codeStyles';
 import { getGoogleSheetsConfig, executeGoogleSheetsBackup } from '../utils/googleSheetsBackup';
 import { parseLocalDate, formatLocalDateIso } from '../utils/dateUtils';
+import { syncServerSpecialDays } from '../utils/holidayUtils';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -45,6 +46,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   switchUserRole: (role: 'Admin' | 'SPV' | 'Employee') => void;
   login: (emailOrUserNo: string, password?: string) => Promise<{ success: boolean; error?: string }>;
+  loginWithSsoCode: (code: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<boolean>;
 
   // Master Data
@@ -373,6 +375,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.removeItem(STORAGE_KEY_PREFIX + 'user');
         localStorage.removeItem(STORAGE_KEY_PREFIX + 'session_expires_at');
         localStorage.removeItem('ctso_cms_token');
+        localStorage.removeItem('ctso_cms_sso');
       } catch (e) {}
     }
   }, [currentUser]);
@@ -574,6 +577,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const cappedHistories = res.scheduleHistories.slice(0, 1000);
           setScheduleHistories(cappedHistories);
           saveState('schedule_histories', cappedHistories);
+        }
+        if (res.holidays || res.importantDays) {
+          syncServerSpecialDays(
+            res.holidays && typeof res.holidays === 'object' ? res.holidays : {},
+            res.importantDays && typeof res.importantDays === 'object' ? res.importantDays : {}
+          );
         }
       }
     } catch (err) {
@@ -1083,6 +1092,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!currentUser) {
         return { success: false, error: 'Sesi pengguna tidak ditemukan.' };
       }
+      if (currentUser.role !== 'Admin' && (currentUser.role as string) !== 'Administrator') {
+        return {
+          success: false,
+          error: 'Akses ditolak: Hanya Admin yang dapat mengubah informasi profil melalui halaman Employees.'
+        };
+      }
       const cleanName = data.name.trim();
       const cleanEmail = data.email.trim().toLowerCase();
       const cleanPhone = data.phone.trim();
@@ -1282,9 +1297,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       addActivityLog('LOGOUT', 'auth', `Pengguna ${currentUser.name} keluar dari sistem`);
     }
     try {
+      const isSso = localStorage.getItem('ctso_cms_sso') === '1';
+      const hasToken = Boolean(localStorage.getItem('ctso_cms_token'));
+      if (isSso && hasToken) {
+        await Promise.race([
+          apiClient.post('/auth/sso/logout', {}),
+          new Promise((resolve) => setTimeout(resolve, 1200))
+        ]).catch(() => {});
+      }
       localStorage.removeItem(STORAGE_KEY_PREFIX + 'user');
       localStorage.removeItem(STORAGE_KEY_PREFIX + 'session_expires_at');
       localStorage.removeItem('ctso_cms_token');
+      localStorage.removeItem('ctso_cms_sso');
     } catch (e) {}
     setCurrentUser(null);
     return true;
@@ -1320,6 +1344,147 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [currentUser, logout]);
 
+  // CTSO WorkSpace SSO Grant Monitor (v5.1: sign out in WorkSpace logs out CMS <= 2 minutes)
+  const lastSsoVerifyRef = useRef<number>(0);
+  useEffect(() => {
+    if (!currentUser) return;
+    let isSso = false;
+    try {
+      isSso = localStorage.getItem('ctso_cms_sso') === '1';
+    } catch {}
+    if (!isSso) return;
+
+    const verifySso = async (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastSsoVerifyRef.current < 30000) return;
+      lastSsoVerifyRef.current = now;
+
+      const res = await apiClient.post<{ ok?: boolean; sso?: boolean; role?: User['role'] }>('/auth/sso/verify', {});
+      if (!res.success && res.status === 401) {
+        await logout();
+        return;
+      }
+      if (res.success && res.data?.role && res.data.role !== currentUser.role) {
+        const nextRole = res.data.role;
+        setCurrentUser((prev) => {
+          if (!prev || prev.role === nextRole) return prev;
+          const updated = { ...prev, role: nextRole };
+          try {
+            localStorage.setItem(STORAGE_KEY_PREFIX + 'user', JSON.stringify(updated));
+          } catch {}
+          return updated;
+        });
+      }
+    };
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        verifySso(true);
+      }
+    }, 120000);
+    const onFocus = () => verifySso(false);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') verifySso(false);
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [currentUser, logout]);
+
+  const startBackendSession = useCallback(
+    (backendUser: any, token: string, isSso: boolean) => {
+      const expiresAt = Date.now() + SESSION_DURATION_MS;
+      const loginTimeIso = backendUser.lastLogin || new Date().toISOString();
+      const emailLower = (backendUser.email || '').trim().toLowerCase();
+      const empIdLower = (backendUser.employeeId || '').trim().toLowerCase();
+      const existingLocal = users.find(
+        (u) =>
+          u.id === backendUser.id ||
+          (emailLower && u.email.toLowerCase() === emailLower) ||
+          (empIdLower && u.userId.toLowerCase() === empIdLower)
+      );
+      const userToSet: User = existingLocal
+        ? {
+            ...existingLocal,
+            id: backendUser.id || existingLocal.id,
+            name: backendUser.name || existingLocal.name,
+            email: backendUser.email || existingLocal.email,
+            employeeId: backendUser.employeeId ?? existingLocal.employeeId,
+            userId: backendUser.employeeId || existingLocal.userId,
+            role: backendUser.role || existingLocal.role,
+            status: 'active',
+            lastLogin: loginTimeIso
+          }
+        : {
+            id: backendUser.id || 'usr_' + Date.now(),
+            userId: backendUser.employeeId || backendUser.email || 'CTSO-USER',
+            employeeId: backendUser.employeeId,
+            name: backendUser.name || 'User',
+            email: backendUser.email || '',
+            role: backendUser.role || 'Employee',
+            status: 'active',
+            avatarText: (backendUser.name || 'U').substring(0, 2).toUpperCase(),
+            phone: '-',
+            createdAt: new Date().toISOString(),
+            lastLogin: loginTimeIso
+          };
+
+      setUsers((prev) => {
+        const idx = prev.findIndex(
+          (u) => u.id === userToSet.id || u.email.toLowerCase() === userToSet.email.toLowerCase()
+        );
+        if (idx >= 0) {
+          return prev.map((u, i) => (i === idx ? { ...u, ...userToSet, lastLogin: loginTimeIso } : u));
+        }
+        return [userToSet, ...prev];
+      });
+
+      const { password: _pw, ...sanitized } = userToSet as any;
+      try {
+        localStorage.setItem(STORAGE_KEY_PREFIX + 'user', JSON.stringify(sanitized));
+        localStorage.setItem(STORAGE_KEY_PREFIX + 'session_expires_at', String(expiresAt));
+        localStorage.setItem('ctso_cms_token', token);
+        localStorage.setItem('ctso_cms_sso', isSso ? '1' : '0');
+      } catch (e) {
+        console.warn('Failed to save session', e);
+      }
+      setCurrentUser(sanitized as User);
+      return userToSet;
+    },
+    [users]
+  );
+
+  const loginWithSsoCode = useCallback(
+    async (code: string): Promise<{ success: boolean; error?: string }> => {
+      const cleanCode = code.trim();
+      if (!cleanCode) {
+        return { success: false, error: 'Kode otorisasi SSO tidak ditemukan.' };
+      }
+      const res = await apiClient.post<{ access_token: string; user: any }>('/auth/sso/callback', {
+        code: cleanCode
+      });
+      if (!res.success || !res.data?.access_token) {
+        return {
+          success: false,
+          error: res.error || 'Gagal menyelesaikan login SSO dengan CTSO WorkSpace.'
+        };
+      }
+      const userToSet = startBackendSession(res.data.user, res.data.access_token, true);
+      syncWithServer(true);
+      addActivityLog(
+        'LOGIN_SSO',
+        'auth',
+        `Pengguna ${userToSet.name} (${userToSet.email}) login via CTSO WorkSpace SSO sebagai ${userToSet.role}`
+      );
+      return { success: true };
+    },
+    [startBackendSession, syncWithServer, addActivityLog]
+  );
+
   const login = useCallback(
     async (emailOrUserNo: string, password?: string): Promise<{ success: boolean; error?: string }> => {
       const cleanInput = emailOrUserNo?.trim().toLowerCase();
@@ -1339,6 +1504,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (token) {
             localStorage.setItem('ctso_cms_token', token);
           }
+          localStorage.setItem('ctso_cms_sso', '0');
         } catch (e) {
           console.warn('Failed to save session', e);
         }
@@ -1355,35 +1521,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
 
           if (res.success && res.data?.access_token) {
-            const backendUser = res.data.user;
-            const loginTimeIso = backendUser.lastLogin || new Date().toISOString();
-            const existingLocal = users.find(
-              (u) => u.email.toLowerCase() === cleanInput || u.userId.toLowerCase() === cleanInput
-            );
-            const userToSet: User = existingLocal
-              ? { ...existingLocal, role: backendUser.role || existingLocal.role, lastLogin: loginTimeIso }
-              : {
-                  id: backendUser.id || 'usr_' + Date.now(),
-                  userId: backendUser.employeeId || 'CTSO-ADMIN',
-                  employeeId: backendUser.employeeId,
-                  name: backendUser.name || 'User',
-                  email: backendUser.email || cleanInput,
-                  role: backendUser.role || 'Admin',
-                  status: 'active',
-                  avatarText: (backendUser.name || 'U').substring(0, 2).toUpperCase(),
-                  phone: '-',
-                  createdAt: new Date().toISOString(),
-                  lastLogin: loginTimeIso
-                };
-
-            setUsers((prev) =>
-              prev.map((u) =>
-                u.email.toLowerCase() === userToSet.email.toLowerCase() || u.id === userToSet.id
-                  ? { ...u, lastLogin: loginTimeIso }
-                  : u
-              )
-            );
-            startSession(userToSet, res.data.access_token);
+            const userToSet = startBackendSession(res.data.user, res.data.access_token, false);
             syncWithServer(true);
             addActivityLog('LOGIN', 'auth', `Pengguna ${userToSet.name} (${userToSet.email}) login berhasil sebagai ${userToSet.role}`);
             return { success: true };
@@ -1455,7 +1593,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       addActivityLog('LOGIN', 'auth', `Pengguna ${updatedOfflineUser.name} (${updatedOfflineUser.email}) login berhasil (Offline Mode)`);
       return { success: true };
     },
-    [users, addActivityLog, syncWithServer]
+    [users, addActivityLog, syncWithServer, startBackendSession]
   );
 
   // Validation Engine (PRD Section 5.7)
@@ -3810,6 +3948,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticated: !!resolvedCurrentUser,
         switchUserRole,
         login,
+        loginWithSsoCode,
         logout,
         employees: resolvedEmployees,
         shifts,

@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Mail, Lock, ArrowLeft, ArrowRight, UserPlus, LogIn, User as UserIcon, Eye, EyeOff, AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { apiClient } from '../api/client';
+import { Mail, Lock, ArrowLeft, ArrowRight, UserPlus, LogIn, User as UserIcon, Eye, EyeOff, AlertCircle, CheckCircle2, X, ShieldCheck } from 'lucide-react';
 import cmsLogo from '../assets/cms-logo.jpeg';
 import cloudBg from '../assets/cloud-bg.jpg';
 
 export const Login: React.FC = () => {
   const { login, register, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [ssoConfig, setSsoConfig] = useState<{ enabled: boolean; app: string; authorizeUrl: string } | null>(null);
 
   // Enforce pure Light Mode on the login page
   useEffect(() => {
@@ -36,6 +39,26 @@ export const Login: React.FC = () => {
       navigate('/dashboard', { replace: true });
     }
   }, [isAuthenticated, navigate]);
+
+  useEffect(() => {
+    const err = searchParams.get('login_error');
+    if (err) {
+      setLoginError(err);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .get<{ enabled: boolean; app: string; authorizeUrl: string } | null>('/auth/sso/config', null)
+      .then((cfg) => {
+        if (active && cfg) setSsoConfig(cfg);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
 
@@ -191,6 +214,30 @@ export const Login: React.FC = () => {
           {activeTab === 'login' ? (
             /* LOGIN FORM */
             <form onSubmit={handleLoginSubmit} className="space-y-4">
+              {ssoConfig?.enabled && (
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const sep = ssoConfig.authorizeUrl.includes('?') ? '&' : '?';
+                      window.location.href = `${ssoConfig.authorizeUrl}${sep}next=${encodeURIComponent('/cms/dashboard')}`;
+                    }}
+                    className="w-full py-2.5 px-3 rounded-xl bg-[#111111] hover:bg-[#1F1F1D] text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-sm border border-[#111111] cursor-pointer"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-[#F9C900]" aria-hidden="true" />
+                    <span>Login with CTSO WorkSpace</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#F9C900]" aria-hidden="true" />
+                  </button>
+                  <div className="relative flex items-center">
+                    <div className="flex-grow border-t border-slate-200" />
+                    <span className="shrink mx-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      atau akun lokal
+                    </span>
+                    <div className="flex-grow border-t border-slate-200" />
+                  </div>
+                </div>
+              )}
+
               {registerSuccess && (
                 <div
                   role="status"

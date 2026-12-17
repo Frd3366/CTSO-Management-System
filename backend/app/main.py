@@ -28,6 +28,7 @@ try:
             "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS replacement_current_shift VARCHAR;",
             "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS swap_current_shift VARCHAR;",
             "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS swap_replacement_current_shift VARCHAR;",
+            "ALTER TABLE holidays ADD COLUMN IF NOT EXISTS kind VARCHAR DEFAULT 'holiday';",
         ):
             try:
                 conn.execute(text(col_sql))

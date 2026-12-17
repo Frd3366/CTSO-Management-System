@@ -25,6 +25,16 @@ class Settings(BaseSettings):
     DB_POOL_TIMEOUT: int = int(os.getenv("DB_POOL_TIMEOUT", "30"))
     DB_POOL_RECYCLE: int = int(os.getenv("DB_POOL_RECYCLE", "1800"))
 
+    # CTSO WorkSpace SSO (v5.1 per-app grant flow)
+    WORKSPACE_URL: str = os.getenv("WORKSPACE_URL", "")
+    WORKSPACE_KEY: str = os.getenv("WORKSPACE_KEY", "")
+    SSO_APP: str = os.getenv("SSO_APP", "cms")
+    WORKSPACE_PUBLIC_URL: str = os.getenv("WORKSPACE_PUBLIC_URL", "")
+
+    @property
+    def sso_enabled(self) -> bool:
+        return bool(self.WORKSPACE_URL.strip() and self.WORKSPACE_KEY.strip())
+
     @property
     def cors_list(self) -> List[str]:
         if isinstance(self.CORS_ORIGINS, list):

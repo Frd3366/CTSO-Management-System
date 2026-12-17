@@ -7,6 +7,9 @@ class LoginRequest(BaseModel):
     email: str
     password: str
 
+class SsoCallbackRequest(BaseModel):
+    code: str
+
 class PasswordUpdate(BaseModel):
     new_password: str
     email: Optional[str] = None
@@ -190,7 +193,8 @@ class ActivityLogCreate(BaseModel):
     details: str
     ip_address: Optional[str] = "127.0.0.1"
 
-# Holiday
+# Holiday & Important Days
 class HolidayCreate(BaseModel):
     date: str
     name: str
+    kind: Optional[str] = "holiday"

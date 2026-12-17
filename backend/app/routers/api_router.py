@@ -992,7 +992,7 @@ def create_activity_log(req: ActivityLogCreate, db: Session = Depends(get_db)):
 @router.get("/holidays")
 def get_holidays(db: Session = Depends(get_db)):
     items = db.query(HolidayModel).all()
-    return {h.date: h.name for h in items}
+    return {h.date: h.name for h in items if (h.kind or "holiday") != "important"}
 
 @router.post("/holidays")
 def save_holiday(
@@ -1000,11 +1000,13 @@ def save_holiday(
     db: Session = Depends(get_db),
     _: UserModel = Depends(require_admin_or_spv)
 ):
+    kind_val = "important" if (req.kind or "").strip().lower() == "important" else "holiday"
     exist = db.query(HolidayModel).filter(HolidayModel.date == req.date).first()
     if exist:
         exist.name = req.name
+        exist.kind = kind_val
     else:
-        h = HolidayModel(date=req.date, name=req.name)
+        h = HolidayModel(date=req.date, name=req.name, kind=kind_val)
         db.add(h)
     db.commit()
     return {"success": True}
@@ -1143,7 +1145,9 @@ def pull_all_data(db: Session = Depends(get_db)):
         }
         for a in db.query(AnnouncementModel).order_by(AnnouncementModel.created_at.desc()).all()
     ]
-    holidays = {h.date: h.name for h in db.query(HolidayModel).all()}
+    all_holiday_rows = db.query(HolidayModel).all()
+    holidays = {h.date: h.name for h in all_holiday_rows if (h.kind or "holiday") != "important"}
+    important_days = {h.date: h.name for h in all_holiday_rows if (h.kind or "holiday") == "important"}
     requests_list = [
         {
             "id": r.id,
@@ -1214,6 +1218,7 @@ def pull_all_data(db: Session = Depends(get_db)):
         "schedules": schedules,
         "announcements": announcements,
         "holidays": holidays,
+        "importantDays": important_days,
         "requests": requests_list,
         "leaves": leaves_list,
         "activityLogs": activity_logs,

@@ -18,6 +18,7 @@ function lazyNamed<T extends Record<string, any>>(
 
 const Landing = lazyNamed(() => import('./pages/Landing'), 'Landing');
 const Login = lazyNamed(() => import('./pages/Login'), 'Login');
+const SsoCallback = lazyNamed(() => import('./pages/SsoCallback'), 'SsoCallback');
 const Dashboard = lazyNamed(() => import('./pages/Dashboard'), 'Dashboard');
 const MyStatus = lazyNamed(() => import('./pages/MyStatus'), 'MyStatus');
 const ShiftSchedule = lazyNamed(() => import('./pages/ShiftSchedule'), 'ShiftSchedule');
@@ -74,9 +75,10 @@ export const App: React.FC = () => {
             <ToastProvider>
               <Suspense fallback={<PageLoader />}>
                 <Routes>
-                  {/* Public Dual-View 3D Landing Page & Login Route */}
+                  {/* Public Dual-View 3D Landing Page, Login & SSO Callback Route */}
                   <Route path="/" element={<Landing />} />
                   <Route path="/login" element={<Login />} />
+                  <Route path="/auth/callback" element={<SsoCallback />} />
 
                 {/* Protected App Routes */}
                 <Route

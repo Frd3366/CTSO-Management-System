@@ -3,6 +3,8 @@ export interface HolidayRecord {
 }
 
 const CUSTOM_HOLIDAYS_KEY = 'cms_holidays';
+const SERVER_HOLIDAYS_KEY = 'cms_holidays_server';
+const IMPORTANT_DAYS_KEY = 'cms_important_days';
 const AUTO_HOLIDAYS_CACHE_KEY = 'cms_holidays_auto_cache';
 const AUTO_SYNC_META_KEY = 'cms_holidays_auto_sync_meta';
 const SYNC_TTL_MS = 30 * 24 * 60 * 60 * 1000; // Re-check at most once every 30 days per year
@@ -116,28 +118,69 @@ const buildBaseHolidays = (extraYears: number[] = []): HolidayRecord => {
   };
 };
 
+export const getStoredImportantDays = (): HolidayRecord => {
+  try {
+    const raw = localStorage.getItem(IMPORTANT_DAYS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // fallback
+  }
+  return {};
+};
+
+export const saveStoredImportantDays = (days: HolidayRecord) => {
+  try {
+    localStorage.setItem(IMPORTANT_DAYS_KEY, JSON.stringify(days));
+    window.dispatchEvent(new Event('cms_holidays_updated'));
+  } catch {
+    // fallback
+  }
+};
+
 export const getStoredHolidays = (focusYear?: number): HolidayRecord => {
   const base = buildBaseHolidays(focusYear ? [focusYear] : []);
+  const merged: HolidayRecord = { ...base };
   try {
+    const serverRaw = localStorage.getItem(SERVER_HOLIDAYS_KEY);
+    if (serverRaw) {
+      Object.assign(merged, JSON.parse(serverRaw));
+    }
     const raw = localStorage.getItem(CUSTOM_HOLIDAYS_KEY);
     if (raw) {
       const parsed: HolidayRecord = JSON.parse(raw);
-      const cleaned: HolidayRecord = {};
       Object.entries(parsed).forEach(([dateIso, name]) => {
         if (OBSOLETE_LEGACY_ENTRIES[dateIso] === name) return;
-        cleaned[dateIso] = name;
+        merged[dateIso] = name;
       });
-      return { ...base, ...cleaned };
     }
   } catch {
     // fallback
   }
-  return base;
+  const important = getStoredImportantDays();
+  Object.keys(important).forEach((dateIso) => {
+    delete merged[dateIso];
+  });
+  return merged;
 };
 
 export const saveStoredHolidays = (holidays: HolidayRecord) => {
   try {
     localStorage.setItem(CUSTOM_HOLIDAYS_KEY, JSON.stringify(holidays));
+    localStorage.setItem(SERVER_HOLIDAYS_KEY, JSON.stringify(holidays));
+    window.dispatchEvent(new Event('cms_holidays_updated'));
+  } catch {
+    // fallback
+  }
+};
+
+export const syncServerSpecialDays = (
+  serverHolidays: HolidayRecord = {},
+  serverImportantDays: HolidayRecord = {}
+) => {
+  try {
+    localStorage.setItem(SERVER_HOLIDAYS_KEY, JSON.stringify(serverHolidays));
+    localStorage.setItem(CUSTOM_HOLIDAYS_KEY, JSON.stringify(serverHolidays));
+    localStorage.setItem(IMPORTANT_DAYS_KEY, JSON.stringify(serverImportantDays));
     window.dispatchEvent(new Event('cms_holidays_updated'));
   } catch {
     // fallback

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { ArrowRight, Calendar, Clock, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -74,7 +74,12 @@ function isAssignmentActiveNow(
 }
 
 export const Landing: React.FC = () => {
+  const location = useLocation();
   const { isAuthenticated, schedules, employees, shifts, jobdesks } = useAuth();
+  const hasLoginError = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return Boolean(params.get('login_error'));
+  }, [location.search]);
   const { theme, toggleTheme } = useTheme();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [publicSnapshot, setPublicSnapshot] = useState<{
@@ -270,6 +275,10 @@ export const Landing: React.FC = () => {
       tvStats: stats,
     };
   }, [effectiveSchedules, effectiveEmployees, effectiveShifts, effectiveJobdesks, wita]);
+
+  if (hasLoginError) {
+    return <Navigate to={`/login${location.search}`} replace />;
+  }
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] dark:bg-[#141414] text-[#202020] dark:text-[#F4F4F4] font-sans antialiased selection:bg-[#FFD416]/40">

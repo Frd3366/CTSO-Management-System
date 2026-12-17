@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .database import get_db
 from .models import UserModel
+from .sso_workspace import verify_sso_grant_cached
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 
@@ -47,10 +48,15 @@ def get_current_user_optional(token: Optional[str] = Depends(oauth2_scheme), db:
     payload = decode_token(token)
     if not payload:
         return None
+    sso_grant = payload.get("sso_grant")
+    if sso_grant and not verify_sso_grant_cached(sso_grant):
+        return None
     user_id = payload.get("sub")
     if not user_id:
         return None
     user = db.query(UserModel).filter(UserModel.id == user_id).first()
+    if user and (getattr(user, "status", None) or "active").strip().lower() != "active":
+        return None
     return user
 
 def get_current_user(token: Optional[str] = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> UserModel:

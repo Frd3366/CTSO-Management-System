@@ -154,6 +154,7 @@ class HolidayModel(Base):
 
     date = Column(String, primary_key=True)  # YYYY-MM-DD
     name = Column(String, nullable=False)
+    kind = Column(String, default="holiday")  # holiday (Hari Besar) | important (Hari Penting)
 
 class PermissionModel(Base):
     __tablename__ = "role_permissions"

@@ -77,7 +77,7 @@ export const apiClient = {
     }
   },
 
-  async post<T = any>(endpoint: string, data: any): Promise<{ success: boolean; data?: T; error?: string }> {
+  async post<T = any>(endpoint: string, data: any): Promise<{ success: boolean; status?: number; data?: T; error?: string }> {
     try {
       const res = await fetch(`${API_BASE}${endpoint}`, {
         method: 'POST',
@@ -89,10 +89,10 @@ export const apiClient = {
       try {
         json = text ? JSON.parse(text) : {};
       } catch {
-        return { success: false, error: 'Backend tidak merespons JSON valid. Pastikan server backend berjalan.' };
+        return { success: false, status: res.status, error: 'Backend tidak merespons JSON valid. Pastikan server backend berjalan.' };
       }
-      if (!res.ok) return { success: false, error: json.detail || 'Request failed' };
-      return { success: true, data: json };
+      if (!res.ok) return { success: false, status: res.status, error: json.detail || 'Request failed' };
+      return { success: true, status: res.status, data: json };
     } catch (e: any) {
       return { success: false, error: e.message };
     }
