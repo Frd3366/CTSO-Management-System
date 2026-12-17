@@ -4,9 +4,6 @@ import { useToast } from '../context/ToastContext';
 import {
   User as UserIcon,
   KeyRound,
-  Mail,
-  Phone,
-  Building,
   Save,
   Camera,
   ShieldCheck,
@@ -27,7 +24,6 @@ export const SettingsProfile: React.FC = () => {
 
   const [displayName, setDisplayName] = useState(currentUser?.name || '');
   const [email, setEmail] = useState(currentUser?.email || '');
-  const [phone, setPhone] = useState(userEmployee?.phone || currentUser?.phone || '');
 
   // Password fields
   const [currentPassword, setCurrentPassword] = useState('');
@@ -44,7 +40,7 @@ export const SettingsProfile: React.FC = () => {
     }
     setIsSavingProfile(true);
     try {
-      const res = await updateOwnProfile({ name: displayName, email, phone });
+      const res = await updateOwnProfile({ name: displayName, email });
       if (!res.success) {
         showToast(res.error || 'Gagal memperbarui profil.', 'error');
         return;
@@ -177,38 +173,21 @@ export const SettingsProfile: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email Kontak</label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    readOnly={!isAdmin}
-                    disabled={!isAdmin}
-                    className={`w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs ${
-                      isAdmin
-                        ? 'bg-white dark:bg-black/20 text-slate-900 dark:text-white'
-                        : 'bg-slate-50 dark:bg-white/5 text-slate-500 dark:text-slate-400 cursor-not-allowed'
-                    }`}
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nomor Telepon</label>
-                  <input
-                    type="text"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    readOnly={!isAdmin}
-                    disabled={!isAdmin}
-                    className={`w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-mono ${
-                      isAdmin
-                        ? 'bg-white dark:bg-black/20 text-slate-900 dark:text-white'
-                        : 'bg-slate-50 dark:bg-white/5 text-slate-500 dark:text-slate-400 cursor-not-allowed'
-                    }`}
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email Kontak</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  readOnly={!isAdmin}
+                  disabled={!isAdmin}
+                  className={`w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs ${
+                    isAdmin
+                      ? 'bg-white dark:bg-black/20 text-slate-900 dark:text-white'
+                      : 'bg-slate-50 dark:bg-white/5 text-slate-500 dark:text-slate-400 cursor-not-allowed'
+                  }`}
+                  required
+                />
               </div>
 
               {isAdmin ? (
@@ -224,7 +203,7 @@ export const SettingsProfile: React.FC = () => {
                 </div>
               ) : (
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-                  Perubahan nama, email, atau nomor telepon hanya dapat dilakukan oleh Admin melalui halaman <strong className="text-slate-700 dark:text-slate-200">Employees</strong>.
+                  Perubahan nama atau email hanya dapat dilakukan oleh Admin melalui halaman <strong className="text-slate-700 dark:text-slate-200">Employees</strong>.
                 </p>
               )}
             </form>

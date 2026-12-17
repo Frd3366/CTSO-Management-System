@@ -246,7 +246,6 @@ export const INITIAL_USERS: User[] = [
     teamName: 'Team Core Network Ops',
     department: 'Central IT & Operations',
     avatarText: 'AD',
-    phone: '0812-0000-0001',
     createdAt: '2026-11-15T00:00:00Z',
     lastLogin: 'Never',
     password: 'admin123'

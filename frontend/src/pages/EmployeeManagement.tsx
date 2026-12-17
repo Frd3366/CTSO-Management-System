@@ -11,7 +11,6 @@ import {
   Plus,
   Edit2,
   Building,
-  Phone,
   Mail,
   Calendar,
   Layers,
@@ -47,7 +46,7 @@ const EMPLOYEE_RELIGION_OPTIONS = [
 ] as const;
 
 export const EmployeeManagement: React.FC = () => {
-  const { employees, teams, currentUser, addEmployee, updateEmployee, deleteEmployee, users, addUser, updateUser, deleteUser } = useAuth();
+  const { employees, teams, currentUser, addEmployee, updateEmployee, deleteEmployee, users, addUser, updateUser } = useAuth();
   const { showToast } = useToast();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -71,7 +70,6 @@ export const EmployeeManagement: React.FC = () => {
   const [formReligion, setFormReligion] = useState<string>('');
   const [formLevel, setFormLevel] = useState<string>('Junior');
   const [formEmail, setFormEmail] = useState('');
-  const [formPhone, setFormPhone] = useState('');
   const [formTeamId, setFormTeamId] = useState('team_core');
   const [formLocation, setFormLocation] = useState<WorkLocation>('Badung');
   const [formRole, setFormRole] = useState<'Admin' | 'SPV' | 'Employee'>('Employee');
@@ -110,7 +108,6 @@ export const EmployeeManagement: React.FC = () => {
     setFormReligion('');
     setFormLevel('Junior');
     setFormEmail('');
-    setFormPhone('');
     setFormTeamId(teams[0]?.id || 'team_core');
     setFormLocation('Badung');
     setFormRole('Employee');
@@ -133,7 +130,6 @@ export const EmployeeManagement: React.FC = () => {
     const validLevel = EMPLOYEE_LEVEL_OPTIONS.includes(emp.level as any) ? emp.level : 'Junior';
     setFormLevel(validLevel);
     setFormEmail(emp.email);
-    setFormPhone(emp.phone);
     setFormTeamId(emp.teamId);
     setFormLocation(emp.defaultLocation);
     setFormRole(emp.role || 'Employee');
@@ -158,15 +154,9 @@ export const EmployeeManagement: React.FC = () => {
 
   const handleConfirmDelete = () => {
     if (!selectedEmpForDelete) return;
-    const linkedUser = users.find(
-      (u) => u.employeeId === selectedEmpForDelete.id || u.email.toLowerCase() === selectedEmpForDelete.email.toLowerCase()
-    );
     const res = deleteEmployee(selectedEmpForDelete.id);
     if (res.success) {
-      if (linkedUser) {
-        deleteUser(linkedUser.id);
-      }
-      showToast(`Data karyawan ${selectedEmpForDelete.name} dan akun user berhasil dihapus.`, 'success');
+      showToast(`Data karyawan ${selectedEmpForDelete.name} dan akun user terkait berhasil dihapus.`, 'success');
     } else {
       showToast(res.error || 'Gagal menghapus karyawan.', 'error');
     }
@@ -241,7 +231,6 @@ export const EmployeeManagement: React.FC = () => {
         religion: formReligion,
         level: formLevel,
         email: cleanEmail,
-        phone: formPhone,
         defaultLocation: formLocation,
         role: formRole,
         status: formStatus,
@@ -276,7 +265,6 @@ export const EmployeeManagement: React.FC = () => {
         religion: formReligion,
         level: formLevel,
         email: cleanEmail,
-        phone: formPhone,
         defaultLocation: formLocation,
         status: formStatus,
         role: formRole,
@@ -293,8 +281,7 @@ export const EmployeeManagement: React.FC = () => {
           userId: formEmployeeNo,
           role: formRole,
           status: formStatus,
-          password: 'admin123',
-          phone: formPhone
+          password: 'admin123'
         });
       }
 
@@ -305,14 +292,13 @@ export const EmployeeManagement: React.FC = () => {
 
   // Export Employee List to CSV (PRD 12.3)
   const handleExport = () => {
-    const headers = ['Employee ID', 'Nama Lengkap', 'Nama Panggilan', 'Jabatan', 'Email', 'Telepon', 'Status', 'Tanggal Bergabung'];
+    const headers = ['Employee ID', 'Nama Lengkap', 'Nama Panggilan', 'Jabatan', 'Email', 'Status', 'Tanggal Bergabung'];
     const rows = filteredEmployees.map((e) => [
       e.employeeNo,
       `"${e.name}"`,
       `"${e.nickname || ''}"`,
       `"${e.level}"`,
       e.email,
-      e.phone,
       e.status,
       e.joinDate
     ]);
@@ -438,7 +424,7 @@ export const EmployeeManagement: React.FC = () => {
                 <th className="py-3 px-4">Agama</th>
                 <th className="py-3 px-4">Level</th>
                 <th className="py-3 px-4">Role Akun</th>
-                <th className="py-3 px-4">Kontak</th>
+                <th className="py-3 px-4">Email</th>
                 <th className="py-3 px-4 text-center">Status</th>
                 {isAdmin && <th className="py-3 px-4 text-right">Aksi</th>}
               </tr>
@@ -494,7 +480,6 @@ export const EmployeeManagement: React.FC = () => {
                     </td>
                     <td className="py-3 px-4 text-slate-500 dark:text-gray-400 text-[11px] font-mono">
                       <div>{emp.email}</div>
-                      <div>{emp.phone}</div>
                     </td>
                     <td className="py-3 px-4 text-center">
                       <span
@@ -638,29 +623,16 @@ export const EmployeeManagement: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Email Resmi</label>
-              <input
-                type="email"
-                value={formEmail}
-                onChange={(e) => setFormEmail(e.target.value)}
-                placeholder="nama@ctso.internal"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-[#F9C900]"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Nomor Telepon</label>
-              <input
-                type="text"
-                value={formPhone}
-                onChange={(e) => setFormPhone(e.target.value)}
-                placeholder="0812-xxxx-xxxx"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white text-xs font-mono focus:outline-none focus:border-[#F9C900]"
-                required
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Email Resmi</label>
+            <input
+              type="email"
+              value={formEmail}
+              onChange={(e) => setFormEmail(e.target.value)}
+              placeholder="nama@ctso.internal"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-[#F9C900]"
+              required
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -717,7 +689,7 @@ export const EmployeeManagement: React.FC = () => {
         <div className="space-y-3">
           <p className="text-xs text-slate-600 dark:text-gray-400">
             Apakah Anda yakin ingin menghapus data karyawan <strong>{selectedEmpForDelete?.name}</strong> ({selectedEmpForDelete?.employeeNo})?
-            Jadwal shift terkait karyawan ini juga akan dihapus.
+            Akun terkait di <strong>User &amp; Role Accounts</strong> serta jadwal shift karyawan ini juga akan dihapus.
           </p>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-white/10">

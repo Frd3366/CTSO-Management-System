@@ -106,7 +106,6 @@ export const formatBackupPayload = (snapshot: BackupDataSnapshot, sheetUrl: stri
       e.level || '',
       e.role || '',
       e.email || '',
-      e.phone || '',
       e.defaultLocation || '',
       e.status || 'active'
     ]),

@@ -141,7 +141,7 @@ interface AuthContextType {
     newPassword: string
   ) => Promise<{ success: boolean; error?: string; message?: string }>;
   updateOwnProfile: (
-    data: { name: string; email: string; phone: string }
+    data: { name: string; email: string }
   ) => Promise<{ success: boolean; error?: string; message?: string }>;
   deleteUser: (id: string) => boolean;
   register: (
@@ -261,7 +261,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...emp,
           email: emp.email || prev.email,
           nickname: emp.nickname || prev.nickname || '',
-          phone: emp.phone && emp.phone !== '-' ? emp.phone : prev.phone || '-',
           gender: emp.gender || prev.gender || 'male',
           religion: emp.religion ?? prev.religion ?? '',
           level: emp.level || prev.level || 'Junior'
@@ -301,7 +300,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...u,
           email: preferNewEmail ? u.email : prev.email || u.email,
           password: u.password || prev.password,
-          phone: u.phone && u.phone !== '-' ? u.phone : prev.phone || '-',
           lastLogin: u.lastLogin || prev.lastLogin || ''
         };
       } else {
@@ -517,7 +515,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                   role: su.role || existing?.role || 'Employee',
                   status: su.status || existing?.status || 'active',
                   avatarText: (su.name || 'U').substring(0, 2).toUpperCase(),
-                  phone: existing?.phone || '-',
                   password: existing?.password,
                   createdAt: su.createdAt || existing?.createdAt || new Date().toISOString(),
                   lastLogin: su.lastLogin || existing?.lastLogin || ''
@@ -762,7 +759,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           teamName: emp.teamName,
           department: 'Operations',
           avatarText: emp.avatarText,
-          phone: emp.phone,
           createdAt: new Date().toISOString(),
           lastLogin: 'Active Now'
         };
@@ -777,7 +773,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           role: role,
           status: 'active',
           avatarText: role.substring(0, 2).toUpperCase(),
-          phone: '-',
           createdAt: new Date().toISOString(),
           lastLogin: 'Active Now'
         };
@@ -812,7 +807,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         role: userData.role || 'Employee',
         status: userData.status || 'active',
         avatarText: initials,
-        phone: userData.phone || '-',
         createdAt: new Date().toISOString(),
         lastLogin: 'Belum pernah login',
         password: resolvedPassword
@@ -859,7 +853,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         prev && prev.id === id ? { ...prev, ...updatedData } : prev
       );
 
-      // Bidirectional sync: if any shared field (userId/Employee ID, name, email, role, status, phone) changed, sync linked Employee & Schedules
+      // Bidirectional sync: if any shared field (userId/Employee ID, name, email, role, status) changed, sync linked Employee & Schedules
       const targetEmpId = updatedData.employeeId || prevUser?.employeeId;
       const prevEmailLower = (prevUser?.email || '').trim().toLowerCase();
       const prevNameLower = (prevUser?.name || '').trim().toLowerCase();
@@ -876,8 +870,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           updatedData.name ||
           updatedData.email ||
           updatedData.role ||
-          updatedData.status ||
-          updatedData.phone !== undefined)
+          updatedData.status)
       ) {
         const nextEmpNo = updatedData.userId?.trim() || linkedEmp.employeeNo;
         const nextEmpName = updatedData.name?.trim() || linkedEmp.name;
@@ -889,7 +882,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             : updatedData.status === 'inactive' || updatedData.status === 'pending'
               ? 'inactive'
               : linkedEmp.status;
-        const nextEmpPhone = updatedData.phone !== undefined ? updatedData.phone : linkedEmp.phone;
         const nextAvatar = nextEmpName
           .split(' ')
           .map((w) => w[0])
@@ -902,8 +894,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           nextEmpName !== linkedEmp.name ||
           nextEmpEmail !== linkedEmp.email ||
           nextEmpRole !== linkedEmp.role ||
-          nextEmpStatus !== linkedEmp.status ||
-          nextEmpPhone !== linkedEmp.phone;
+          nextEmpStatus !== linkedEmp.status;
 
         if (empChanged) {
           setEmployees((prev) =>
@@ -916,7 +907,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     email: nextEmpEmail,
                     role: nextEmpRole,
                     status: nextEmpStatus,
-                    phone: nextEmpPhone,
                     avatarText: nextAvatar
                   }
                 : e
@@ -940,8 +930,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 name: nextEmpName,
                 email: nextEmpEmail,
                 role: nextEmpRole,
-                status: nextEmpStatus,
-                phone: nextEmpPhone
+                status: nextEmpStatus
               }).catch((e) => console.warn('Failed to sync employee from user update', e));
             }
           });
@@ -953,8 +942,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         updatedData.email ||
         updatedData.role ||
         updatedData.userId ||
-        updatedData.status ||
-        updatedData.phone !== undefined
+        updatedData.status
       ) {
         apiClient.isBackendAvailable().then((isUp) => {
           if (isUp) {
@@ -963,8 +951,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               email: updatedData.email?.trim().toLowerCase(),
               role: updatedData.role,
               employee_id: updatedData.userId?.trim(),
-              status: updatedData.status,
-              phone: updatedData.phone
+              status: updatedData.status
             }).catch((e) => console.warn('Failed to update user profile on backend', e));
           }
         });
@@ -1088,7 +1075,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (data: {
       name: string;
       email: string;
-      phone: string;
     }): Promise<{ success: boolean; error?: string; message?: string }> => {
       if (!currentUser) {
         return { success: false, error: 'Sesi pengguna tidak ditemukan.' };
@@ -1101,7 +1087,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       const cleanName = data.name.trim();
       const cleanEmail = data.email.trim().toLowerCase();
-      const cleanPhone = data.phone.trim();
       if (!cleanName || !cleanEmail) {
         return { success: false, error: 'Nama dan email wajib diisi.' };
       }
@@ -1110,8 +1095,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (isUp) {
         const res = await apiClient.put<{ success: boolean; message?: string }>('/auth/profile', {
           name: cleanName,
-          email: cleanEmail,
-          phone: cleanPhone
+          email: cleanEmail
         });
         if (!res.success) {
           return { success: false, error: res.error || 'Gagal memperbarui profil di server.' };
@@ -1126,13 +1110,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       setCurrentUser((prev) =>
         prev
-          ? { ...prev, name: cleanName, email: cleanEmail, phone: cleanPhone, avatarText: initials || prev.avatarText }
+          ? { ...prev, name: cleanName, email: cleanEmail, avatarText: initials || prev.avatarText }
           : prev
       );
       setUsers((prev) =>
         prev.map((u) =>
           u.id === currentUser.id
-            ? { ...u, name: cleanName, email: cleanEmail, phone: cleanPhone, avatarText: initials || u.avatarText }
+            ? { ...u, name: cleanName, email: cleanEmail, avatarText: initials || u.avatarText }
             : u
         )
       );
@@ -1140,7 +1124,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setEmployees((prev) =>
           prev.map((e) =>
             e.id === currentUser.employeeId || e.employeeNo === currentUser.employeeId
-              ? { ...e, name: cleanName, email: cleanEmail, phone: cleanPhone }
+              ? { ...e, name: cleanName, email: cleanEmail }
               : e
           )
         );
@@ -1151,24 +1135,68 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [currentUser, addActivityLog]
   );
 
+  // Shared identity matcher for bidirectional User <-> Employee sync & deletion
+  const userMatchesEmployee = useCallback((u: User, emp: EmployeeItem): boolean => {
+    const uEmpId = (u.employeeId || '').trim().toLowerCase();
+    const uUid = (u.userId || '').trim().toLowerCase();
+    const uEmail = (u.email || '').trim().toLowerCase();
+    const uName = (u.name || '').trim().toLowerCase();
+    const eId = (emp.id || '').trim().toLowerCase();
+    const eNo = (emp.employeeNo || '').trim().toLowerCase();
+    const eEmail = (emp.email || '').trim().toLowerCase();
+    const eName = (emp.name || '').trim().toLowerCase();
+    return Boolean(
+      (uEmpId && (uEmpId === eId || (eNo && uEmpId === eNo))) ||
+      (uUid && eNo && uUid === eNo) ||
+      (uEmail && eEmail && uEmail === eEmail) ||
+      (uName && eName && uName === eName)
+    );
+  }, []);
+
   const deleteUser = useCallback(
     (id: string) => {
       const userToDelete = users.find((u) => u.id === id);
-      if (userToDelete?.email === 'admin@ctso.net') {
+      if (userToDelete?.email?.trim().toLowerCase() === 'admin@ctso.net') {
         return false;
       }
+      const linkedEmps = userToDelete
+        ? employees.filter((e) => userMatchesEmployee(userToDelete, e))
+        : [];
+      const linkedEmpIds = new Set(linkedEmps.map((e) => e.id));
+      const linkedEmpNos = new Set(linkedEmps.map((e) => e.employeeNo));
+
       setUsers((prev) => prev.filter((u) => u.id !== id));
+      if (linkedEmps.length > 0) {
+        setEmployees((prev) => prev.filter((e) => !linkedEmpIds.has(e.id)));
+        setSchedules((prev) =>
+          prev.filter(
+            (s) =>
+              !linkedEmpIds.has(s.employeeId) &&
+              !linkedEmpNos.has(s.employeeId) &&
+              !linkedEmpNos.has(s.employeeCode)
+          )
+        );
+      }
+
       apiClient.isBackendAvailable().then((isUp) => {
         if (isUp) {
           apiClient.delete(`/auth/users/${id}`).catch((e) => console.warn('Failed to delete user on backend', e));
         }
       });
       if (userToDelete) {
-        addActivityLog('DELETE_USER', 'auth', `Akun ${userToDelete.name} (${userToDelete.email}) dihapus`);
+        const linkedSummary =
+          linkedEmps.length > 0
+            ? ` beserta data karyawan ${linkedEmps.map((e) => e.name).join(', ')}`
+            : '';
+        addActivityLog(
+          'DELETE_USER',
+          'auth',
+          `Akun ${userToDelete.name} (${userToDelete.email})${linkedSummary} dihapus`
+        );
       }
       return true;
     },
-    [users, addActivityLog]
+    [users, employees, userMatchesEmployee, addActivityLog]
   );
 
   const register = useCallback(
@@ -1246,7 +1274,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         name: cleanName,
         level: role === 'Admin' ? 'Head' : role === 'SPV' ? 'SPV' : 'Junior',
         email: cleanEmail,
-        phone: '-',
         defaultLocation: 'Badung',
         defaultJobdesk: undefined,
         status: 'inactive',
@@ -1266,7 +1293,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         role: role,
         status: 'pending',
         avatarText: initials,
-        phone: '-',
         createdAt: new Date().toISOString(),
         lastLogin: '',
         password: password
@@ -1429,7 +1455,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             role: backendUser.role || 'Employee',
             status: 'active',
             avatarText: (backendUser.name || 'U').substring(0, 2).toUpperCase(),
-            phone: '-',
             createdAt: new Date().toISOString(),
             lastLogin: loginTimeIso
           };
@@ -3589,8 +3614,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             level: employee.level || 'Junior',
             status: employee.status || 'active',
             default_location: employee.defaultLocation || 'Badung',
-            email: employee.email || null,
-            phone: employee.phone || null
+            email: employee.email || null
           }).catch((e) => console.warn('Failed to persist employee to backend', e));
         }
       });
@@ -3610,7 +3634,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const nextEmpEmail = employee.email?.trim().toLowerCase() || prevEmp?.email;
       const nextEmpRole = employee.role || prevEmp?.role;
       const nextEmpStatus = employee.status || prevEmp?.status;
-      const nextEmpPhone = employee.phone !== undefined ? employee.phone : prevEmp?.phone;
       const nextAvatar = nextEmpName
         ? nextEmpName
             .split(' ')
@@ -3620,15 +3643,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             .toUpperCase()
         : undefined;
 
-      // Cascade ALL shared Employee fields (ID, Name, Email, Role, Status, Phone) to Schedules, linked User Account, and Current Session
+      // Cascade ALL shared Employee fields (ID, Name, Email, Role, Status) to Schedules, linked User Account, and Current Session
       if (
         prevEmp &&
         (employee.employeeNo ||
           employee.name ||
           employee.email ||
           employee.role ||
-          employee.status ||
-          employee.phone !== undefined)
+          employee.status)
       ) {
         if (nextEmpNo && nextEmpName && (nextEmpNo !== prevEmp.employeeNo || nextEmpName !== prevEmp.name)) {
           setSchedules((prev) =>
@@ -3663,7 +3685,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 u.status === 'pending' && nextEmpStatus === 'inactive'
                   ? 'pending'
                   : (nextEmpStatus as User['status']) || u.status,
-              phone: nextEmpPhone !== undefined ? nextEmpPhone : u.phone,
               avatarText: nextAvatar || u.avatarText
             };
           })
@@ -3688,7 +3709,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               prev.status === 'pending' && nextEmpStatus === 'inactive'
                 ? 'pending'
                 : (nextEmpStatus as User['status']) || prev.status,
-            phone: nextEmpPhone !== undefined ? nextEmpPhone : prev.phone,
             avatarText: nextAvatar || prev.avatarText
           };
         });
@@ -3706,8 +3726,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             level: employee.level,
             status: employee.status,
             default_location: employee.defaultLocation,
-            email: employee.email,
-            phone: employee.phone
+            email: employee.email
           }).catch((e) => console.warn('Failed to update employee on backend', e));
         }
       });
@@ -3722,7 +3741,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const target = employees.find((e) => e.id === id);
       if (!target) return { success: false, error: 'Data karyawan tidak ditemukan.' };
 
+      const linkedUsers = users.filter((u) => userMatchesEmployee(u, target));
+      if (linkedUsers.some((u) => (u.email || '').trim().toLowerCase() === 'admin@ctso.net')) {
+        return { success: false, error: 'Akun Super Admin utama tidak dapat dihapus.' };
+      }
+      const linkedUserIds = new Set(linkedUsers.map((u) => u.id));
+
       setEmployees((prev) => prev.filter((e) => e.id !== id));
+      if (linkedUserIds.size > 0) {
+        setUsers((prev) => prev.filter((u) => !linkedUserIds.has(u.id)));
+      }
       setSchedules((prev) =>
         prev.filter(
           (s) =>
@@ -3738,10 +3766,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       });
 
-      addActivityLog('DELETE_EMPLOYEE', 'employee', `Menghapus data karyawan ${target.name} (${target.employeeNo})`);
+      const linkedNote =
+        linkedUsers.length > 0
+          ? ` beserta akun ${linkedUsers.map((u) => u.email).join(', ')}`
+          : '';
+      addActivityLog(
+        'DELETE_EMPLOYEE',
+        'employee',
+        `Menghapus data karyawan ${target.name} (${target.employeeNo})${linkedNote}`
+      );
       return { success: true };
     },
-    [employees, addActivityLog]
+    [employees, users, userMatchesEmployee, addActivityLog]
   );
 
   const markNotificationAsRead = useCallback((id: string) => {
@@ -3863,7 +3899,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const syncedEmail = linked.email || u.email;
       const syncedRole = (linked.role as User['role']) || u.role;
       const syncedStatus = (linked.status as User['status']) || u.status;
-      const syncedPhone = linked.phone || u.phone;
       const syncedAvatar =
         syncedName
           .split(' ')
@@ -3877,8 +3912,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         u.name === syncedName &&
         u.email === syncedEmail &&
         u.role === syncedRole &&
-        u.status === syncedStatus &&
-        u.phone === syncedPhone
+        u.status === syncedStatus
       ) {
         return u;
       }
@@ -3890,7 +3924,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         email: syncedEmail,
         role: syncedRole,
         status: syncedStatus,
-        phone: syncedPhone,
         avatarText: syncedAvatar
       };
     });

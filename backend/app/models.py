@@ -33,7 +33,6 @@ class EmployeeModel(Base):
     status = Column(String, default="active")  # active, inactive
     default_location = Column(String, default="Badung")  # Badung, Denpasar, Bandung
     email = Column(String, nullable=True)
-    phone = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class ShiftModel(Base):

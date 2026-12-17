@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from typing import Optional
 from urllib.parse import urlparse
 from datetime import datetime, timedelta
@@ -102,8 +102,7 @@ def get_employees(db: Session = Depends(get_db)):
             "level": e.level or "Junior",
             "status": e.status,
             "defaultLocation": e.default_location,
-            "email": e.email,
-            "phone": e.phone
+            "email": e.email
         }
         for e in items
     ]
@@ -224,11 +223,40 @@ def update_employee(
 def delete_employee(
     emp_id: str,
     db: Session = Depends(get_db),
-    _: UserModel = Depends(require_admin_or_spv)
+    _: UserModel = Depends(require_admin)
 ):
     emp = db.query(EmployeeModel).filter(EmployeeModel.id == emp_id).first()
     if not emp:
         raise HTTPException(status_code=404, detail="Karyawan tidak ditemukan.")
+
+    user_filters = []
+    emp_id_clean = (emp.id or "").strip().lower()
+    emp_no_clean = (emp.employee_no or "").strip().lower()
+    emp_email_clean = (emp.email or "").strip().lower()
+    emp_name_clean = (emp.name or "").strip().lower()
+    if emp_id_clean:
+        user_filters.append(func.lower(func.trim(UserModel.employee_id)) == emp_id_clean)
+    if emp_no_clean:
+        user_filters.append(func.lower(func.trim(UserModel.employee_id)) == emp_no_clean)
+    if emp_email_clean:
+        user_filters.append(func.lower(func.trim(UserModel.email)) == emp_email_clean)
+    if emp_name_clean:
+        user_filters.append(func.lower(func.trim(UserModel.name)) == emp_name_clean)
+
+    linked_users = db.query(UserModel).filter(or_(*user_filters)).all() if user_filters else []
+    if any((u.email or "").strip().lower() == "admin@ctso.net" for u in linked_users):
+        raise HTTPException(status_code=400, detail="Akun Super Admin utama tidak dapat dihapus.")
+
+    for u in linked_users:
+        db.delete(u)
+
+    id_refs = [x for x in (emp.id, emp.employee_no) if x]
+    if id_refs:
+        db.query(ScheduleModel).filter(
+            (ScheduleModel.employee_id.in_(id_refs)) |
+            (ScheduleModel.employee_code.in_(id_refs))
+        ).delete(synchronize_session=False)
+
     db.delete(emp)
     db.commit()
     return {"success": True}
@@ -1082,8 +1110,7 @@ def pull_all_data(db: Session = Depends(get_db)):
             "level": e.level or "Junior",
             "status": e.status,
             "defaultLocation": e.default_location,
-            "email": e.email or "",
-            "phone": e.phone or ""
+            "email": e.email or ""
         }
         for e in db.query(EmployeeModel).all()
     ]
@@ -1266,7 +1293,6 @@ def push_all_data(
                 exist.status = emp_data.get("status", exist.status)
                 exist.default_location = emp_data.get("defaultLocation", exist.default_location)
                 exist.email = emp_email or exist.email
-                exist.phone = emp_data.get("phone", exist.phone)
             else:
                 new_emp = EmployeeModel(
                     id=emp_data.get("id"),
@@ -1279,8 +1305,7 @@ def push_all_data(
                     level=emp_data.get("level", "Junior"),
                     status=emp_data.get("status", "active"),
                     default_location=emp_data.get("defaultLocation", "Badung"),
-                    email=emp_email,
-                    phone=emp_data.get("phone")
+                    email=emp_email
                 )
                 db.add(new_emp)
 
@@ -1634,7 +1659,6 @@ def get_public_live_workspace(db: Session = Depends(get_db)):
                 "status": e.status or "active",
                 "role": e.role or "Employee",
                 "email": "",
-                "phone": "",
                 "joinDate": "",
             }
             for e in employees

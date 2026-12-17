@@ -17,7 +17,6 @@ import {
   Clock,
   Mail,
   User as UserIcon,
-  Phone,
   Trash2,
   UserPlus,
   Link as LinkIcon,
@@ -263,7 +262,6 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
           name: formName.trim(),
           level: formRole === 'Admin' ? 'Head' : formRole === 'SPV' ? 'SPV' : 'Junior',
           email: cleanEmail,
-          phone: '-',
           defaultLocation: 'Badung',
           defaultJobdesk: undefined,
           status: formStatus === 'active' ? 'active' : 'inactive',
@@ -434,7 +432,6 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
           role: emp.role || 'Employee',
           status: emp.status || 'active',
           password: 'ctsogx123',
-          phone: emp.phone,
           department: emp.teamName
         });
         syncedCount++;
@@ -484,8 +481,12 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
       setIsDeleteModalOpen(false);
       return;
     }
-    deleteUser(selectedAccount.id);
-    showToast(`Akun pengguna ${selectedAccount.name} berhasil dihapus.`, 'success');
+    const ok = deleteUser(selectedAccount.id);
+    if (ok) {
+      showToast(`Akun ${selectedAccount.name} dan data karyawan terkait berhasil dihapus.`, 'success');
+    } else {
+      showToast('Akun Super Administrator default tidak boleh dihapus.', 'error');
+    }
     setIsDeleteModalOpen(false);
   };
 
@@ -1113,7 +1114,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
         <div className="space-y-3">
           <p className="text-xs text-slate-600 dark:text-gray-400">
             Apakah Anda yakin ingin menghapus akun <strong>{selectedAccount?.name}</strong> ({selectedAccount?.email})?
-            Akun ini tidak akan dapat login lagi ke sistem.
+            Akun ini tidak akan dapat login lagi dan data karyawan terkait di halaman <strong>Employees</strong> (beserta jadwal shift) akan ikut terhapus.
           </p>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-white/10">

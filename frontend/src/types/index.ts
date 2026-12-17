@@ -17,7 +17,6 @@ export interface User {
   department?: string;
   avatarText?: string;
   avatarUrl?: string;
-  phone?: string;
   createdAt: string;
   lastLogin: string;
   password?: string;
@@ -110,7 +109,6 @@ export interface EmployeeItem {
   religion?: EmployeeReligion | string;
   level: string; // e.g. Lead Operations, Senior Specialist, Technician, NOC Engineer
   email: string;
-  phone: string;
   teamId?: string;
   teamName?: string;
   defaultLocation: WorkLocation;

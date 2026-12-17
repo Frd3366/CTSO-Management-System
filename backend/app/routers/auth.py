@@ -1,13 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from datetime import datetime
 from typing import Optional
 import secrets
 import uuid
 from ..config import settings
 from ..database import get_db
-from ..models import UserModel, EmployeeModel
+from ..models import UserModel, EmployeeModel, ScheduleModel
 from ..schemas import LoginRequest, SsoCallbackRequest, TokenResponse, UserCreate, UserUpdate, PasswordUpdate
 from ..security import (
     verify_password,
@@ -675,8 +675,6 @@ def update_user_by_admin(
             linked_emp.role = req.role
         if req.status in ("active", "inactive", "pending"):
             linked_emp.status = "active" if req.status == "active" else "inactive"
-        if req.phone is not None:
-            linked_emp.phone = req.phone
 
     db.commit()
     db.refresh(user)
@@ -700,7 +698,6 @@ def update_own_profile(
 ):
     new_name = (payload.get("name") or "").strip()
     new_email = (payload.get("email") or "").strip().lower()
-    new_phone = payload.get("phone")
 
     if not new_name or not new_email:
         raise HTTPException(status_code=400, detail="Nama dan email wajib diisi.")
@@ -728,8 +725,6 @@ def update_own_profile(
         if emp:
             emp.name = new_name
             emp.email = new_email
-            if new_phone is not None:
-                emp.phone = str(new_phone).strip()
 
     db.commit()
     db.refresh(user)
@@ -739,8 +734,7 @@ def update_own_profile(
         "user": {
             "id": user.id,
             "name": user.name,
-            "email": user.email,
-            "phone": str(new_phone).strip() if new_phone is not None else None
+            "email": user.email
         }
     }
 
@@ -829,8 +823,31 @@ def delete_user(user_id: str, db: Session = Depends(get_db), admin: UserModel = 
     user = db.query(UserModel).filter(UserModel.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User tidak ditemukan.")
-    if user.email == "admin@ctso.net":
+    if (user.email or "").strip().lower() == "admin@ctso.net":
         raise HTTPException(status_code=400, detail="Akun Super Admin utama tidak dapat dihapus.")
+
+    emp_filters = []
+    uid_ref = (user.employee_id or "").strip().lower()
+    u_email = (user.email or "").strip().lower()
+    u_name = (user.name or "").strip().lower()
+    if uid_ref:
+        emp_filters.append(func.lower(func.trim(EmployeeModel.id)) == uid_ref)
+        emp_filters.append(func.lower(func.trim(EmployeeModel.employee_no)) == uid_ref)
+    if u_email:
+        emp_filters.append(func.lower(func.trim(EmployeeModel.email)) == u_email)
+    if u_name:
+        emp_filters.append(func.lower(func.trim(EmployeeModel.name)) == u_name)
+
+    linked_emps = db.query(EmployeeModel).filter(or_(*emp_filters)).all() if emp_filters else []
+    for le in linked_emps:
+        id_refs = [x for x in (le.id, le.employee_no) if x]
+        if id_refs:
+            db.query(ScheduleModel).filter(
+                (ScheduleModel.employee_id.in_(id_refs)) |
+                (ScheduleModel.employee_code.in_(id_refs))
+            ).delete(synchronize_session=False)
+        db.delete(le)
+
     db.delete(user)
     db.commit()
     return {"success": True}
