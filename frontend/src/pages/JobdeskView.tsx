@@ -23,7 +23,8 @@ import {
   Edit2,
   FileText,
   StickyNote,
-  X
+  X,
+  Bookmark
 } from 'lucide-react';
 import { ScheduleAssignment, WorkLocation } from '../types';
 import {
@@ -37,6 +38,7 @@ import {
   isOffShiftCode
 } from '../utils/codeStyles';
 import { CUSTOM_AGENTS_STORAGE_KEY, CUSTOM_AGENTS_UPDATED_EVENT, getStoredAgents, saveStoredAgents } from '../utils/agentStorage';
+import { getStoredImportantDays, HolidayRecord } from '../utils/holidayUtils';
 import { parseLocalDate, formatLocalDateIso, getTodayIso, formatDateShortNoDayIndo } from '../utils/dateUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getScheduleNoteBadge } from '../utils/scheduleNote';
@@ -75,6 +77,14 @@ export const JobdeskView: React.FC = () => {
   const clearEmployeeSelection = () => {
     setSelectedEmployeeIds([]);
   };
+
+  // Hari Penting (read-only indicator synced from Schedule)
+  const [importantDays, setImportantDays] = useState<HolidayRecord>(() => getStoredImportantDays());
+  useEffect(() => {
+    const onUpdated = () => setImportantDays(getStoredImportantDays());
+    window.addEventListener('cms_holidays_updated', onUpdated);
+    return () => window.removeEventListener('cms_holidays_updated', onUpdated);
+  }, []);
 
   // Add / Assign Jobdesk Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -665,6 +675,15 @@ export const JobdeskView: React.FC = () => {
         </div>
       )}
 
+      {/* Daily View Hari Penting Banner (visible to all employees, read-only) */}
+      {viewMode === 'daily' && importantDays[currentDateStr] && (
+        <div className="rounded-2xl px-4 py-2.5 border bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 flex items-center gap-2 text-xs">
+          <Bookmark className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+          <span className="font-bold shrink-0">Hari Penting:</span>
+          <span className="font-semibold truncate">{importantDays[currentDateStr]}</span>
+        </div>
+      )}
+
       {/* VIEW 1: DAILY KANBAN (PRD Section 6.2) — Unified card sizing matching Agents page */}
       {viewMode === 'daily' && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
@@ -852,23 +871,36 @@ export const JobdeskView: React.FC = () => {
                   </th>
                   {weeklyDays.map((d) => {
                     const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
+                    const importantName = importantDays[d.iso];
                     return (
                       <th
                         key={d.iso}
+                        title={importantName ? `Hari Penting: ${importantName}` : `${d.dayNumber} ${d.monthName}`}
                         className={`py-3 px-3 text-center min-w-[136px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
                           d.isToday
                             ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
+                            : importantName
+                            ? 'bg-amber-50 dark:bg-[#2E2510] text-amber-950 dark:text-amber-100 border-x border-amber-300/80 dark:border-amber-700/50'
                             : isSunday
                             ? 'bg-rose-50 dark:bg-[#2A161D] text-rose-700 dark:text-rose-400 border-x border-rose-200 dark:border-rose-900/40'
                             : 'bg-slate-50 dark:bg-[#1E1E22]'
                         }`}
                       >
-                        <div className={`text-[10px] uppercase font-bold ${isSunday ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400 dark:text-gray-400'}`}>
+                        <div className={`text-[10px] uppercase font-bold ${isSunday ? 'text-rose-600 dark:text-rose-400' : importantName ? 'text-amber-700 dark:text-amber-400 font-extrabold' : 'text-slate-400 dark:text-gray-400'}`}>
                           {d.dayName}
                         </div>
-                        <div className={`text-sm font-extrabold font-mono ${isSunday ? 'text-rose-900 dark:text-rose-300' : 'text-slate-900 dark:text-white'}`}>
+                        <div className={`text-sm font-extrabold font-mono ${isSunday ? 'text-rose-900 dark:text-rose-300' : importantName ? 'text-amber-900 dark:text-amber-200' : 'text-slate-900 dark:text-white'}`}>
                           {d.dayNumber} {d.monthName}
                         </div>
+                        {importantName && (
+                          <div
+                            className="mt-1 px-1.5 py-0.5 rounded-md bg-amber-400 text-[#111111] font-extrabold text-[9px] uppercase tracking-wide truncate shadow-2xs inline-flex items-center justify-center gap-1 max-w-full"
+                            title={`Hari Penting: ${importantName}`}
+                          >
+                            <Bookmark className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{importantName}</span>
+                          </div>
+                        )}
                       </th>
                     );
                   })}
@@ -922,6 +954,8 @@ export const JobdeskView: React.FC = () => {
                           className={`relative py-2 px-2 text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             day.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
+                              : importantDays[day.iso]
+                              ? 'bg-amber-50/35 dark:bg-amber-500/[0.04] border-x border-amber-200/40 dark:border-amber-800/30'
                               : isSunday
                               ? 'bg-rose-50/25 dark:bg-rose-950/15'
                               : ''
@@ -1011,24 +1045,32 @@ export const JobdeskView: React.FC = () => {
                   </th>
                   {monthlyDays.map((d) => {
                     const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
+                    const importantName = importantDays[d.iso];
                     return (
                       <th
                         key={d.iso}
-                        title={`${d.dayNumber} ${d.monthName}`}
+                        title={importantName ? `${d.dayNumber} ${d.monthName} • Hari Penting: ${importantName}` : `${d.dayNumber} ${d.monthName}`}
                         className={`py-1.5 px-0.5 text-center min-w-[56px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
                           d.isToday
                             ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
+                            : importantName
+                            ? 'bg-amber-50 dark:bg-[#2E2510] text-amber-950 dark:text-amber-100 border-x border-amber-300/80 dark:border-amber-700/50'
                             : isSunday
                             ? 'bg-rose-50 dark:bg-[#2A161D] text-rose-700 dark:text-rose-400 border-x border-rose-200 dark:border-rose-900/40'
                             : 'bg-slate-50 dark:bg-[#1E1E22]'
                         }`}
                       >
-                        <div className={`text-[8.5px] uppercase font-bold leading-none ${isSunday ? 'text-rose-600 dark:text-rose-400 font-extrabold' : 'text-slate-400 dark:text-gray-400'}`}>
+                        <div className={`text-[8.5px] uppercase font-bold leading-none ${isSunday ? 'text-rose-600 dark:text-rose-400 font-extrabold' : importantName ? 'text-amber-700 dark:text-amber-400 font-extrabold' : 'text-slate-400 dark:text-gray-400'}`}>
                           {d.dayName}
                         </div>
-                        <div className={`text-[11px] font-black font-mono leading-tight mt-0.5 ${isSunday ? 'text-rose-900 dark:text-rose-300' : 'text-slate-900 dark:text-white'}`}>
+                        <div className={`text-[11px] font-black font-mono leading-tight mt-0.5 ${isSunday ? 'text-rose-900 dark:text-rose-300' : importantName ? 'text-amber-900 dark:text-amber-200' : 'text-slate-900 dark:text-white'}`}>
                           {d.dayNumber}
                         </div>
+                        {importantName && (
+                          <div className="mt-0.5 px-1 py-0.2 rounded text-[7.5px] font-bold bg-amber-400 text-[#111111] truncate max-w-[50px] mx-auto shadow-2xs" title={importantName}>
+                            {importantName}
+                          </div>
+                        )}
                       </th>
                     );
                   })}
@@ -1082,6 +1124,8 @@ export const JobdeskView: React.FC = () => {
                           className={`relative p-[1.5px] text-center align-middle border-b border-slate-100 dark:border-white/5 cursor-pointer hover:bg-slate-100/60 dark:hover:bg-white/[0.05] transition-colors ${
                             day.isToday
                               ? 'bg-orange-50/20 dark:bg-amber-500/5'
+                              : importantDays[day.iso]
+                              ? 'bg-amber-50/25 dark:bg-amber-500/[0.04]'
                               : isSunday
                               ? 'bg-rose-50/25 dark:bg-rose-950/15'
                               : ''

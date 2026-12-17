@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { PersonalStatusView } from '../components/analytics/PersonalStatusView';
-import { getStoredHolidays, syncIndonesianHolidaysForYear } from '../utils/holidayUtils';
+import { getStoredHolidays, getStoredImportantDays, syncIndonesianHolidaysForYear } from '../utils/holidayUtils';
 import { formatLocalDateIso, getTodayIso, parseLocalDate } from '../utils/dateUtils';
 
 export const MyStatus: React.FC = () => {
@@ -12,6 +12,9 @@ export const MyStatus: React.FC = () => {
   const [holidays, setHolidays] = useState<Record<string, string>>(() =>
     getStoredHolidays(currentAnchorDate.getFullYear())
   );
+  const [importantDays, setImportantDays] = useState<Record<string, string>>(() =>
+    getStoredImportantDays()
+  );
 
   const currentYear = currentAnchorDate.getFullYear();
   const currentMonth = currentAnchorDate.getMonth();
@@ -19,8 +22,12 @@ export const MyStatus: React.FC = () => {
 
   useEffect(() => {
     setHolidays(getStoredHolidays(currentYear));
+    setImportantDays(getStoredImportantDays());
     syncIndonesianHolidaysForYear(currentYear);
-    const onUpdated = () => setHolidays(getStoredHolidays(currentYear));
+    const onUpdated = () => {
+      setHolidays(getStoredHolidays(currentYear));
+      setImportantDays(getStoredImportantDays());
+    };
     window.addEventListener('cms_holidays_updated', onUpdated);
     return () => window.removeEventListener('cms_holidays_updated', onUpdated);
   }, [currentYear]);
@@ -103,6 +110,7 @@ export const MyStatus: React.FC = () => {
         requests={requests}
         leaves={leaves}
         holidays={holidays}
+        importantDays={importantDays}
         currentYear={currentYear}
         currentMonth={currentMonth}
         monthName={monthName}

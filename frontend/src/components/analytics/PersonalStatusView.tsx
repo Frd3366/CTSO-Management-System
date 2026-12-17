@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   CalendarOff,
@@ -9,7 +9,8 @@ import {
   CheckCircle2,
   Briefcase,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Bookmark
 } from 'lucide-react';
 import {
   EmployeeItem,
@@ -28,6 +29,7 @@ import {
   isOffShiftCode
 } from '../../utils/codeStyles';
 import { formatDateDMY, getTodayIso, parseLocalDate } from '../../utils/dateUtils';
+import { getStoredImportantDays } from '../../utils/holidayUtils';
 import { getShiftOperationalRank, sortShiftsByOperationalOrder } from '../../utils/scheduleRules';
 
 export interface PersonalStatusViewProps {
@@ -40,6 +42,7 @@ export interface PersonalStatusViewProps {
   requests: RosterChangeRequest[];
   leaves: LeaveRecord[];
   holidays: Record<string, string>;
+  importantDays?: Record<string, string>;
   currentYear: number;
   currentMonth: number; // 0-indexed
   monthName: string;
@@ -94,6 +97,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
   requests,
   leaves,
   holidays,
+  importantDays,
   currentYear,
   currentMonth,
   monthName,
@@ -105,6 +109,15 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
   const todayLabel = `${DAY_NAMES_FULL[todayDate.getDay()]}, ${formatDateDMY(todayIso)}`;
   const [showFullMonthPage, setShowFullMonthPage] = useState(false);
   const [fullMonthFilter, setFullMonthFilter] = useState<'all' | 'working'>('all');
+  const [localImportantDays, setLocalImportantDays] = useState<Record<string, string>>(() => getStoredImportantDays());
+
+  useEffect(() => {
+    const onUpdated = () => setLocalImportantDays(getStoredImportantDays());
+    window.addEventListener('cms_holidays_updated', onUpdated);
+    return () => window.removeEventListener('cms_holidays_updated', onUpdated);
+  }, []);
+
+  const resolvedImportantDays = importantDays ?? localImportantDays;
 
   const employeeIdentifiers = useMemo(() => {
     const ids = new Set<string>();
@@ -409,6 +422,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
       dayShort: string;
       isSunday: boolean;
       holidayName?: string;
+      importantName?: string;
       assignment?: ScheduleAssignment;
       effectiveShiftCode?: string;
       isOff: boolean;
@@ -419,6 +433,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
       const dObj = parseLocalDate(iso);
       const isSunday = dObj.getDay() === 0;
       const holidayName = holidays[iso];
+      const importantName = !holidayName ? resolvedImportantDays[iso] : undefined;
       const assignment = byDate.get(iso);
       const offInfo = monthlyStats.offDateMap.get(iso);
       const isOff = assignment
@@ -431,13 +446,14 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
         dayShort: DAY_NAMES_SHORT[dObj.getDay()],
         isSunday,
         holidayName,
+        importantName,
         assignment,
         effectiveShiftCode,
         isOff
       });
     }
     return rows;
-  }, [visibleSchedules, monthRange, currentYear, currentMonth, shifts, holidays, monthlyStats.offDateMap]);
+  }, [visibleSchedules, monthRange, currentYear, currentMonth, shifts, holidays, resolvedImportantDays, monthlyStats.offDateMap]);
 
   if (showFullMonthPage) {
     const displayedRows =
@@ -517,6 +533,8 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                           ? 'bg-[#F9C900]/10 dark:bg-[#F9C900]/10'
                           : row.holidayName || row.isSunday
                           ? 'bg-rose-50/30 dark:bg-rose-950/15'
+                          : row.importantName
+                          ? 'bg-amber-50/35 dark:bg-amber-500/[0.06]'
                           : 'hover:bg-slate-50 dark:hover:bg-white/5'
                       }`}
                     >
@@ -534,6 +552,12 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                         {row.holidayName && (
                           <span className="mt-0.5 inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-600 text-white">
                             {row.holidayName}
+                          </span>
+                        )}
+                        {row.importantName && (
+                          <span className="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-400 text-[#111111]">
+                            <Bookmark className="w-2.5 h-2.5 shrink-0" />
+                            <span>{row.importantName}</span>
                           </span>
                         )}
                       </td>
@@ -618,7 +642,11 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
             </div>
             <p className="text-xs text-slate-500 dark:text-gray-400 mt-2 font-mono leading-none">
               {todayLabel}
-              {holidays[todayIso] ? ` • ${holidays[todayIso]}` : ''}
+              {holidays[todayIso]
+                ? ` • ${holidays[todayIso]}`
+                : resolvedImportantDays[todayIso]
+                ? ` • Hari Penting: ${resolvedImportantDays[todayIso]}`
+                : ''}
             </p>
           </div>
 
@@ -912,6 +940,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                     monthlyStats.workingDays.map((item) => {
                       const dObj = parseLocalDate(item.date);
                       const isHoliday = Boolean(holidays[item.date]);
+                      const importantName = !isHoliday ? resolvedImportantDays[item.date] : undefined;
                       return (
                         <tr
                           key={item.id}
@@ -924,6 +953,12 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                             {isHoliday && (
                               <span className="mt-0.5 inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-600 text-white">
                                 {holidays[item.date]}
+                              </span>
+                            )}
+                            {importantName && (
+                              <span className="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-400 text-[#111111]">
+                                <Bookmark className="w-2.5 h-2.5 shrink-0" />
+                                <span>{importantName}</span>
                               </span>
                             )}
                           </td>
@@ -1069,11 +1104,13 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                       const offItem = offByDate.get(cell.iso);
                       const holidayWorkItem = holidayWorkByDate.get(cell.iso);
                       const holidayName = holidays[cell.iso];
+                      const importantName = !holidayName ? resolvedImportantDays[cell.iso] : undefined;
                       const isTodayCell = cell.iso === todayIso;
                       const isRedDay = cell.isSunday || Boolean(holidayName);
 
                       const tooltipParts: string[] = [formatDateDMY(cell.iso)];
                       if (holidayName) tooltipParts.push(holidayName);
+                      if (importantName) tooltipParts.push(`Hari Penting: ${importantName}`);
                       if (offItem) tooltipParts.push(offItem.label);
                       if (holidayWorkItem) tooltipParts.push(`Kerja di Libur (${holidayWorkItem.shiftCode})`);
 
@@ -1081,7 +1118,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                         <div
                           key={cell.iso}
                           title={tooltipParts.join(' • ')}
-                          className={`h-11 rounded-lg border px-1 py-1 flex flex-col items-center justify-between transition-colors ${
+                          className={`relative h-11 rounded-lg border px-1 py-1 flex flex-col items-center justify-between transition-colors ${
                             offItem?.isApprovedLeave
                               ? 'bg-emerald-50 dark:bg-emerald-950/35 border-emerald-300 dark:border-emerald-700/60'
                               : offItem
@@ -1090,13 +1127,23 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                               ? 'bg-[#F9C900]/20 dark:bg-[#F9C900]/15 border-[#E5B800]/70'
                               : isRedDay
                               ? 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-200/70 dark:border-rose-900/40'
+                              : importantName
+                              ? 'bg-amber-50/80 dark:bg-amber-500/10 border-amber-300/90 dark:border-amber-500/40'
                               : 'bg-white dark:bg-[#18181A] border-slate-200/70 dark:border-white/10'
                           } ${isTodayCell ? 'ring-2 ring-[#F9C900] ring-offset-1 dark:ring-offset-[#18181A]' : ''}`}
                         >
+                          {importantName && (offItem || holidayWorkItem || isRedDay) && (
+                            <span
+                              className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-amber-500"
+                              aria-hidden="true"
+                            />
+                          )}
                           <span
                             className={`text-[11px] font-mono font-extrabold leading-none ${
                               isRedDay
                                 ? 'text-rose-600 dark:text-rose-400'
+                                : importantName && !offItem && !holidayWorkItem
+                                ? 'text-amber-800 dark:text-amber-300'
                                 : 'text-slate-800 dark:text-gray-100'
                             }`}
                           >
@@ -1119,6 +1166,8 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                             </span>
                           ) : holidayName ? (
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                          ) : importantName ? (
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                           ) : (
                             <span className="h-2" />
                           )}
@@ -1145,6 +1194,10 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-xs bg-rose-100 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-700" />
                     <span>Minggu / Libur Nasional</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-amber-100 dark:bg-amber-500/20 border border-amber-400 dark:border-amber-500/60" />
+                    <span>Hari Penting</span>
                   </span>
                 </div>
               </div>

@@ -9,7 +9,8 @@ import {
   MapPin,
   Plus,
   StickyNote,
-  Tag
+  Tag,
+  Bookmark
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -41,7 +42,7 @@ import {
   parseLocalDate
 } from '../utils/dateUtils';
 import { EmployeeSortMode, sortByEmployeeOrder } from '../utils/employeeSort';
-import { getStoredHolidays, HolidayRecord } from '../utils/holidayUtils';
+import { getStoredHolidays, getStoredImportantDays, HolidayRecord } from '../utils/holidayUtils';
 import { getScheduleNoteBadge } from '../utils/scheduleNote';
 
 interface MatrixDay {
@@ -69,6 +70,7 @@ export const AgentDashboard: React.FC = () => {
   const [sortMode, setSortMode] = useState<EmployeeSortMode>('default');
   const [customAgents, setCustomAgents] = useState<string[]>(() => getStoredAgents());
   const [holidays, setHolidays] = useState<HolidayRecord>(() => getStoredHolidays());
+  const [importantDays, setImportantDays] = useState<HolidayRecord>(() => getStoredImportantDays());
   const [isAddAgentModalOpen, setIsAddAgentModalOpen] = useState<boolean>(false);
   const [newAgentModalInput, setNewAgentModalInput] = useState<string>('');
 
@@ -87,7 +89,10 @@ export const AgentDashboard: React.FC = () => {
   // Sync customAgents and holidays in real time
   useEffect(() => {
     const syncAgents = () => setCustomAgents(getStoredAgents());
-    const syncHolidays = () => setHolidays(getStoredHolidays());
+    const syncHolidays = () => {
+      setHolidays(getStoredHolidays());
+      setImportantDays(getStoredImportantDays());
+    };
     const handleStorage = (e: StorageEvent) => {
       if (!e.key || e.key === CUSTOM_AGENTS_STORAGE_KEY) {
         syncAgents();
@@ -543,6 +548,15 @@ export const AgentDashboard: React.FC = () => {
         onClear={clearEmployeeSelection}
       />
 
+      {/* Daily View Hari Penting Banner */}
+      {agentScope === 'daily' && importantDays[currentDateStr] && (
+        <div className="rounded-2xl px-4 py-2.5 border bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 flex items-center gap-2 text-xs">
+          <Bookmark className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+          <span className="font-bold shrink-0">Hari Penting:</span>
+          <span className="font-semibold truncate">{importantDays[currentDateStr]}</span>
+        </div>
+      )}
+
       {/* VIEW 1: DAILY AGENT KANBAN */}
       {agentScope === 'daily' && (
         <AgentDashboardView
@@ -634,10 +648,17 @@ export const AgentDashboard: React.FC = () => {
                       {matrixDays.map((d) => {
                         const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
                         const hasHoliday = !!holidays[d.iso];
+                        const importantName = !hasHoliday ? importantDays[d.iso] : undefined;
                         return (
                           <th
                             key={d.iso}
-                            title={hasHoliday ? `${d.dayNumber} ${d.monthName} • ${holidays[d.iso]}` : `${d.dayNumber} ${d.monthName}`}
+                            title={
+                              hasHoliday
+                                ? `${d.dayNumber} ${d.monthName} • ${holidays[d.iso]}`
+                                : importantName
+                                ? `${d.dayNumber} ${d.monthName} • Hari Penting: ${importantName}`
+                                : `${d.dayNumber} ${d.monthName}`
+                            }
                             className={`${
                               isMonthly ? 'py-1.5 px-0.5 min-w-[56px]' : 'py-3 px-3 min-w-[144px]'
                             } text-center sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
@@ -645,6 +666,8 @@ export const AgentDashboard: React.FC = () => {
                                 ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
                                 : hasHoliday
                                 ? 'bg-rose-100 dark:bg-[#3A1620] text-rose-800 dark:text-rose-300 border-x border-rose-300 dark:border-rose-900/50'
+                                : importantName
+                                ? 'bg-amber-50 dark:bg-[#2E2510] text-amber-950 dark:text-amber-100 border-x border-amber-300/80 dark:border-amber-700/50'
                                 : isSunday
                                 ? 'bg-rose-50 dark:bg-[#2A161D] text-rose-700 dark:text-rose-400 border-x border-rose-200 dark:border-rose-900/40'
                                 : 'bg-slate-50 dark:bg-[#1E1E22]'
@@ -656,6 +679,8 @@ export const AgentDashboard: React.FC = () => {
                               } uppercase font-bold ${
                                 isSunday || hasHoliday
                                   ? 'text-rose-600 dark:text-rose-400'
+                                  : importantName
+                                  ? 'text-amber-700 dark:text-amber-400 font-extrabold'
                                   : 'text-slate-400 dark:text-gray-400'
                               }`}
                             >
@@ -667,6 +692,8 @@ export const AgentDashboard: React.FC = () => {
                               } font-mono ${
                                 isSunday || hasHoliday
                                   ? 'text-rose-900 dark:text-rose-300'
+                                  : importantName
+                                  ? 'text-amber-900 dark:text-amber-200'
                                   : 'text-slate-900 dark:text-white'
                               }`}
                             >
@@ -681,6 +708,19 @@ export const AgentDashboard: React.FC = () => {
                                 } rounded font-bold bg-rose-600 text-white truncate mx-auto shadow-2xs`}
                               >
                                 {holidays[d.iso]}
+                              </div>
+                            )}
+                            {importantName && (
+                              <div
+                                className={`${
+                                  isMonthly
+                                    ? 'mt-0.5 px-1 py-0.2 text-[7.5px] max-w-[50px]'
+                                    : 'mt-1 px-1.5 py-0.5 text-[9px] max-w-[110px]'
+                                } rounded font-bold bg-amber-400 text-[#111111] truncate mx-auto shadow-2xs inline-flex items-center justify-center gap-1`}
+                                title={`Hari Penting: ${importantName}`}
+                              >
+                                {!isMonthly && <Bookmark className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />}
+                                <span className="truncate">{importantName}</span>
                               </div>
                             )}
                           </th>
@@ -761,6 +801,8 @@ export const AgentDashboard: React.FC = () => {
                                   ? 'bg-orange-50/20 dark:bg-amber-500/5'
                                   : hasHoliday
                                   ? 'bg-rose-50/35 dark:bg-rose-950/25'
+                                  : importantDays[day.iso]
+                                  ? 'bg-amber-50/25 dark:bg-amber-500/[0.04]'
                                   : isSunday
                                   ? 'bg-rose-50/25 dark:bg-rose-950/15'
                                   : ''
