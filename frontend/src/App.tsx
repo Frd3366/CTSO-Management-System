@@ -17,7 +17,6 @@ function lazyNamed<T extends Record<string, any>>(
 }
 
 const Landing = lazyNamed(() => import('./pages/Landing'), 'Landing');
-const Login = lazyNamed(() => import('./pages/Login'), 'Login');
 const SsoCallback = lazyNamed(() => import('./pages/SsoCallback'), 'SsoCallback');
 const Dashboard = lazyNamed(() => import('./pages/Dashboard'), 'Dashboard');
 const MyStatus = lazyNamed(() => import('./pages/MyStatus'), 'MyStatus');
@@ -78,7 +77,7 @@ export const App: React.FC = () => {
                   {/* Default home redirects to Dashboard; Live Workspace available at /live-workspace */}
                   <Route path="/" element={<Navigate to="/dashboard" replace />} />
                   <Route path="/live-workspace" element={<Landing />} />
-                  <Route path="/login" element={<Login />} />
+                  <Route path="/login" element={<Landing openAuthModal />} />
                   <Route path="/auth/callback" element={<SsoCallback />} />
 
                 {/* Protected App Routes */}

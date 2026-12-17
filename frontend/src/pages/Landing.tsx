@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Calendar, Clock, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { apiClient } from '../api/client';
 import { PixelOfficeStage, OfficeAvatarData, OfficeTVStats } from '../components/office3d/PixelOfficeStage';
+import { AuthModal } from '../components/common/AuthModal';
 import { EmployeeItem, JobdeskItem, ScheduleAssignment, ShiftMasterItem } from '../types';
 import cmsLogo from '../assets/cms-logo.jpeg';
 
@@ -73,13 +74,32 @@ function isAssignmentActiveNow(
   return false;
 }
 
-export const Landing: React.FC = () => {
+interface LandingProps {
+  openAuthModal?: boolean;
+}
+
+export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { isAuthenticated, schedules, employees, shifts, jobdesks } = useAuth();
-  const hasLoginError = useMemo(() => {
+  const loginErrorParam = useMemo(() => {
     const params = new URLSearchParams(location.search);
-    return Boolean(params.get('login_error'));
+    return params.get('login_error');
   }, [location.search]);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(() => openAuthModal || Boolean(loginErrorParam));
+
+  useEffect(() => {
+    if (openAuthModal || loginErrorParam) {
+      setIsAuthModalOpen(true);
+    }
+  }, [openAuthModal, loginErrorParam]);
+
+  const handleCloseAuthModal = () => {
+    setIsAuthModalOpen(false);
+    if (location.pathname === '/login' || loginErrorParam) {
+      navigate('/live-workspace', { replace: true });
+    }
+  };
   const { theme, toggleTheme } = useTheme();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [publicSnapshot, setPublicSnapshot] = useState<{
@@ -135,9 +155,6 @@ export const Landing: React.FC = () => {
     isAuthenticated || !publicSnapshot?.jobdesks?.length ? jobdesks : publicSnapshot.jobdesks;
 
   const wita = useMemo(() => getWitaClockParts(nowMs), [nowMs]);
-
-  const entryPath = isAuthenticated ? '/dashboard' : '/login';
-  const entryLabel = isAuthenticated ? 'Dashboard' : 'Masuk';
 
   // Integrate avatars directly with CMS schedules matching the REAL current WITA hour!
   const { mainRoster, studioRoster, tvStats } = useMemo(() => {
@@ -276,8 +293,8 @@ export const Landing: React.FC = () => {
     };
   }, [effectiveSchedules, effectiveEmployees, effectiveShifts, effectiveJobdesks, wita]);
 
-  if (hasLoginError) {
-    return <Navigate to={`/login${location.search}`} replace />;
+  if (openAuthModal && isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
   }
 
   return (
@@ -344,13 +361,24 @@ export const Landing: React.FC = () => {
           </div>
 
           <div className="shrink-0 w-full sm:w-auto md:self-end">
-            <Link
-              to={entryPath}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-extrabold text-[#202020] bg-[#FFD416] hover:bg-[#E5BD00] border border-[#E5BD00] shadow-gx transition-colors"
-            >
-              <span>{entryLabel}</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </Link>
+            {isAuthenticated ? (
+              <Link
+                to="/dashboard"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-extrabold text-[#202020] bg-[#FFD416] hover:bg-[#E5BD00] border border-[#E5BD00] shadow-gx transition-colors"
+              >
+                <span>Dashboard</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsAuthModalOpen(true)}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-extrabold text-[#202020] bg-[#FFD416] hover:bg-[#E5BD00] border border-[#E5BD00] shadow-gx transition-colors cursor-pointer"
+              >
+                <span>Masuk</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </section>
 
@@ -365,6 +393,14 @@ export const Landing: React.FC = () => {
           />
         </main>
       </div>
+
+      {!isAuthenticated && (
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          onClose={handleCloseAuthModal}
+          initialError={loginErrorParam}
+        />
+      )}
     </div>
   );
 };
