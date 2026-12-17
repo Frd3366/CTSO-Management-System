@@ -38,8 +38,60 @@ import {
   Hash,
   Eye,
   Trash2,
-  RotateCcw
+  RotateCcw,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
+
+const PAGE_SIZE = 50;
+
+const ID_MONTH_MAP: Record<string, number> = {
+  jan: 0, feb: 1, mar: 2, apr: 3, mei: 4, may: 4, jun: 5,
+  jul: 6, agu: 7, agt: 7, aug: 7, sep: 8, okt: 9, oct: 9, nov: 10, des: 11, dec: 11
+};
+
+const isPendingStatus = (status?: string): boolean => {
+  const s = (status || '').trim().toLowerCase();
+  return s === 'pending approval' || s === 'pending replacement' || s === 'pending';
+};
+
+const getRequestCreatedTimestamp = (createdAt?: string, id?: string, fallbackDate?: string): number => {
+  const raw = (createdAt || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/.test(raw)) {
+    const normalized = /[zZ]|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : `${raw.replace(' ', 'T')}Z`;
+    const ts = Date.parse(normalized);
+    if (!Number.isNaN(ts)) return ts;
+  }
+  const witaMatch = raw.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4}),?\s+(\d{2})[.:](\d{2})[.:](\d{2})/);
+  if (witaMatch) {
+    const [, dd, monStr, yyyy, hh, mm, ss] = witaMatch;
+    const monthIdx = ID_MONTH_MAP[monStr.slice(0, 3).toLowerCase()];
+    if (monthIdx !== undefined) {
+      return Date.UTC(Number(yyyy), monthIdx, Number(dd), Number(hh) - 8, Number(mm), Number(ss));
+    }
+  }
+  const parsed = raw ? Date.parse(raw) : NaN;
+  if (!Number.isNaN(parsed)) return parsed;
+  const idMatch = (id || '').match(/_(\d{13})(?:_|$)/);
+  if (idMatch) return Number(idMatch[1]);
+  if (fallbackDate && /^\d{4}-\d{2}-\d{2}$/.test(fallbackDate)) {
+    return Date.parse(`${fallbackDate}T00:00:00Z`) || 0;
+  }
+  return 0;
+};
+
+const sortPendingFirstByRequestDate = <T extends { status: string; createdAt?: string; id: string }>(
+  items: T[],
+  getFallbackDate: (item: T) => string | undefined
+): T[] =>
+  [...items].sort((a, b) => {
+    const pendingDiff = Number(isPendingStatus(b.status)) - Number(isPendingStatus(a.status));
+    if (pendingDiff !== 0) return pendingDiff;
+    const tsA = getRequestCreatedTimestamp(a.createdAt, a.id, getFallbackDate(a));
+    const tsB = getRequestCreatedTimestamp(b.createdAt, b.id, getFallbackDate(b));
+    if (tsB !== tsA) return tsB - tsA;
+    return (getFallbackDate(b) || '').localeCompare(getFallbackDate(a) || '');
+  });
 
 export const RequestsAndLeaves: React.FC = () => {
   const {
@@ -77,6 +129,7 @@ export const RequestsAndLeaves: React.FC = () => {
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Modals
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
@@ -296,59 +349,76 @@ export const RequestsAndLeaves: React.FC = () => {
     return false;
   };
 
-  // Filter Shift Requests
-  const filteredShiftRequests = requests.filter((r) => {
-    // Role filter: Employee sees only their own requests or where they are replacement
-    if (currentUser?.role === 'Employee') {
-      const isOwner = isCurrentUserEmployee(r.requesterEmployeeId, r.requesterName);
-      const isReplacement = isCurrentUserEmployee(r.replacementEmployeeId, r.replacementName);
-      if (!isOwner && !isReplacement) return false;
-    }
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeSection, shiftFilter, leaveFilter, statusFilter, searchQuery]);
 
-    if (shiftFilter !== 'all' && r.requestType !== shiftFilter) return false;
-    if (statusFilter !== 'all') {
-      const matchesStatus =
-        statusFilter === 'Pending Approval'
-          ? r.status === 'Pending Approval' || (r.status as string) === 'Pending'
-          : r.status === statusFilter;
-      if (!matchesStatus) return false;
-    }
+  // Filter & sort Shift Requests (pending pinned to top; resolved ordered by request date desc)
+  const filteredShiftRequests = sortPendingFirstByRequestDate(
+    requests.filter((r) => {
+      // Role filter: Employee sees only their own requests or where they are replacement
+      if (currentUser?.role === 'Employee') {
+        const isOwner = isCurrentUserEmployee(r.requesterEmployeeId, r.requesterName);
+        const isReplacement = isCurrentUserEmployee(r.replacementEmployeeId, r.replacementName);
+        if (!isOwner && !isReplacement) return false;
+      }
 
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      const matchName = r.requesterName.toLowerCase().includes(q);
-      const matchReason = r.reason.toLowerCase().includes(q);
-      const matchRepl = r.replacementName ? r.replacementName.toLowerCase().includes(q) : false;
-      if (!matchName && !matchReason && !matchRepl) return false;
-    }
+      if (shiftFilter !== 'all' && r.requestType !== shiftFilter) return false;
+      if (statusFilter !== 'all') {
+        const matchesStatus =
+          statusFilter === 'Pending Approval'
+            ? r.status === 'Pending Approval' || (r.status as string) === 'Pending'
+            : r.status === statusFilter;
+        if (!matchesStatus) return false;
+      }
 
-    return true;
-  });
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        const matchName = r.requesterName.toLowerCase().includes(q);
+        const matchReason = r.reason.toLowerCase().includes(q);
+        const matchRepl = r.replacementName ? r.replacementName.toLowerCase().includes(q) : false;
+        if (!matchName && !matchReason && !matchRepl) return false;
+      }
 
-  // Filter Leave Requests
-  const filteredLeaves = leaves.filter((l) => {
-    if (currentUser?.role === 'Employee' && !isCurrentUserEmployee(l.employeeId, l.employeeName)) {
-      return false;
-    }
+      return true;
+    }),
+    (r) => r.workDate
+  );
 
-    if (leaveFilter !== 'all' && l.type !== leaveFilter) return false;
-    if (statusFilter !== 'all') {
-      const matchesStatus =
-        statusFilter === 'Pending Approval'
-          ? l.status === 'Pending' || (l.status as string) === 'Pending Approval'
-          : l.status === statusFilter;
-      if (!matchesStatus) return false;
-    }
+  // Filter & sort Leave Requests (pending pinned to top; resolved ordered by request date desc)
+  const filteredLeaves = sortPendingFirstByRequestDate(
+    leaves.filter((l) => {
+      if (currentUser?.role === 'Employee' && !isCurrentUserEmployee(l.employeeId, l.employeeName)) {
+        return false;
+      }
 
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      const matchName = l.employeeName.toLowerCase().includes(q);
-      const matchReason = l.reason.toLowerCase().includes(q);
-      if (!matchName && !matchReason) return false;
-    }
+      if (leaveFilter !== 'all' && l.type !== leaveFilter) return false;
+      if (statusFilter !== 'all') {
+        const matchesStatus =
+          statusFilter === 'Pending Approval'
+            ? l.status === 'Pending' || (l.status as string) === 'Pending Approval'
+            : l.status === statusFilter;
+        if (!matchesStatus) return false;
+      }
 
-    return true;
-  });
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        const matchName = l.employeeName.toLowerCase().includes(q);
+        const matchReason = l.reason.toLowerCase().includes(q);
+        if (!matchName && !matchReason) return false;
+      }
+
+      return true;
+    }),
+    (l) => l.startDate
+  );
+
+  const activeTotalCount = activeSection === 'shifts' ? filteredShiftRequests.length : filteredLeaves.length;
+  const totalPages = Math.max(1, Math.ceil(activeTotalCount / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const paginatedShiftRequests = filteredShiftRequests.slice(startIndex, startIndex + PAGE_SIZE);
+  const paginatedLeaves = filteredLeaves.slice(startIndex, startIndex + PAGE_SIZE);
 
   // Helper: format createdAt to DD/MM/YYYY HH:mm (date + hour & minute only)
   const formatSubmittedDateTime = (raw?: string): string => {
@@ -693,7 +763,7 @@ export const RequestsAndLeaves: React.FC = () => {
             </div>
           ) : (
             <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/10 overflow-hidden shadow-2xs">
-              {filteredShiftRequests.map((req) => {
+              {paginatedShiftRequests.map((req) => {
                 return (
                   <div
                     key={req.id}
@@ -762,6 +832,40 @@ export const RequestsAndLeaves: React.FC = () => {
         </div>
       )}
 
+      {/* Pagination Bar (50 rows per page) */}
+      {totalPages > 1 && (
+        <div className="bg-white dark:bg-[#18181A] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-slate-500 dark:text-gray-400 font-mono text-[11px]">
+            Halaman <strong className="text-slate-900 dark:text-white">{safePage}</strong> / {totalPages}
+            {' • '}Menampilkan{' '}
+            <strong className="text-slate-900 dark:text-white">
+              {startIndex + 1}–{Math.min(startIndex + PAGE_SIZE, activeTotalCount)}
+            </strong>{' '}
+            dari {activeTotalCount}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-gray-200 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Prev</span>
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-gray-200 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer transition-colors"
+            >
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* SECTION 2: TIME OFF & LEAVES (Cuti (Leave), Sakit (Sick), Ijin (Personal)) */}
       {activeSection === 'leaves' && (
         <div className="space-y-4">
@@ -795,7 +899,7 @@ export const RequestsAndLeaves: React.FC = () => {
             </div>
           ) : (
             <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/10 overflow-hidden shadow-2xs">
-              {filteredLeaves.map((leave) => {
+              {paginatedLeaves.map((leave) => {
                 return (
                   <div
                     key={leave.id}
@@ -846,6 +950,40 @@ export const RequestsAndLeaves: React.FC = () => {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Pagination Bar (50 rows per page) */}
+      {totalPages > 1 && (
+        <div className="bg-white dark:bg-[#18181A] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-slate-500 dark:text-gray-400 font-mono text-[11px]">
+            Halaman <strong className="text-slate-900 dark:text-white">{safePage}</strong> / {totalPages}
+            {' • '}Menampilkan{' '}
+            <strong className="text-slate-900 dark:text-white">
+              {startIndex + 1}–{Math.min(startIndex + PAGE_SIZE, activeTotalCount)}
+            </strong>{' '}
+            dari {activeTotalCount}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-gray-200 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Prev</span>
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-gray-200 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer transition-colors"
+            >
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
