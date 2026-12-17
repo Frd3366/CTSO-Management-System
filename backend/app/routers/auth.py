@@ -480,15 +480,27 @@ def register(req: UserCreate, db: Session = Depends(get_db)):
     if db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.name)) == clean_name_lower).first():
         raise HTTPException(status_code=400, detail="Nama employee sudah terdaftar. Tidak boleh menggunakan nama yang sama.")
 
-    emp_no = req.employee_id or f"CTSO-{uuid.uuid4().hex[:4].upper()}"
+    emp_no = (req.employee_id or "").strip() or f"CTSO-{uuid.uuid4().hex[:4].upper()}"
+    clean_nickname = (req.nickname or "").strip() or None
+    clean_gender = "female" if (req.gender or "").strip().lower() == "female" else "male"
+    clean_religion = (req.religion or "").strip() or None
 
-    # Public self-registration is strictly restricted to the Employee role
+    # Check duplicate employee_no
+    if db.query(EmployeeModel).filter(func.lower(func.trim(EmployeeModel.employee_no)) == emp_no.lower()).first():
+        raise HTTPException(status_code=400, detail="ID Employee sudah terdaftar. Gunakan ID Employee lain.")
+    if db.query(UserModel).filter(func.lower(func.trim(UserModel.employee_id)) == emp_no.lower()).first():
+        raise HTTPException(status_code=400, detail="ID Employee sudah digunakan pada akun lain.")
+
+    # Public self-registration defaults: level = Training, role = Employee
     safe_role = "Employee"
-    safe_level = "Junior"
+    safe_level = "Training"
 
     emp = EmployeeModel(
         employee_no=emp_no,
         name=clean_name,
+        nickname=clean_nickname,
+        gender=clean_gender,
+        religion=clean_religion,
         role=safe_role,
         level=safe_level,
         status="inactive",

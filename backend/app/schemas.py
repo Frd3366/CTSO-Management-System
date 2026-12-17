@@ -28,6 +28,9 @@ class UserCreate(BaseModel):
     password: str
     role: str = "Employee"
     employee_id: Optional[str] = None
+    nickname: Optional[str] = None
+    gender: Optional[str] = "male"
+    religion: Optional[str] = None
     status: Optional[str] = None
 
 class UserUpdate(BaseModel):

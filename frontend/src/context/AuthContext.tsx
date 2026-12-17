@@ -149,7 +149,8 @@ interface AuthContextType {
     email: string,
     password: string,
     role?: 'Admin' | 'SPV' | 'Employee',
-    employeeNo?: string
+    employeeNo?: string,
+    extra?: { nickname?: string; gender?: 'male' | 'female'; religion?: string }
   ) => Promise<{ success: boolean; error?: string; user?: User }>;
 }
 
@@ -1205,11 +1206,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       email: string,
       password: string,
       role: 'Admin' | 'SPV' | 'Employee' = 'Employee',
-      employeeNo?: string
+      employeeNo?: string,
+      extra?: { nickname?: string; gender?: 'male' | 'female'; religion?: string }
     ) => {
       const cleanEmail = email.trim().toLowerCase();
       const cleanName = name.trim();
       const cleanNameLower = cleanName.toLowerCase();
+      const cleanNickname = (extra?.nickname || '').trim();
+      const cleanGender: 'male' | 'female' = extra?.gender === 'female' ? 'female' : 'male';
+      const cleanReligion = (extra?.religion || '').trim();
 
       if (!cleanName || !cleanEmail) {
         return { success: false, error: 'Nama lengkap dan email wajib diisi.' };
@@ -1232,6 +1237,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       const generatedEmpNo = employeeNo?.trim() || `CTSO-${Math.floor(1000 + Math.random() * 9000)}`;
+      if (
+        employees.some((e) => (e.employeeNo || '').trim().toLowerCase() === generatedEmpNo.toLowerCase()) ||
+        users.some((u) => (u.userId || '').trim().toLowerCase() === generatedEmpNo.toLowerCase())
+      ) {
+        return { success: false, error: 'ID Employee sudah terdaftar. Gunakan ID Employee lain.' };
+      }
       const newEmpId = `emp_${Date.now()}`;
       const initials = cleanName
         .split(' ')
@@ -1250,13 +1261,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             name: cleanName,
             email: cleanEmail,
             password: password,
-            role: role,
-            employee_id: generatedEmpNo
+            role: 'Employee',
+            employee_id: generatedEmpNo,
+            nickname: cleanNickname || null,
+            gender: cleanGender,
+            religion: cleanReligion || null
           });
           if (!res.success) {
             return {
               success: false,
-              error: res.error || 'Pendaftaran gagal. Email atau nama employee sudah terdaftar.'
+              error: res.error || 'Pendaftaran gagal. Email, ID Employee, atau nama sudah terdaftar.'
             };
           }
           if (res.data?.user?.id) {
@@ -1267,30 +1281,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn('Backend register sync warning:', err);
       }
 
-      // Create employee item (inactive until Admin ACC)
+      // Create employee item (default level: Training, role: Employee, inactive until Admin ACC)
       const newEmp: EmployeeItem = {
         id: newEmpId,
         employeeNo: generatedEmpNo,
         name: cleanName,
-        level: role === 'Admin' ? 'Head' : role === 'SPV' ? 'SPV' : 'Junior',
+        nickname: cleanNickname || undefined,
+        gender: cleanGender,
+        religion: cleanReligion || undefined,
+        level: 'Training',
         email: cleanEmail,
         defaultLocation: 'Badung',
         defaultJobdesk: undefined,
         status: 'inactive',
-        role: role,
+        role: 'Employee',
         joinDate: new Date().toISOString().split('T')[0],
         avatarText: initials
       };
       setEmployees((prev) => [newEmp, ...prev]);
 
-      // Create user (pending Admin ACC before login is allowed)
+      // Create user (default role: Employee, pending Admin ACC before login is allowed)
       const newUser: User = {
         id: backendUserId || `usr_${Date.now()}`,
         userId: generatedEmpNo,
         employeeId: newEmpId,
         name: cleanName,
         email: cleanEmail,
-        role: role,
+        role: 'Employee',
         status: 'pending',
         avatarText: initials,
         createdAt: new Date().toISOString(),

@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
+import { DateMarkerModal, DateMarkerInfo } from '../components/common/DateMarkerModal';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { GoogleSheetsBackupModal } from '../components/common/GoogleSheetsBackupModal';
 import { EmployeeMultiSelectFilter, SelectedEmployeeChips } from '../components/common/EmployeeMultiSelectFilter';
@@ -302,6 +303,7 @@ export const ShiftSchedule: React.FC = () => {
   const [holidayDate, setHolidayDate] = useState('');
   const [holidayTypeInput, setHolidayTypeInput] = useState<'holiday' | 'important'>('holiday');
   const [holidayNameInput, setHolidayNameInput] = useState('');
+  const [viewingDateMarker, setViewingDateMarker] = useState<DateMarkerInfo | null>(null);
 
   useEffect(() => {
     const yr = parseLocalDate(currentDateStr).getFullYear();
@@ -327,6 +329,18 @@ export const ShiftSchedule: React.FC = () => {
       setHolidayNameInput(holidays[dateStr] || '');
     }
     setIsHolidayModalOpen(true);
+  };
+
+  const handleDateHeaderClick = (dateStr: string) => {
+    if (canManageSchedule) {
+      handleOpenHolidayModal(dateStr);
+      return;
+    }
+    if (holidays[dateStr]) {
+      setViewingDateMarker({ date: dateStr, kind: 'holiday', name: holidays[dateStr] });
+    } else if (importantDays[dateStr]) {
+      setViewingDateMarker({ date: dateStr, kind: 'important', name: importantDays[dateStr] });
+    }
   };
 
   const deleteDateMarker = (dateStr: string) => {
@@ -1007,12 +1021,8 @@ export const ShiftSchedule: React.FC = () => {
         const isHoliday = Boolean(dailyHoliday);
         return (
           <div
-            onClick={() => {
-              if (canManageSchedule) handleOpenHolidayModal(currentDateStr);
-            }}
-            className={`rounded-2xl px-4 py-2.5 border flex items-center justify-between gap-3 text-xs ${
-              canManageSchedule ? 'cursor-pointer hover:opacity-95 transition-opacity' : ''
-            } ${
+            onClick={() => handleDateHeaderClick(currentDateStr)}
+            className={`rounded-2xl px-4 py-2.5 border flex items-center justify-between gap-3 text-xs cursor-pointer hover:opacity-95 transition-opacity ${
               isHoliday
                 ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 text-rose-900 dark:text-rose-200'
                 : 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200'
@@ -1244,13 +1254,9 @@ export const ShiftSchedule: React.FC = () => {
                     return (
                       <th
                         key={d.iso}
-                        onClick={() => {
-                          if (canManageSchedule) {
-                            handleOpenHolidayModal(d.iso);
-                          }
-                        }}
+                        onClick={() => handleDateHeaderClick(d.iso)}
                         className={`py-3 px-3 text-center min-w-[120px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
-                          canManageSchedule ? 'cursor-pointer hover:opacity-95' : ''
+                          canManageSchedule || holidayName || importantName ? 'cursor-pointer hover:opacity-95' : ''
                         } ${
                           d.isToday
                             ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
@@ -1471,13 +1477,9 @@ export const ShiftSchedule: React.FC = () => {
                     return (
                       <th
                         key={d.iso}
-                        onClick={() => {
-                          if (canManageSchedule) {
-                            handleOpenHolidayModal(d.iso);
-                          }
-                        }}
+                        onClick={() => handleDateHeaderClick(d.iso)}
                         className={`py-1.5 px-0.5 text-center min-w-[56px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
-                          canManageSchedule ? 'cursor-pointer hover:opacity-95' : ''
+                          canManageSchedule || holidayName || importantName ? 'cursor-pointer hover:opacity-95' : ''
                         } ${
                           d.isToday
                             ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
@@ -2264,6 +2266,12 @@ export const ShiftSchedule: React.FC = () => {
           </div>
         </form>
       </Modal>
+
+      {/* Read-only Date Marker Note Modal (Employee click on Hari Besar / Hari Penting) */}
+      <DateMarkerModal
+        marker={viewingDateMarker}
+        onClose={() => setViewingDateMarker(null)}
+      />
 
       {/* Google Sheets Auto Backup Modal */}
       <GoogleSheetsBackupModal

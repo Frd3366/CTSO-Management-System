@@ -22,6 +22,21 @@ import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContras
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { getTodayIso } from '../utils/dateUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
+import { getShiftOperationalRank } from '../utils/scheduleRules';
+
+const getDashboardShiftDistRank = (code?: string): number => {
+  const c = (code || '').trim().toLowerCase();
+  if (c === 'pagi 7' || c === 'pagi7') return 1;
+  if (c === 'pagi 8' || c === 'pagi8') return 2;
+  if (c === 'siang' || c === 'midday' || c === 'mid-day') return 3;
+  if (c === 'sore') return 4;
+  if (c === 'malam') return 5;
+  if (c.includes('ijin') || c.includes('izin')) return 6;
+  if (c.includes('sakit')) return 7;
+  if (c.includes('cuti')) return 8;
+  if (c === 'off' || c === 'day off' || c === 'libur') return 9;
+  return 100;
+};
 
 export const Dashboard: React.FC = () => {
   const { employees, schedules, shifts, jobdesks, leaves, currentUser, deleteSchedule } = useAuth();
@@ -163,7 +178,7 @@ export const Dashboard: React.FC = () => {
           workingStaff.filter((s) => s.jobdeskCode === jd.code),
           (s) => s.employeeName || '',
           sortMode
-        );
+        ).sort((a, b) => getShiftOperationalRank(a.shiftCode) - getShiftOperationalRank(b.shiftCode));
         return {
           code: jd.code,
           name: jd.name || jd.code,
@@ -173,7 +188,7 @@ export const Dashboard: React.FC = () => {
         };
       })
       .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' }));
-  }, [dayAssignments, jobdesks, isOffShift]);
+  }, [dayAssignments, jobdesks, isOffShift, sortMode]);
 
   // Shift Distribution Groups
   const shiftGroups = useMemo(() => {
@@ -217,12 +232,15 @@ export const Dashboard: React.FC = () => {
       }
     });
 
-    return Array.from(map.values()).sort((a, b) =>
-      String(a.shift.code || '').localeCompare(String(b.shift.code || ''), undefined, {
+    return Array.from(map.values()).sort((a, b) => {
+      const rankDiff =
+        getDashboardShiftDistRank(a.shift.code) - getDashboardShiftDistRank(b.shift.code);
+      if (rankDiff !== 0) return rankDiff;
+      return String(a.shift.code || '').localeCompare(String(b.shift.code || ''), 'id', {
         numeric: true,
         sensitivity: 'base'
-      })
-    );
+      });
+    });
   }, [shifts, dayAssignments, isOffShift]);
 
   // Filtered Roster Directory Table
@@ -277,7 +295,7 @@ export const Dashboard: React.FC = () => {
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/live-workspace')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFD416] hover:bg-[#E5BD00] text-[#202020] text-xs font-extrabold border border-[#E5BD00] shadow-gx transition-colors cursor-pointer"
           >
             <Monitor className="w-3.5 h-3.5" aria-hidden="true" />

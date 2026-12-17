@@ -190,7 +190,8 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
     .sort((a, b) => {
       const aPending = a.status === 'pending' ? 0 : 1;
       const bPending = b.status === 'pending' ? 0 : 1;
-      return aPending - bPending;
+      if (aPending !== bPending) return aPending - bPending;
+      return (a.name || '').localeCompare(b.name || '', 'id', { sensitivity: 'base' });
     });
 
   const handleApproveAccount = async (acc: User) => {

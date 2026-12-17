@@ -75,8 +75,9 @@ export const App: React.FC = () => {
             <ToastProvider>
               <Suspense fallback={<PageLoader />}>
                 <Routes>
-                  {/* Public Dual-View 3D Landing Page, Login & SSO Callback Route */}
-                  <Route path="/" element={<Landing />} />
+                  {/* Default home redirects to Dashboard; Live Workspace available at /live-workspace */}
+                  <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                  <Route path="/live-workspace" element={<Landing />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/auth/callback" element={<SsoCallback />} />
 
@@ -189,7 +190,7 @@ export const App: React.FC = () => {
                 </Route>
 
                 {/* Catch all */}
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<Navigate to="/dashboard" replace />} />
               </Routes>
               </Suspense>
             </ToastProvider>

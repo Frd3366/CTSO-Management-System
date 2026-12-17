@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
+import { DateMarkerModal, DateMarkerInfo } from '../components/common/DateMarkerModal';
 import { JobdeskTaskListEditor } from '../components/common/JobdeskTaskListEditor';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { EmployeeMultiSelectFilter, SelectedEmployeeChips } from '../components/common/EmployeeMultiSelectFilter';
@@ -38,7 +39,7 @@ import {
   isOffShiftCode
 } from '../utils/codeStyles';
 import { CUSTOM_AGENTS_STORAGE_KEY, CUSTOM_AGENTS_UPDATED_EVENT, getStoredAgents, saveStoredAgents } from '../utils/agentStorage';
-import { getStoredImportantDays, HolidayRecord } from '../utils/holidayUtils';
+import { getStoredHolidays, getStoredImportantDays, HolidayRecord } from '../utils/holidayUtils';
 import { parseLocalDate, formatLocalDateIso, getTodayIso, formatDateShortNoDayIndo } from '../utils/dateUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getScheduleNoteBadge } from '../utils/scheduleNote';
@@ -78,13 +79,26 @@ export const JobdeskView: React.FC = () => {
     setSelectedEmployeeIds([]);
   };
 
-  // Hari Penting (read-only indicator synced from Schedule)
+  // Hari Penting & Holiday note lookup (read-only indicator synced from Schedule)
+  const [holidays, setHolidays] = useState<HolidayRecord>(() => getStoredHolidays());
   const [importantDays, setImportantDays] = useState<HolidayRecord>(() => getStoredImportantDays());
+  const [viewingDateMarker, setViewingDateMarker] = useState<DateMarkerInfo | null>(null);
   useEffect(() => {
-    const onUpdated = () => setImportantDays(getStoredImportantDays());
+    const onUpdated = () => {
+      setHolidays(getStoredHolidays());
+      setImportantDays(getStoredImportantDays());
+    };
     window.addEventListener('cms_holidays_updated', onUpdated);
     return () => window.removeEventListener('cms_holidays_updated', onUpdated);
   }, []);
+
+  const handleDateHeaderClick = (dateStr: string) => {
+    if (holidays[dateStr]) {
+      setViewingDateMarker({ date: dateStr, kind: 'holiday', name: holidays[dateStr] });
+    } else if (importantDays[dateStr]) {
+      setViewingDateMarker({ date: dateStr, kind: 'important', name: importantDays[dateStr] });
+    }
+  };
 
   // Add / Assign Jobdesk Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -675,9 +689,12 @@ export const JobdeskView: React.FC = () => {
         </div>
       )}
 
-      {/* Daily View Hari Penting Banner (visible to all employees, read-only) */}
+      {/* Daily View Hari Penting Banner (visible to all employees, clickable to view note) */}
       {viewMode === 'daily' && importantDays[currentDateStr] && (
-        <div className="rounded-2xl px-4 py-2.5 border bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 flex items-center gap-2 text-xs">
+        <div
+          onClick={() => handleDateHeaderClick(currentDateStr)}
+          className="rounded-2xl px-4 py-2.5 border bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 flex items-center gap-2 text-xs cursor-pointer hover:opacity-95 transition-opacity"
+        >
           <Bookmark className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
           <span className="font-bold shrink-0">Hari Penting:</span>
           <span className="font-semibold truncate">{importantDays[currentDateStr]}</span>
@@ -871,12 +888,25 @@ export const JobdeskView: React.FC = () => {
                   </th>
                   {weeklyDays.map((d) => {
                     const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
-                    const importantName = importantDays[d.iso];
+                    const holidayName = holidays[d.iso];
+                    const importantName = !holidayName ? importantDays[d.iso] : undefined;
+                    const hasNote = Boolean(holidayName || importantName);
                     return (
                       <th
                         key={d.iso}
-                        title={importantName ? `Hari Penting: ${importantName}` : `${d.dayNumber} ${d.monthName}`}
+                        onClick={() => {
+                          if (hasNote) handleDateHeaderClick(d.iso);
+                        }}
+                        title={
+                          holidayName
+                            ? `Hari Besar: ${holidayName} (Klik untuk lihat note)`
+                            : importantName
+                            ? `Hari Penting: ${importantName} (Klik untuk lihat note)`
+                            : `${d.dayNumber} ${d.monthName}`
+                        }
                         className={`py-3 px-3 text-center min-w-[136px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
+                          hasNote ? 'cursor-pointer hover:opacity-95' : ''
+                        } ${
                           d.isToday
                             ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
                             : importantName
@@ -1045,12 +1075,25 @@ export const JobdeskView: React.FC = () => {
                   </th>
                   {monthlyDays.map((d) => {
                     const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
-                    const importantName = importantDays[d.iso];
+                    const holidayName = holidays[d.iso];
+                    const importantName = !holidayName ? importantDays[d.iso] : undefined;
+                    const hasNote = Boolean(holidayName || importantName);
                     return (
                       <th
                         key={d.iso}
-                        title={importantName ? `${d.dayNumber} ${d.monthName} • Hari Penting: ${importantName}` : `${d.dayNumber} ${d.monthName}`}
+                        onClick={() => {
+                          if (hasNote) handleDateHeaderClick(d.iso);
+                        }}
+                        title={
+                          holidayName
+                            ? `${d.dayNumber} ${d.monthName} • Hari Besar: ${holidayName} (Klik untuk lihat note)`
+                            : importantName
+                            ? `${d.dayNumber} ${d.monthName} • Hari Penting: ${importantName} (Klik untuk lihat note)`
+                            : `${d.dayNumber} ${d.monthName}`
+                        }
                         className={`py-1.5 px-0.5 text-center min-w-[56px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
+                          hasNote ? 'cursor-pointer hover:opacity-95' : ''
+                        } ${
                           d.isToday
                             ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
                             : importantName
@@ -1615,6 +1658,12 @@ export const JobdeskView: React.FC = () => {
           </div>
         )}
       </Modal>
+
+      {/* Read-only Date Marker Note Modal */}
+      <DateMarkerModal
+        marker={viewingDateMarker}
+        onClose={() => setViewingDateMarker(null)}
+      />
 
       {/* MODAL: VIEW & INTEGRATED EDIT KETERANGAN JOBDESK (Synced with Jobdesk Master) */}
       <Modal

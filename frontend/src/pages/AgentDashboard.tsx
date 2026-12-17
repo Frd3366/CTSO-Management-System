@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
+import { DateMarkerModal, DateMarkerInfo } from '../components/common/DateMarkerModal';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import {
   EmployeeMultiSelectFilter,
@@ -71,6 +72,7 @@ export const AgentDashboard: React.FC = () => {
   const [customAgents, setCustomAgents] = useState<string[]>(() => getStoredAgents());
   const [holidays, setHolidays] = useState<HolidayRecord>(() => getStoredHolidays());
   const [importantDays, setImportantDays] = useState<HolidayRecord>(() => getStoredImportantDays());
+  const [viewingDateMarker, setViewingDateMarker] = useState<DateMarkerInfo | null>(null);
   const [isAddAgentModalOpen, setIsAddAgentModalOpen] = useState<boolean>(false);
   const [newAgentModalInput, setNewAgentModalInput] = useState<string>('');
 
@@ -85,6 +87,14 @@ export const AgentDashboard: React.FC = () => {
 
   const canManageAgent =
     currentUser?.role === 'Admin' || currentUser?.role === 'SPV';
+
+  const handleDateHeaderClick = (dateStr: string) => {
+    if (holidays[dateStr]) {
+      setViewingDateMarker({ date: dateStr, kind: 'holiday', name: holidays[dateStr] });
+    } else if (importantDays[dateStr]) {
+      setViewingDateMarker({ date: dateStr, kind: 'important', name: importantDays[dateStr] });
+    }
+  };
 
   // Sync customAgents and holidays in real time
   useEffect(() => {
@@ -548,14 +558,32 @@ export const AgentDashboard: React.FC = () => {
         onClear={clearEmployeeSelection}
       />
 
-      {/* Daily View Hari Penting Banner */}
-      {agentScope === 'daily' && importantDays[currentDateStr] && (
-        <div className="rounded-2xl px-4 py-2.5 border bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 flex items-center gap-2 text-xs">
-          <Bookmark className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-          <span className="font-bold shrink-0">Hari Penting:</span>
-          <span className="font-semibold truncate">{importantDays[currentDateStr]}</span>
-        </div>
-      )}
+      {/* Daily View Hari Besar / Hari Penting Banner */}
+      {agentScope === 'daily' && (holidays[currentDateStr] || importantDays[currentDateStr]) && (() => {
+        const isHoliday = Boolean(holidays[currentDateStr]);
+        const label = holidays[currentDateStr] || importantDays[currentDateStr];
+        return (
+          <div
+            onClick={() => handleDateHeaderClick(currentDateStr)}
+            className={`rounded-2xl px-4 py-2.5 border flex items-center gap-2 text-xs cursor-pointer hover:opacity-95 transition-opacity ${
+              isHoliday
+                ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 text-rose-900 dark:text-rose-200'
+                : 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200'
+            }`}
+          >
+            <Bookmark
+              className={`w-4 h-4 shrink-0 ${
+                isHoliday ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="font-bold shrink-0">
+              {isHoliday ? 'Hari Besar (Day Off):' : 'Hari Penting:'}
+            </span>
+            <span className="font-semibold truncate">{label}</span>
+          </div>
+        );
+      })()}
 
       {/* VIEW 1: DAILY AGENT KANBAN */}
       {agentScope === 'daily' && (
@@ -649,19 +677,25 @@ export const AgentDashboard: React.FC = () => {
                         const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
                         const hasHoliday = !!holidays[d.iso];
                         const importantName = !hasHoliday ? importantDays[d.iso] : undefined;
+                        const hasNote = hasHoliday || Boolean(importantName);
                         return (
                           <th
                             key={d.iso}
+                            onClick={() => {
+                              if (hasNote) handleDateHeaderClick(d.iso);
+                            }}
                             title={
                               hasHoliday
-                                ? `${d.dayNumber} ${d.monthName} • ${holidays[d.iso]}`
+                                ? `${d.dayNumber} ${d.monthName} • ${holidays[d.iso]} (Klik untuk lihat note)`
                                 : importantName
-                                ? `${d.dayNumber} ${d.monthName} • Hari Penting: ${importantName}`
+                                ? `${d.dayNumber} ${d.monthName} • Hari Penting: ${importantName} (Klik untuk lihat note)`
                                 : `${d.dayNumber} ${d.monthName}`
                             }
                             className={`${
                               isMonthly ? 'py-1.5 px-0.5 min-w-[56px]' : 'py-3 px-3 min-w-[144px]'
                             } text-center sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
+                              hasNote ? 'cursor-pointer hover:opacity-95' : ''
+                            } ${
                               d.isToday
                                 ? 'bg-orange-50 dark:bg-[#2B2214] text-orange-800 dark:text-amber-400 border-x border-[#CBD5E1] dark:border-white/10'
                                 : hasHoliday
@@ -977,6 +1011,12 @@ export const AgentDashboard: React.FC = () => {
           </div>
         );
       })()}
+
+      {/* Read-only Date Marker Note Modal */}
+      <DateMarkerModal
+        marker={viewingDateMarker}
+        onClose={() => setViewingDateMarker(null)}
+      />
 
       {/* Modal: Edit Agent (Admin / SPV — Shift & Jobdesk view-only) */}
       <Modal
