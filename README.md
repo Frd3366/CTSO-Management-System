@@ -4,7 +4,7 @@ Platform manajemen operasional dan penjadwalan roster terpusat untuk tim **CTSO 
 
 ---
 
-## 🏗️ Arsitektur Stack (Full Stack Native — Mirip RMS)
+## 🏗️ Arsitektur Stack (Full Stack Native)
 
 | Komponen | Teknologi | Keterangan |
 |---|---|---|
