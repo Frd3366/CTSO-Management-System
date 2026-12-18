@@ -39,12 +39,8 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
             detail="Email atau User ID wajib diisi."
         )
 
-    # 1. Direct email match or admin alias
-    user = None
-    if clean_lower in ["admin", "ctso-admin", "administrator"]:
-        user = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == "admin@ctso.net").first()
-    else:
-        user = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == clean_lower).first()
+    # 1. Direct email match
+    user = db.query(UserModel).filter(func.lower(func.trim(UserModel.email)) == clean_lower).first()
 
     # 2. If not found by email, lookup via EmployeeModel (by employee_no or id)
     emp = None
@@ -182,10 +178,6 @@ def _locate_user_and_emp(db: Session, ws_user: dict) -> tuple[Optional[UserModel
         email_candidates.append(f["username"])
         if "@" not in f["username"]:
             email_candidates.append(f"{f['username']}@workspace.ctso")
-    if f["username"] in ("admin", "administrator", "ctso-admin") and (
-        ws_user.get("isAdmin") or (ws_user.get("ctsoRole") or "").strip().lower() == "admin"
-    ):
-        email_candidates.append("admin@ctso.net")
 
     user = None
     if email_candidates:
@@ -235,7 +227,7 @@ def _sync_single_sso_user(
         if emp and not user.employee_id:
             user.employee_id = emp.employee_no
             changed = True
-        if preferred_name and user.email != "admin@ctso.net" and user.name != preferred_name:
+        if preferred_name and user.name != preferred_name:
             user.name = preferred_name
             changed = True
         if touch_login:
@@ -835,8 +827,8 @@ def delete_user(user_id: str, db: Session = Depends(get_db), admin: UserModel = 
     user = db.query(UserModel).filter(UserModel.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User tidak ditemukan.")
-    if (user.email or "").strip().lower() == "admin@ctso.net":
-        raise HTTPException(status_code=400, detail="Akun Super Admin utama tidak dapat dihapus.")
+    if user.id == admin.id:
+        raise HTTPException(status_code=400, detail="Akun yang sedang aktif login tidak dapat dihapus.")
 
     emp_filters = []
     uid_ref = (user.employee_id or "").strip().lower()

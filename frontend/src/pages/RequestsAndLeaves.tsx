@@ -416,6 +416,8 @@ export const RequestsAndLeaves: React.FC = () => {
   );
 
   const activeTotalCount = activeSection === 'shifts' ? filteredShiftRequests.length : filteredLeaves.length;
+  const pendingShiftTotalCount = filteredShiftRequests.filter((r) => isPendingStatus(r.status)).length;
+  const pendingLeaveTotalCount = filteredLeaves.filter((l) => l.status === 'Pending').length;
   const totalPages = Math.max(1, Math.ceil(activeTotalCount / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
   const startIndex = (safePage - 1) * PAGE_SIZE;
@@ -742,15 +744,24 @@ export const RequestsAndLeaves: React.FC = () => {
           >
             <ArrowLeftRight className="w-3.5 h-3.5" />
             <span>Shift & Roster Changes</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                activeSection === 'shifts'
-                  ? 'bg-white text-[#202020] dark:bg-[#202020] dark:text-[#FFD416]'
-                  : 'bg-slate-200 text-[#202020] dark:bg-white/10 dark:text-gray-300'
-              }`}
-            >
-              {filteredShiftRequests.length}
-            </span>
+            {pendingShiftTotalCount > 0 ? (
+              <span
+                title={`${pendingShiftTotalCount} pengajuan belum di-ACC`}
+                className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold inline-flex items-center justify-center"
+              >
+                {pendingShiftTotalCount > 99 ? '99+' : pendingShiftTotalCount}
+              </span>
+            ) : (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                  activeSection === 'shifts'
+                    ? 'bg-white text-[#202020] dark:bg-[#202020] dark:text-[#FFD416]'
+                    : 'bg-slate-200 text-[#202020] dark:bg-white/10 dark:text-gray-300'
+                }`}
+              >
+                {filteredShiftRequests.length}
+              </span>
+            )}
           </button>
 
           <button
@@ -764,15 +775,24 @@ export const RequestsAndLeaves: React.FC = () => {
           >
             <CalendarOff className="w-3.5 h-3.5" />
             <span>Time Off & Leaves</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                activeSection === 'leaves'
-                  ? 'bg-white text-[#202020] dark:bg-[#202020] dark:text-[#FFD416]'
-                  : 'bg-slate-200 text-[#202020] dark:bg-white/10 dark:text-gray-300'
-              }`}
-            >
-              {filteredLeaves.length}
-            </span>
+            {pendingLeaveTotalCount > 0 ? (
+              <span
+                title={`${pendingLeaveTotalCount} pengajuan cuti/izin belum di-ACC`}
+                className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold inline-flex items-center justify-center"
+              >
+                {pendingLeaveTotalCount > 99 ? '99+' : pendingLeaveTotalCount}
+              </span>
+            ) : (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                  activeSection === 'leaves'
+                    ? 'bg-white text-[#202020] dark:bg-[#202020] dark:text-[#FFD416]'
+                    : 'bg-slate-200 text-[#202020] dark:bg-white/10 dark:text-gray-300'
+                }`}
+              >
+                {filteredLeaves.length}
+              </span>
+            )}
           </button>
         </div>
 

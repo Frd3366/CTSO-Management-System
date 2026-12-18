@@ -157,9 +157,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (n.isRead) return false;
     // Broadcast notifications (announcements, published schedules) go to everyone
     if (n.targetRole === 'all' && !n.targetUserId) return true;
-    // User-targeted notifications ONLY go to the matching employee
+    // User-targeted notifications ONLY go to the matching user (Employee, SPV, or Admin)
     if (n.targetUserId) {
-      if (currentUser?.role !== 'Employee') return false;
       const target = n.targetUserId.trim().toLowerCase();
       return (
         (currentUser?.id || '').trim().toLowerCase() === target ||
@@ -203,27 +202,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
       const pendingLeaves = leaves.filter((l) => l.status === 'Pending').length;
       return pendingShiftReqs + pendingLeaves;
     }
-    // Employee: pending replacement consent requests + unread request/leave updates
+    // Employee: own pending shift requests + pending replacement consents + own pending leaves
     const empIds = new Set<string>();
-    if (currentUser?.employeeId) empIds.add(currentUser.employeeId);
-    if (userEmployee?.id) empIds.add(userEmployee.id);
-    if (userEmployee?.employeeNo) empIds.add(userEmployee.employeeNo);
-    const pendingReplacementConsent = requests.filter(
-      (r) =>
-        r.status === 'Pending Replacement' &&
-        Boolean(r.replacementEmployeeId && empIds.has(r.replacementEmployeeId))
+    const addEmpId = (v?: string | null) => {
+      const clean = (v || '').trim().toLowerCase();
+      if (clean) empIds.add(clean);
+    };
+    addEmpId(currentUser?.id);
+    addEmpId(currentUser?.employeeId);
+    addEmpId(currentUser?.userId);
+    addEmpId(userEmployee?.id);
+    addEmpId(userEmployee?.employeeNo);
+    const myName = (userEmployee?.name || currentUser?.name || '').trim().toLowerCase();
+    const matchesEmp = (id?: string | null, name?: string | null) => {
+      const cleanId = (id || '').trim().toLowerCase();
+      if (cleanId && empIds.has(cleanId)) return true;
+      const cleanName = (name || '').trim().toLowerCase();
+      return Boolean(cleanName && myName && cleanName === myName);
+    };
+
+    const pendingEmployeeShiftReqs = requests.filter((r) => {
+      const st = (r.status || '').toLowerCase();
+      const isPending =
+        st === 'pending approval' || st === 'pending replacement' || st === 'pending';
+      if (!isPending) return false;
+      return (
+        matchesEmp(r.requesterEmployeeId, r.requesterName) ||
+        matchesEmp(r.replacementEmployeeId, r.replacementName)
+      );
+    }).length;
+
+    const pendingEmployeeLeaves = leaves.filter(
+      (l) => l.status === 'Pending' && matchesEmp(l.employeeId, l.employeeName)
     ).length;
-    const unreadReqNotifs = unreadNotificationsForUser.filter(
-      (n) =>
-        n.type === 'swap_request' ||
-        n.type === 'swap_consent' ||
-        n.type === 'swap_approved' ||
-        n.type === 'leave_status' ||
-        n.linkPath === '/requests' ||
-        n.linkPath === '/management/requests' ||
-        n.linkPath === '/management/leave'
-    ).length;
-    return Math.max(pendingReplacementConsent, unreadReqNotifs);
+
+    return pendingEmployeeShiftReqs + pendingEmployeeLeaves;
   })();
 
   const menuBadgeCounts: Record<string, number> = {

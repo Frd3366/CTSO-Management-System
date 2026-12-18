@@ -233,24 +233,7 @@ export const INITIAL_JOBDESKS: JobdeskItem[] = [
 // Realistic Balinese & Indonesian CTSO Employees
 export const INITIAL_EMPLOYEES: EmployeeItem[] = [];
 
-export const INITIAL_USERS: User[] = [
-  {
-    id: 'usr_admin',
-    userId: 'CTSO-ADMIN',
-    employeeId: 'emp_admin',
-    name: 'Administrator',
-    email: 'admin@ctso.net',
-    role: 'Admin',
-    status: 'active',
-    teamId: 'team_core',
-    teamName: 'Team Core Network Ops',
-    department: 'Central IT & Operations',
-    avatarText: 'AD',
-    createdAt: '2026-11-15T00:00:00Z',
-    lastLogin: 'Never',
-    password: 'admin123'
-  }
-];
+export const INITIAL_USERS: User[] = [];
 
 export const INITIAL_SCHEDULES: ScheduleAssignment[] = [];
 

@@ -41,6 +41,7 @@ try:
             except Exception:
                 pass
         conn.execute(text("DELETE FROM shift_master WHERE code = 'Middle' OR name = 'Mid-Day Flex';"))
+        conn.execute(text("DELETE FROM users WHERE LOWER(TRIM(email)) LIKE '%@ctso.net';"))
         conn.commit()
 except Exception:
     pass

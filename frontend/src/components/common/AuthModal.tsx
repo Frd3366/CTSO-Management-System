@@ -495,7 +495,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                     setRegEmail(e.target.value);
                     if (registerError) setRegisterError(null);
                   }}
-                  placeholder="email@ctso.net"
+                  placeholder="email@perusahaan.com"
                   className={`${inputBase} pl-9 pr-3`}
                   required
                 />

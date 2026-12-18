@@ -2,7 +2,6 @@
 """
 Initialize CMS Database with Clean / Empty State:
 - Creates all database schema tables
-- Seeds 1 Default Super Administrator (admin@ctso.net / admin)
 - Seeds base Shift Master & Jobdesk Master catalog
 - All operational data (Schedules, Employees, Leaves, Requests, Announcements) is 100% EMPTY.
 """
@@ -41,29 +40,12 @@ def init_database():
             except Exception:
                 pass
         conn.execute(text("DELETE FROM shift_master WHERE code = 'Middle' OR name = 'Mid-Day Flex';"))
+        conn.execute(text("DELETE FROM users WHERE LOWER(TRIM(email)) LIKE '%@ctso.net';"))
         conn.commit()
 
     db = SessionLocal()
     try:
-        # 1. Seed Default Admin User
-        admin_email = "admin@ctso.net"
-        existing_admin = db.query(UserModel).filter(UserModel.email == admin_email).first()
-        if not existing_admin:
-            print("Seeding default Administrator account (admin@ctso.net)...")
-            admin_user = UserModel(
-                email=admin_email,
-                name="Super Administrator",
-                password_hash=get_password_hash("admin"),
-                role="Admin",
-                employee_id=None
-            )
-            db.add(admin_user)
-            db.commit()
-            print("✔ Admin account created: admin@ctso.net (password: admin)")
-        else:
-            print("ℹ Admin account already exists.")
-
-        # 2. Seed Base Shift Master Catalog
+        # 1. Seed Base Shift Master Catalog
         default_shifts = [
             {"code": "Pagi 7", "name": "Early Morning", "start_time": "07:00", "end_time": "15:00", "end_day_offset": 0, "color": "#2563EB", "is_off": False},
             {"code": "Pagi 8", "name": "Regular Morning", "start_time": "08:00", "end_time": "16:00", "end_day_offset": 0, "color": "#0284C7", "is_off": False},
@@ -123,7 +105,7 @@ def init_database():
         print("   - Employees: 0 (KOSONG, siap diinput)")
         print("   - Requests & Leaves: 0 (KOSONG)")
         print("   - Announcements: 0 (KOSONG)")
-        print("   - Default Login: admin@ctso.net / admin")
+        print("   - Operational Data: 100% Clean & Empty")
         print("=======================================================\n")
 
     finally:

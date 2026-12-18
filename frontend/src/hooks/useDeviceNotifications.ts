@@ -104,8 +104,8 @@ function saveSeenSet(userKey: string, set: Set<string>) {
 /**
  * Fires native browser/device popup notifications based on synced server state:
  * - Announcements: broadcast to ALL roles (Employee, SPV, Admin).
- * - Shift requests, swaps & leaves: ONLY to the specific Employee who requested or is invited to swap
- *   (Admin & SPV already receive Telegram notifications).
+ * - Shift requests, swaps & leaves: ONLY to the specific user (Employee, SPV, or Admin)
+ *   who submitted the request or is invited to swap shift.
  */
 export function useDeviceNotifications() {
   const { currentUser, employees, requests, leaves, announcements } = useAuth();
@@ -121,7 +121,6 @@ export function useDeviceNotifications() {
     }
 
     const userKey = currentUser.id || currentUser.email || 'anon';
-    const isEmployee = currentUser.role === 'Employee';
 
     const userEmployee = employees.find(
       (e) =>
@@ -164,69 +163,67 @@ export function useDeviceNotifications() {
         });
       });
 
-    // 2. Requests, Swaps & Leaves -> ONLY Employee who requested or is invited to swap
-    if (isEmployee) {
-      requests.forEach((req) => {
-        const isRequester = matchesMe(req.requesterEmployeeId, req.requesterName);
-        const isReplacement = matchesMe(req.replacementEmployeeId, req.replacementName);
-        if (!isRequester && !isReplacement) return;
+    // 2. Requests, Swaps & Leaves -> ONLY the user who requested or is invited to swap
+    requests.forEach((req) => {
+      const isRequester = matchesMe(req.requesterEmployeeId, req.requesterName);
+      const isReplacement = matchesMe(req.replacementEmployeeId, req.replacementName);
+      if (!isRequester && !isReplacement) return;
 
-        const key = `req:${req.id}:${req.status}`;
-        if (req.status === 'Pending Replacement' && isReplacement) {
-          events.push({
-            key,
-            title: 'Ajakan Tukar Shift Masuk',
-            body: `${req.requesterName} mengajak Anda tukar shift tanggal ${req.workDate}.`,
-            link: '/requests',
-          });
-        } else if (req.status === 'Pending Approval' && isRequester && req.replacementName) {
-          events.push({
-            key,
-            title: 'Persetujuan Rekan Diterima',
-            body: `${req.replacementName} menyetujui tukar shift tanggal ${req.workDate}. Menunggu persetujuan SPV/Admin.`,
-            link: '/requests',
-          });
-        } else if (req.status === 'Approved') {
-          events.push({
-            key,
-            title: 'Request Shift Disetujui',
-            body: isRequester
-              ? `Pengajuan ${req.requestType} (${req.workDate}) Anda telah disetujui.`
-              : `Tukar shift dengan ${req.requesterName} (${req.workDate}) telah disetujui.`,
-            link: '/schedule',
-          });
-        } else if (req.status === 'Rejected') {
-          events.push({
-            key,
-            title: 'Request Shift Ditolak',
-            body: `Pengajuan ${req.requestType} (${req.workDate}) ditolak.${
-              req.rejectionReason ? ` Alasan: ${req.rejectionReason}` : ''
-            }`,
-            link: '/requests',
-          });
-        }
-      });
+      const key = `req:${req.id}:${req.status}`;
+      if (req.status === 'Pending Replacement' && isReplacement) {
+        events.push({
+          key,
+          title: 'Ajakan Tukar Shift Masuk',
+          body: `${req.requesterName} mengajak Anda tukar shift tanggal ${req.workDate}.`,
+          link: '/requests',
+        });
+      } else if (req.status === 'Pending Approval' && isRequester && req.replacementName) {
+        events.push({
+          key,
+          title: 'Persetujuan Rekan Diterima',
+          body: `${req.replacementName} menyetujui tukar shift tanggal ${req.workDate}. Menunggu persetujuan SPV/Admin.`,
+          link: '/requests',
+        });
+      } else if (req.status === 'Approved') {
+        events.push({
+          key,
+          title: 'Request Shift Disetujui',
+          body: isRequester
+            ? `Pengajuan ${req.requestType} (${req.workDate}) Anda telah disetujui.`
+            : `Tukar shift dengan ${req.requesterName} (${req.workDate}) telah disetujui.`,
+          link: '/requests',
+        });
+      } else if (req.status === 'Rejected') {
+        events.push({
+          key,
+          title: 'Request Shift Ditolak',
+          body: `Pengajuan ${req.requestType} (${req.workDate}) ditolak.${
+            req.rejectionReason ? ` Alasan: ${req.rejectionReason}` : ''
+          }`,
+          link: '/requests',
+        });
+      }
+    });
 
-      leaves.forEach((leave) => {
-        if (!matchesMe(leave.employeeId, leave.employeeName)) return;
-        const key = `leave:${leave.id}:${leave.status}`;
-        if (leave.status === 'Approved') {
-          events.push({
-            key,
-            title: `Pengajuan ${leave.type} Disetujui`,
-            body: `${leave.type} Anda (${leave.startDate} s.d. ${leave.endDate}) telah disetujui.`,
-            link: '/schedule',
-          });
-        } else if (leave.status === 'Rejected') {
-          events.push({
-            key,
-            title: `Pengajuan ${leave.type} Ditolak`,
-            body: `${leave.type} Anda (${leave.startDate} s.d. ${leave.endDate}) ditolak.`,
-            link: '/requests',
-          });
-        }
-      });
-    }
+    leaves.forEach((leave) => {
+      if (!matchesMe(leave.employeeId, leave.employeeName)) return;
+      const key = `leave:${leave.id}:${leave.status}`;
+      if (leave.status === 'Approved') {
+        events.push({
+          key,
+          title: `Pengajuan ${leave.type} Disetujui`,
+          body: `${leave.type} Anda (${leave.startDate} s.d. ${leave.endDate}) telah disetujui.`,
+          link: '/requests',
+        });
+      } else if (leave.status === 'Rejected') {
+        events.push({
+          key,
+          title: `Pengajuan ${leave.type} Ditolak`,
+          body: `${leave.type} Anda (${leave.startDate} s.d. ${leave.endDate}) ditolak.`,
+          link: '/requests',
+        });
+      }
+    });
 
     const seen = loadSeenSet(userKey);
 

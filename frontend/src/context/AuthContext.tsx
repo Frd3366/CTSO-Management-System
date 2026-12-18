@@ -324,7 +324,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     dedupeEmployees(loadState<EmployeeItem[]>('employees', INITIAL_EMPLOYEES))
   );
   const [users, setUsers] = useState<User[]>(() =>
-    dedupeUsers(loadState<User[]>('users', INITIAL_USERS))
+    dedupeUsers(
+      loadState<User[]>('users', INITIAL_USERS).filter(
+        (u) => !(u.email || '').trim().toLowerCase().endsWith('@ctso.net')
+      )
+    )
   );
   const [sessionId] = useState<string>(() => 'sess_wita_' + Math.random().toString(36).substring(2, 10));
   const [shifts, setShifts] = useState<ShiftMasterItem[]>(() =>
@@ -785,7 +789,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           id: 'usr_' + role.toLowerCase(),
           userId: `CTSO-${role.toUpperCase()}`,
           name: `${role} User`,
-          email: `${role.toLowerCase()}@ctso.net`,
+          email: `${role.toLowerCase()}@local.invalid`,
           role: role,
           status: 'active',
           avatarText: role.substring(0, 2).toUpperCase(),
@@ -1172,7 +1176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const deleteUser = useCallback(
     (id: string) => {
       const userToDelete = users.find((u) => u.id === id);
-      if (userToDelete?.email?.trim().toLowerCase() === 'admin@ctso.net') {
+      if (userToDelete && currentUser && userToDelete.id === currentUser.id) {
         return false;
       }
       const linkedEmps = userToDelete
@@ -1595,15 +1599,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       // 2. Standalone / Offline Fallback Check
-      let matchedUser = users.find(
+      const matchedUser = users.find(
         (u) =>
-          u.email.toLowerCase() === cleanInput ||
-          u.userId.toLowerCase() === cleanInput
+          !(u.email || '').trim().toLowerCase().endsWith('@ctso.net') &&
+          (u.email.toLowerCase() === cleanInput || u.userId.toLowerCase() === cleanInput)
       );
-
-      if (!matchedUser && (cleanInput === 'admin@ctso.net' || cleanInput === 'ctso-admin' || cleanInput === 'admin')) {
-        matchedUser = INITIAL_USERS[0];
-      }
 
       if (!matchedUser) {
         return {
@@ -1626,12 +1626,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
       }
 
-      const expectedPassword = (matchedUser as any).password || 'admin123';
-      const isDefaultAdminMatch =
-        matchedUser.email.toLowerCase() === 'admin@ctso.net' &&
-        (!(matchedUser as any).password || expectedPassword === 'admin' || expectedPassword === 'admin123') &&
-        (password === 'admin' || password === 'admin123');
-      if (password !== expectedPassword && !isDefaultAdminMatch) {
+      const expectedPassword = (matchedUser as any).password;
+      if (!expectedPassword || password !== expectedPassword) {
         return {
           success: false,
           error: 'Username / Email atau Kata Sandi salah. Silakan periksa kembali.'
@@ -3795,8 +3791,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!target) return { success: false, error: 'Data karyawan tidak ditemukan.' };
 
       const linkedUsers = users.filter((u) => userMatchesEmployee(u, target));
-      if (linkedUsers.some((u) => (u.email || '').trim().toLowerCase() === 'admin@ctso.net')) {
-        return { success: false, error: 'Akun Super Admin utama tidak dapat dihapus.' };
+      if (currentUser && linkedUsers.some((u) => u.id === currentUser.id)) {
+        return { success: false, error: 'Akun yang sedang aktif login tidak dapat dihapus.' };
       }
       const linkedUserIds = new Set(linkedUsers.map((u) => u.id));
 

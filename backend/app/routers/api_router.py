@@ -223,7 +223,7 @@ def update_employee(
 def delete_employee(
     emp_id: str,
     db: Session = Depends(get_db),
-    _: UserModel = Depends(require_admin)
+    admin: UserModel = Depends(require_admin)
 ):
     emp = db.query(EmployeeModel).filter(EmployeeModel.id == emp_id).first()
     if not emp:
@@ -244,8 +244,8 @@ def delete_employee(
         user_filters.append(func.lower(func.trim(UserModel.name)) == emp_name_clean)
 
     linked_users = db.query(UserModel).filter(or_(*user_filters)).all() if user_filters else []
-    if any((u.email or "").strip().lower() == "admin@ctso.net" for u in linked_users):
-        raise HTTPException(status_code=400, detail="Akun Super Admin utama tidak dapat dihapus.")
+    if any(u.id == admin.id for u in linked_users):
+        raise HTTPException(status_code=400, detail="Akun yang sedang aktif login tidak dapat dihapus.")
 
     for u in linked_users:
         db.delete(u)

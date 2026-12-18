@@ -518,8 +518,8 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
 
   const handleDeleteAccount = () => {
     if (!selectedAccount) return;
-    if (selectedAccount.email === 'admin@ctso.net') {
-      showToast('Akun Super Administrator default tidak boleh dihapus.', 'error');
+    if (currentUser && selectedAccount.id === currentUser.id) {
+      showToast('Akun yang sedang aktif login tidak dapat dihapus.', 'error');
       setIsDeleteModalOpen(false);
       return;
     }
@@ -527,7 +527,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
     if (ok) {
       showToast(`Akun ${selectedAccount.name} dan data karyawan terkait berhasil dihapus.`, 'success');
     } else {
-      showToast('Akun Super Administrator default tidak boleh dihapus.', 'error');
+      showToast('Akun yang sedang aktif login tidak dapat dihapus.', 'error');
     }
     setIsDeleteModalOpen(false);
   };
@@ -845,7 +845,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                           <KeyRound className="w-3 h-3 text-slate-400" />
                           <span>Sandi</span>
                         </button>
-                        {acc.email !== 'admin@ctso.net' && (
+                        {acc.id !== currentUser?.id && (
                           <button
                             type="button"
                             onClick={() => {
@@ -933,7 +933,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                     type="email"
                     value={formEmail}
                     onChange={(e) => setFormEmail(e.target.value)}
-                    placeholder="nama@ctso.net"
+                    placeholder="nama@perusahaan.com"
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white focus:outline-none focus:border-[#F9C900]"
                     required
                   />
