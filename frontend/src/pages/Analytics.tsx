@@ -825,18 +825,42 @@ export const Analytics: React.FC = () => {
     return list;
   }, [currentYear, currentMonth, holidays]);
 
+  // Helper: normalize hub location comparison (Badung / Denpasar)
+  const matchesHubLocation = (loc: string | undefined | null, target: 'All' | WorkLocation): boolean => {
+    if (target === 'All') return true;
+    const norm = (loc || '').trim().toLowerCase();
+    if (!norm) return false;
+    if (target === 'Denpasar') return norm === 'denpasar' || norm === 'dps';
+    if (target === 'Badung') return norm === 'badung' || norm === 'bdg';
+    return norm === target.toLowerCase();
+  };
+
   // Filter schedules strictly for the selected month and location
   const monthSchedules = useMemo(() => {
     const startIso = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-01`;
     const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
     const endIso = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(totalDays).padStart(2, '0')}`;
 
+    const empLocationMap = new Map<string, string>();
+    employees.forEach((e) => {
+      if (e.defaultLocation) {
+        if (e.id) empLocationMap.set(e.id, e.defaultLocation);
+        if (e.employeeNo) empLocationMap.set(e.employeeNo, e.defaultLocation);
+      }
+    });
+
     return schedules.filter((s) => {
       if (s.date < startIso || s.date > endIso) return false;
-      if (locationFilter !== 'All' && s.location && s.location !== locationFilter) return false;
+      if (locationFilter !== 'All') {
+        const effectiveLoc =
+          s.location ||
+          (s.employeeId ? empLocationMap.get(s.employeeId) : undefined) ||
+          (s.employeeCode ? empLocationMap.get(s.employeeCode) : undefined);
+        if (!matchesHubLocation(effectiveLoc, locationFilter)) return false;
+      }
       return true;
     });
-  }, [schedules, currentYear, currentMonth, locationFilter]);
+  }, [schedules, employees, currentYear, currentMonth, locationFilter]);
 
   // Unique agents discovered from schedules & custom storage
   const allAgents = useMemo(() => {
@@ -857,9 +881,21 @@ export const Analytics: React.FC = () => {
   // SECTION 1: EMPLOYEE ANALYSIS DATA
   // ==========================================
   const employeeAnalysisData = useMemo(() => {
+    const hasAssignmentInHub = (emp: (typeof employees)[number]) =>
+      monthSchedules.some(
+        (s) =>
+          s.employeeId === emp.id ||
+          s.employeeId === emp.employeeNo ||
+          s.employeeCode === emp.employeeNo ||
+          (s.employeeName && emp.name && s.employeeName.trim().toLowerCase() === emp.name.trim().toLowerCase())
+      );
+
     const relevantEmployees = employees
       .filter((emp) => {
-        if (locationFilter !== 'All' && emp.defaultLocation !== locationFilter) return false;
+        if (locationFilter !== 'All') {
+          const isDefaultHub = matchesHubLocation(emp.defaultLocation, locationFilter);
+          if (!isDefaultHub && !hasAssignmentInHub(emp)) return false;
+        }
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
           return (
@@ -879,7 +915,8 @@ export const Analytics: React.FC = () => {
         (s) =>
           s.employeeId === emp.id ||
           s.employeeId === emp.employeeNo ||
-          s.employeeCode === emp.employeeNo
+          s.employeeCode === emp.employeeNo ||
+          (s.employeeName && emp.name && s.employeeName.trim().toLowerCase() === emp.name.trim().toLowerCase())
       );
 
       // 1. Shift breakdown: count per shift code
@@ -898,7 +935,10 @@ export const Analytics: React.FC = () => {
       });
 
       // Auto-detect implicit OFF on Sundays & Public Holidays when no explicit schedule is deployed
-      if (emp.status !== 'inactive') {
+      if (
+        emp.status !== 'inactive' &&
+        (locationFilter === 'All' || matchesHubLocation(emp.defaultLocation, locationFilter))
+      ) {
         const assignedDates = new Set(empAssignments.map((s) => s.date));
         daysInMonth.forEach((day) => {
           if (day.isOffDay && !assignedDates.has(day.iso)) {
