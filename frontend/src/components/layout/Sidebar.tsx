@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext';
 import { useTheme } from '../../context/ThemeContext';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { APP_VERSION } from '../../data/changelog';
+import { getDeviceNotifState, toggleDeviceNotifications } from '../../hooks/useDeviceNotifications';
 import cmsLogo from '../../assets/cms-logo.jpeg';
 import {
   LayoutDashboard,
@@ -31,7 +32,9 @@ import {
   BarChart3,
   Tag,
   UserCheck,
-  Gift
+  Gift,
+  Bell,
+  BellOff
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -80,14 +83,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [hasUnseenVersion, setHasUnseenVersion] = useState<boolean>(() => {
     return localStorage.getItem('cms_last_seen_version') !== APP_VERSION;
   });
+  const [deviceNotifEnabled, setDeviceNotifEnabled] = useState<boolean>(() => {
+    return getDeviceNotifState().enabled;
+  });
 
   useEffect(() => {
     const syncSeen = () => {
       setHasUnseenVersion(localStorage.getItem('cms_last_seen_version') !== APP_VERSION);
     };
+    const syncDeviceNotif = () => {
+      setDeviceNotifEnabled(getDeviceNotifState().enabled);
+    };
     window.addEventListener('cms_version_seen', syncSeen);
-    return () => window.removeEventListener('cms_version_seen', syncSeen);
+    window.addEventListener('cms_device_notif_changed', syncDeviceNotif);
+    return () => {
+      window.removeEventListener('cms_version_seen', syncSeen);
+      window.removeEventListener('cms_device_notif_changed', syncDeviceNotif);
+    };
   }, []);
+
+  const handleToggleDeviceNotif = async () => {
+    const res = await toggleDeviceNotifications();
+    setDeviceNotifEnabled(res.enabled);
+    showToast(res.message, res.type);
+  };
 
   const profileRef = useRef<HTMLDivElement>(null);
 
@@ -136,17 +155,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const isUnreadForCurrentUser = (n: (typeof notifications)[number]) => {
     if (n.isRead) return false;
-    if (n.targetRole === 'all') return true;
-    if (currentUser?.role === 'Admin') return true;
-    if (n.targetRole && n.targetRole === currentUser?.role) return true;
-    if (
-      n.targetUserId &&
-      (n.targetUserId === currentUser?.id ||
-        n.targetUserId === currentUser?.employeeId ||
-        (userEmployee && (n.targetUserId === userEmployee.id || n.targetUserId === userEmployee.employeeNo)))
-    ) {
-      return true;
+    // Broadcast notifications (announcements, published schedules) go to everyone
+    if (n.targetRole === 'all' && !n.targetUserId) return true;
+    // User-targeted notifications ONLY go to the matching employee
+    if (n.targetUserId) {
+      if (currentUser?.role !== 'Employee') return false;
+      const target = n.targetUserId.trim().toLowerCase();
+      return (
+        (currentUser?.id || '').trim().toLowerCase() === target ||
+        (currentUser?.employeeId || '').trim().toLowerCase() === target ||
+        (currentUser?.userId || '').trim().toLowerCase() === target ||
+        (userEmployee?.id || '').trim().toLowerCase() === target ||
+        (userEmployee?.employeeNo || '').trim().toLowerCase() === target
+      );
     }
+    if (n.targetRole && n.targetRole === currentUser?.role) return true;
     return false;
   };
 
@@ -580,6 +603,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <UserIcon className="w-4 h-4 text-zinc-400" aria-hidden="true" />
                     <span>Account Profile</span>
                   </NavLink>
+
+                  <button
+                    type="button"
+                    onClick={handleToggleDeviceNotif}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-white/10 transition-colors text-left"
+                  >
+                    <span className="flex items-center gap-2">
+                      {deviceNotifEnabled ? (
+                        <Bell className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+                      ) : (
+                        <BellOff className="w-4 h-4 text-zinc-400" aria-hidden="true" />
+                      )}
+                      <span>Notif Popup Device</span>
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                        deviceNotifEnabled
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-white/10 text-zinc-400'
+                      }`}
+                    >
+                      {deviceNotifEnabled ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
 
                   <button
                     type="button"

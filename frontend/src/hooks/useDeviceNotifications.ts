@@ -1,0 +1,269 @@
+import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import cmsLogo from '../assets/cms-logo.jpeg';
+
+const PREF_KEY = 'cms_device_notif_enabled';
+const SEEN_KEY_PREFIX = 'cms_device_notif_seen_v1_';
+const MAX_SEEN_KEYS = 300;
+
+export function isDeviceNotifSupported(): boolean {
+  return typeof window !== 'undefined' && 'Notification' in window;
+}
+
+export function getDeviceNotifState(): {
+  supported: boolean;
+  permission: NotificationPermission | 'unsupported';
+  enabled: boolean;
+} {
+  if (!isDeviceNotifSupported()) {
+    return { supported: false, permission: 'unsupported', enabled: false };
+  }
+  const permission = Notification.permission;
+  const pref = localStorage.getItem(PREF_KEY);
+  const enabled = permission === 'granted' && pref !== 'false';
+  return { supported: true, permission, enabled };
+}
+
+export async function toggleDeviceNotifications(): Promise<{
+  enabled: boolean;
+  message: string;
+  type: 'success' | 'info' | 'warning' | 'error';
+}> {
+  if (!isDeviceNotifSupported()) {
+    return {
+      enabled: false,
+      message: 'Browser ini tidak mendukung notifikasi popup device.',
+      type: 'warning',
+    };
+  }
+
+  const current = getDeviceNotifState();
+  if (current.enabled) {
+    localStorage.setItem(PREF_KEY, 'false');
+    window.dispatchEvent(new Event('cms_device_notif_changed'));
+    return {
+      enabled: false,
+      message: 'Notifikasi popup device dinonaktifkan.',
+      type: 'info',
+    };
+  }
+
+  if (Notification.permission === 'denied') {
+    return {
+      enabled: false,
+      message: 'Izin notifikasi diblokir browser. Aktifkan lewat pengaturan situs di browser Anda.',
+      type: 'error',
+    };
+  }
+
+  let perm: NotificationPermission = Notification.permission;
+  if (perm === 'default') {
+    perm = await Notification.requestPermission();
+  }
+
+  if (perm === 'granted') {
+    localStorage.setItem(PREF_KEY, 'true');
+    window.dispatchEvent(new Event('cms_device_notif_changed'));
+    return {
+      enabled: true,
+      message: 'Notifikasi popup device aktif.',
+      type: 'success',
+    };
+  }
+
+  return {
+    enabled: false,
+    message: 'Izin notifikasi popup belum disetujui.',
+    type: 'warning',
+  };
+}
+
+function loadSeenSet(userKey: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(SEEN_KEY_PREFIX + userKey);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? new Set(arr.filter((x) => typeof x === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveSeenSet(userKey: string, set: Set<string>) {
+  try {
+    const arr = Array.from(set);
+    const trimmed = arr.length > MAX_SEEN_KEYS ? arr.slice(arr.length - MAX_SEEN_KEYS) : arr;
+    localStorage.setItem(SEEN_KEY_PREFIX + userKey, JSON.stringify(trimmed));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/**
+ * Fires native browser/device popup notifications based on synced server state:
+ * - Announcements: broadcast to ALL roles (Employee, SPV, Admin).
+ * - Shift requests, swaps & leaves: ONLY to the specific Employee who requested or is invited to swap
+ *   (Admin & SPV already receive Telegram notifications).
+ */
+export function useDeviceNotifications() {
+  const { currentUser, employees, requests, leaves, announcements } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+
+  const seededForUserRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!currentUser) {
+      seededForUserRef.current = null;
+      return;
+    }
+
+    const userKey = currentUser.id || currentUser.email || 'anon';
+    const isEmployee = currentUser.role === 'Employee';
+
+    const userEmployee = employees.find(
+      (e) =>
+        (currentUser.employeeId && (e.id === currentUser.employeeId || e.employeeNo === currentUser.employeeId)) ||
+        (currentUser.userId && e.employeeNo === currentUser.userId) ||
+        (e.name && currentUser.name && e.name.trim().toLowerCase() === currentUser.name.trim().toLowerCase())
+    );
+
+    const myIds = new Set<string>();
+    const addId = (v?: string | null) => {
+      const clean = (v || '').trim().toLowerCase();
+      if (clean) myIds.add(clean);
+    };
+    addId(currentUser.id);
+    addId(currentUser.employeeId);
+    addId(currentUser.userId);
+    addId(userEmployee?.id);
+    addId(userEmployee?.employeeNo);
+
+    const myName = (userEmployee?.name || currentUser.name || '').trim().toLowerCase();
+    const matchesMe = (id?: string | null, name?: string | null): boolean => {
+      const cleanId = (id || '').trim().toLowerCase();
+      if (cleanId && myIds.has(cleanId)) return true;
+      const cleanName = (name || '').trim().toLowerCase();
+      return Boolean(cleanName && myName && cleanName === myName);
+    };
+
+    const events: { key: string; title: string; body: string; link: string }[] = [];
+
+    // 1. Announcements -> broadcast to ALL users
+    announcements
+      .filter((a) => a.status === 'Published')
+      .forEach((ann) => {
+        const snippet = (ann.content || '').trim();
+        events.push({
+          key: `ann:${ann.id}`,
+          title: `Pengumuman: ${ann.title}`,
+          body: snippet ? snippet.slice(0, 140) : 'Ada pengumuman operasional baru.',
+          link: '/dashboard',
+        });
+      });
+
+    // 2. Requests, Swaps & Leaves -> ONLY Employee who requested or is invited to swap
+    if (isEmployee) {
+      requests.forEach((req) => {
+        const isRequester = matchesMe(req.requesterEmployeeId, req.requesterName);
+        const isReplacement = matchesMe(req.replacementEmployeeId, req.replacementName);
+        if (!isRequester && !isReplacement) return;
+
+        const key = `req:${req.id}:${req.status}`;
+        if (req.status === 'Pending Replacement' && isReplacement) {
+          events.push({
+            key,
+            title: 'Ajakan Tukar Shift Masuk',
+            body: `${req.requesterName} mengajak Anda tukar shift tanggal ${req.workDate}.`,
+            link: '/requests',
+          });
+        } else if (req.status === 'Pending Approval' && isRequester && req.replacementName) {
+          events.push({
+            key,
+            title: 'Persetujuan Rekan Diterima',
+            body: `${req.replacementName} menyetujui tukar shift tanggal ${req.workDate}. Menunggu persetujuan SPV/Admin.`,
+            link: '/requests',
+          });
+        } else if (req.status === 'Approved') {
+          events.push({
+            key,
+            title: 'Request Shift Disetujui',
+            body: isRequester
+              ? `Pengajuan ${req.requestType} (${req.workDate}) Anda telah disetujui.`
+              : `Tukar shift dengan ${req.requesterName} (${req.workDate}) telah disetujui.`,
+            link: '/schedule',
+          });
+        } else if (req.status === 'Rejected') {
+          events.push({
+            key,
+            title: 'Request Shift Ditolak',
+            body: `Pengajuan ${req.requestType} (${req.workDate}) ditolak.${
+              req.rejectionReason ? ` Alasan: ${req.rejectionReason}` : ''
+            }`,
+            link: '/requests',
+          });
+        }
+      });
+
+      leaves.forEach((leave) => {
+        if (!matchesMe(leave.employeeId, leave.employeeName)) return;
+        const key = `leave:${leave.id}:${leave.status}`;
+        if (leave.status === 'Approved') {
+          events.push({
+            key,
+            title: `Pengajuan ${leave.type} Disetujui`,
+            body: `${leave.type} Anda (${leave.startDate} s.d. ${leave.endDate}) telah disetujui.`,
+            link: '/schedule',
+          });
+        } else if (leave.status === 'Rejected') {
+          events.push({
+            key,
+            title: `Pengajuan ${leave.type} Ditolak`,
+            body: `${leave.type} Anda (${leave.startDate} s.d. ${leave.endDate}) ditolak.`,
+            link: '/requests',
+          });
+        }
+      });
+    }
+
+    const seen = loadSeenSet(userKey);
+
+    // First sync after login/mount: seed existing events silently so no historical spam fires
+    if (seededForUserRef.current !== userKey) {
+      events.forEach((ev) => seen.add(ev.key));
+      saveSeenSet(userKey, seen);
+      seededForUserRef.current = userKey;
+      return;
+    }
+
+    const unseen = events.filter((ev) => !seen.has(ev.key));
+    if (unseen.length === 0) return;
+
+    const { enabled } = getDeviceNotifState();
+    unseen.forEach((ev) => {
+      seen.add(ev.key);
+      if (enabled && isDeviceNotifSupported() && Notification.permission === 'granted') {
+        try {
+          const notif = new Notification(ev.title, {
+            body: ev.body,
+            icon: cmsLogo,
+            tag: ev.key,
+          });
+          notif.onclick = () => {
+            window.focus();
+            navigate(ev.link);
+            notif.close();
+          };
+        } catch {
+          showToast(`${ev.title}: ${ev.body}`, 'info');
+        }
+      } else {
+        showToast(`${ev.title} — ${ev.body}`, 'info');
+      }
+    });
+
+    saveSeenSet(userKey, seen);
+  }, [currentUser, employees, requests, leaves, announcements, navigate, showToast]);
+}

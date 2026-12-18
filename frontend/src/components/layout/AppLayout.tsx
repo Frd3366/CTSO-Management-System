@@ -3,11 +3,13 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { ToastContainer } from '../common/ToastContainer';
 import { useAuth } from '../../context/AuthContext';
+import { useDeviceNotifications } from '../../hooks/useDeviceNotifications';
 import { Radio, X, Menu } from 'lucide-react';
 import cmsLogo from '../../assets/cms-logo.jpeg';
 
 export const AppLayout: React.FC = () => {
   const { announcements } = useAuth();
+  useDeviceNotifications();
   const location = useLocation();
   const [dismissedBanner, setDismissedBanner] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -48,6 +50,7 @@ export const AppLayout: React.FC = () => {
     if (p.includes('/announcements')) return 'Announcements';
     if (p.includes('/logging') || p.includes('/activity-logs') || p.includes('/schedule-history')) return 'Logging';
     if (p.includes('/settings')) return 'Profile Settings';
+    if (p === '/whats-new') return "What's New";
     return 'Operations';
   };
 

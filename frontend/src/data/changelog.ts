@@ -10,9 +10,28 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.7.0';
+export const APP_VERSION = 'v1.8.0';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.8.0',
+    date: '18 Des 2026',
+    title: 'Notifikasi Popup Device Tepat Sasaran & Broadcast Pengumuman',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Notifikasi popup device (Browser Notification) dengan toggle ON/OFF di menu profil Sidebar, tanpa menambah beban request ke server.',
+      },
+      {
+        type: 'improve',
+        text: 'Notifikasi request, tukar shift, dan cuti/izin hanya dikirim ke employee pemohon dan rekan yang diajak tukar shift (Admin & SPV tetap melalui Telegram).',
+      },
+      {
+        type: 'improve',
+        text: 'Pengumuman baru otomatis di-broadcast sebagai notifikasi popup ke semua pengguna.',
+      },
+    ],
+  },
   {
     version: 'v1.7.0',
     date: '18 Des 2026',

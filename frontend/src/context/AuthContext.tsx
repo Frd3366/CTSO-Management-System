@@ -2663,6 +2663,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         '/schedule'
       );
 
+      if (req.replacementEmployeeId) {
+        pushNotification(
+          'Tukar Shift Disetujui & Diterapkan',
+          `Tukar shift bersama ${req.requesterName} untuk tanggal ${req.workDate} telah disetujui dan diterapkan ke jadwal.`,
+          'swap_approved',
+          'Employee',
+          req.replacementEmployeeId,
+          '/schedule'
+        );
+      }
+
       apiClient.isBackendAvailable().then((isUp) => {
         if (isUp) {
           apiClient.put(`/requests/${requestId}/status`, { status: 'Approved' })
@@ -2942,6 +2953,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           target.requesterEmployeeId,
           '/management/requests'
         );
+        if (target.replacementEmployeeId) {
+          pushNotification(
+            'Tukar Shift Ditolak',
+            `Pengajuan tukar shift bersama ${target.requesterName} tanggal ${target.workDate} ditolak. Alasan: ${rejectionReason}`,
+            'system',
+            'Employee',
+            target.replacementEmployeeId,
+            '/management/requests'
+          );
+        }
       }
     },
     [requests, currentUser, getNowWITAString, addActivityLog, pushNotification]
