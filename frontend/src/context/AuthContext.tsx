@@ -474,6 +474,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Throttled Central Database Synchronization (prevents thundering herd while keeping data fresh)
   const lastSyncTsRef = useRef<number>(0);
+  const lastSyncEtagRef = useRef<string | null>(null);
   const isSyncingRef = useRef<boolean>(false);
   const syncWithServer = useCallback(async (force = false) => {
     if (isSyncingRef.current) return;
@@ -488,7 +489,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       isSyncingRef.current = true;
-      const res = await apiClient.get<any>('/sync/pull', null);
+      const pulled = await apiClient.getWithEtag<any>(
+        '/sync/pull',
+        force ? null : lastSyncEtagRef.current,
+        null
+      );
+      if (pulled.status === 304) {
+        lastSyncTsRef.current = Date.now();
+        return;
+      }
+      if (pulled.etag) {
+        lastSyncEtagRef.current = pulled.etag;
+      }
+      const res = pulled.data;
       if (res && res.success) {
         lastSyncTsRef.current = Date.now();
         const serverEmps = Array.isArray(res.employees) ? res.employees : [];
@@ -1055,7 +1068,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             error: 'Sesi login tidak memiliki token server. Silakan Logout lalu Login ulang.'
           };
         }
-        const res = await apiClient.put<{ success: boolean; message?: string }>(
+        const res = await apiClient.put<{ success: boolean; access_token?: string; message?: string }>(
           '/auth/change-password',
           {
             current_password: currentPassword,
@@ -1067,6 +1080,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             success: false,
             error: res.error || 'Gagal mengubah password di server.'
           };
+        }
+        if (res.data?.access_token) {
+          try {
+            localStorage.setItem('ctso_cms_token', res.data.access_token);
+          } catch {}
         }
       } else {
         // Offline / local fallback verification
@@ -1368,12 +1386,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const isSso = localStorage.getItem('ctso_cms_sso') === '1';
       const hasToken = Boolean(localStorage.getItem('ctso_cms_token'));
-      if (isSso && hasToken) {
+      if (hasToken) {
         await Promise.race([
-          apiClient.post('/auth/sso/logout', {}),
+          apiClient.post(isSso ? '/auth/sso/logout' : '/auth/logout', {}),
           new Promise((resolve) => setTimeout(resolve, 1200))
         ]).catch(() => {});
       }
+      lastSyncEtagRef.current = null;
       localStorage.removeItem(STORAGE_KEY_PREFIX + 'user');
       localStorage.removeItem(STORAGE_KEY_PREFIX + 'session_expires_at');
       localStorage.removeItem('ctso_cms_token');
@@ -1589,6 +1608,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
 
           if (res.success && res.data?.access_token) {
+            lastSyncEtagRef.current = null;
             const userToSet = startBackendSession(res.data.user, res.data.access_token, false);
             syncWithServer(true);
             addActivityLog('LOGIN', 'auth', `Pengguna ${userToSet.name} (${userToSet.email}) login berhasil sebagai ${userToSet.role}`);

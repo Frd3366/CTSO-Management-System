@@ -177,7 +177,16 @@ def get_current_user_optional(token: Optional[str] = Depends(oauth2_scheme), db:
     if not user_id:
         return None
     user = db.query(UserModel).filter(UserModel.id == user_id).first()
-    if user and (getattr(user, "status", None) or "active").strip().lower() != "active":
+    if not user:
+        return None
+    if (getattr(user, "status", None) or "active").strip().lower() != "active":
+        return None
+    current_tv = int(getattr(user, "token_version", 1) or 1)
+    token_tv = payload.get("tv")
+    try:
+        if token_tv is None or int(token_tv) != current_tv:
+            return None
+    except (TypeError, ValueError):
         return None
     return user
 

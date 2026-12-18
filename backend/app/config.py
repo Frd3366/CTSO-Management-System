@@ -19,11 +19,12 @@ class Settings(BaseSettings):
     PORT: int = int(os.getenv("PORT", "8001"))
     CORS_ORIGINS: Union[str, List[str]] = os.getenv("CORS_ORIGINS", "*")
 
-    # Database connection pool tuning for concurrent users
-    DB_POOL_SIZE: int = int(os.getenv("DB_POOL_SIZE", "20"))
-    DB_MAX_OVERFLOW: int = int(os.getenv("DB_MAX_OVERFLOW", "30"))
+    # Database connection pool tuning for concurrent users (4 workers x 18 max = 72 < 100 PostgreSQL default)
+    DB_POOL_SIZE: int = int(os.getenv("DB_POOL_SIZE", "8"))
+    DB_MAX_OVERFLOW: int = int(os.getenv("DB_MAX_OVERFLOW", "10"))
     DB_POOL_TIMEOUT: int = int(os.getenv("DB_POOL_TIMEOUT", "30"))
     DB_POOL_RECYCLE: int = int(os.getenv("DB_POOL_RECYCLE", "1800"))
+    ENVIRONMENT: str = os.getenv("ENVIRONMENT", os.getenv("ENV", "development")).strip().lower()
 
     # CTSO WorkSpace SSO (v5.1 per-app grant flow)
     WORKSPACE_URL: str = os.getenv("WORKSPACE_URL", "")
@@ -53,8 +54,19 @@ if settings.SECRET_KEY in (
     DEFAULT_INSECURE_SECRET,
     "ctso_cms_super_secret_jwt_key_coolify_change_me_in_production",
 ):
+    if settings.ENVIRONMENT == "production":
+        raise RuntimeError(
+            "[SECURITY ERROR] Default SECRET_KEY cannot be used when ENVIRONMENT=production. "
+            "Set a strong random SECRET_KEY environment variable."
+        )
     logger.warning(
         "[SECURITY WARNING] Default SECRET_KEY is in use! "
         "Set a strong random SECRET_KEY environment variable in production."
+    )
+
+if settings.cors_list == ["*"]:
+    logger.warning(
+        "[SECURITY WARNING] CORS_ORIGINS is set to '*'. "
+        "Restrict CORS_ORIGINS to your official CMS domain in production."
     )
 

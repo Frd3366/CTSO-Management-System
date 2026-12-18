@@ -77,6 +77,43 @@ export const apiClient = {
     }
   },
 
+  async getWithEtag<T>(
+    endpoint: string,
+    etag: string | null,
+    fallback: T
+  ): Promise<{ status: number; etag: string | null; data: T | null }> {
+    try {
+      const headers: Record<string, string> = {
+        ...getAuthHeaders(),
+        'Cache-Control': 'no-cache'
+      };
+      if (etag) {
+        headers['If-None-Match'] = etag;
+      }
+      const res = await fetch(`${API_BASE}${endpoint}`, {
+        cache: 'no-store',
+        headers
+      });
+      if (res.status === 304) {
+        return { status: 304, etag: res.headers.get('etag') || etag, data: null };
+      }
+      if (!res.ok) {
+        return { status: res.status, etag: null, data: fallback };
+      }
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        return { status: res.status, etag: null, data: fallback };
+      }
+      return {
+        status: res.status,
+        etag: res.headers.get('etag'),
+        data: await res.json()
+      };
+    } catch {
+      return { status: 0, etag: null, data: fallback };
+    }
+  },
+
   async post<T = any>(endpoint: string, data: any): Promise<{ success: boolean; status?: number; data?: T; error?: string }> {
     try {
       const res = await fetch(`${API_BASE}${endpoint}`, {

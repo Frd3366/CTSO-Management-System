@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_
+from collections import defaultdict
 from datetime import datetime
 from typing import Optional
 import secrets
+import time
 import uuid
 from ..config import settings
 from ..database import get_db
@@ -29,8 +31,38 @@ from ..sso_workspace import (
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+# Lightweight in-memory sliding-window rate limiter (per worker)
+_RATE_BUCKETS: dict[str, list[float]] = defaultdict(list)
+_MAX_RATE_BUCKETS = 2000
+
+
+def _client_ip(request: Request) -> str:
+    xff = (request.headers.get("x-forwarded-for") or "").strip()
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _check_rate_limit(bucket: str, key: str, max_requests: int, window_seconds: int) -> None:
+    now = time.monotonic()
+    cutoff = now - window_seconds
+    full_key = f"{bucket}:{key}"
+    if len(_RATE_BUCKETS) > _MAX_RATE_BUCKETS:
+        _RATE_BUCKETS.clear()
+    hits = [ts for ts in _RATE_BUCKETS.get(full_key, []) if ts > cutoff]
+    if len(hits) >= max_requests:
+        _RATE_BUCKETS[full_key] = hits
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Terlalu banyak percobaan. Silakan coba lagi dalam beberapa menit.",
+        )
+    hits.append(now)
+    _RATE_BUCKETS[full_key] = hits
+
+
 @router.post("/login", response_model=TokenResponse)
-def login(req: LoginRequest, db: Session = Depends(get_db)):
+def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    _check_rate_limit("login", _client_ip(request), max_requests=10, window_seconds=60)
     clean_input = (req.email or "").strip()
     clean_lower = clean_input.lower()
     if not clean_input:
@@ -90,7 +122,8 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
         "sub": user.id,
         "email": user.email,
         "role": user.role,
-        "name": user.name
+        "name": user.name,
+        "tv": int(getattr(user, "token_version", 1) or 1),
     })
 
     return {
@@ -345,6 +378,7 @@ def sso_callback(req: SsoCallbackRequest, db: Session = Depends(get_db)):
         "role": user.role,
         "name": user.name,
         "sso_grant": grant,
+        "tv": int(getattr(user, "token_version", 1) or 1),
     })
 
     return {
@@ -408,12 +442,33 @@ def sso_verify(
     }
 
 
+@router.post("/logout")
+def logout_session(
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user),
+):
+    db_user = db.query(UserModel).filter(UserModel.id == current_user.id).first()
+    if db_user:
+        db_user.token_version = int(getattr(db_user, "token_version", 1) or 1) + 1
+        db.commit()
+    return {"success": True}
+
+
 @router.post("/sso/logout")
-def sso_logout(token: Optional[str] = Depends(oauth2_scheme)):
+def sso_logout(
+    token: Optional[str] = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+):
     payload = decode_token(token) if token else None
     grant = (payload or {}).get("sso_grant")
     if grant:
         revoke_sso_grant(grant)
+    user_id = (payload or {}).get("sub")
+    if user_id:
+        db_user = db.query(UserModel).filter(UserModel.id == user_id).first()
+        if db_user:
+            db_user.token_version = int(getattr(db_user, "token_version", 1) or 1) + 1
+            db.commit()
     return {"ok": True}
 
 
@@ -449,7 +504,8 @@ def get_users(db: Session = Depends(get_db), current_user: UserModel = Depends(g
     ]
 
 @router.post("/register")
-def register(req: UserCreate, db: Session = Depends(get_db)):
+def register(req: UserCreate, request: Request, db: Session = Depends(get_db)):
+    _check_rate_limit("register", _client_ip(request), max_requests=5, window_seconds=300)
     clean_email = (req.email or "").strip().lower()
     clean_name = (req.name or "").strip()
     clean_name_lower = clean_name.lower()
@@ -764,9 +820,20 @@ def change_own_password(
         raise HTTPException(status_code=400, detail="Password saat ini tidak sesuai.")
 
     user.password_hash = get_password_hash(new_password)
+    user.token_version = int(getattr(user, "token_version", 1) or 1) + 1
     db.commit()
+    db.refresh(user)
+
+    new_token = create_access_token({
+        "sub": user.id,
+        "email": user.email,
+        "role": user.role,
+        "name": user.name,
+        "tv": int(user.token_version or 1),
+    })
     return {
         "success": True,
+        "access_token": new_token,
         "message": "Password berhasil diubah. Silakan gunakan password baru saat login berikutnya."
     }
 
@@ -815,6 +882,7 @@ def update_user_password(
         raise HTTPException(status_code=404, detail="User tidak ditemukan di database server.")
 
     user.password_hash = get_password_hash(req.new_password)
+    user.token_version = int(getattr(user, "token_version", 1) or 1) + 1
     db.commit()
     return {
         "success": True,

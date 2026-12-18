@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func, or_
 from typing import Optional
 from urllib.parse import urlparse
 from datetime import datetime, timedelta
+import hashlib
 from ..database import get_db
 from ..models import (
     EmployeeModel, ShiftModel, JobdeskModel, ScheduleModel,
@@ -652,7 +653,11 @@ def get_histories(db: Session = Depends(get_db)):
 
 
 @router.post("/schedule-histories")
-def create_schedule_histories(payload: dict, db: Session = Depends(get_db)):
+def create_schedule_histories(
+    payload: dict,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv),
+):
     raw_items = payload.get("items") if isinstance(payload, dict) and isinstance(payload.get("items"), list) else [payload]
     inserted = 0
     for item in raw_items:
@@ -750,10 +755,51 @@ def get_requests(db: Session = Depends(get_db)):
         for r in items
     ]
 
+def _resolve_linked_employee(db: Session, current_user: UserModel) -> Optional[EmployeeModel]:
+    if current_user.employee_id:
+        emp = db.query(EmployeeModel).filter(
+            (EmployeeModel.id == current_user.employee_id) |
+            (EmployeeModel.employee_no == current_user.employee_id)
+        ).first()
+        if emp:
+            return emp
+    if current_user.email:
+        emp = db.query(EmployeeModel).filter(
+            func.lower(func.trim(EmployeeModel.email)) == current_user.email.strip().lower()
+        ).first()
+        if emp:
+            return emp
+    if current_user.name:
+        emp = db.query(EmployeeModel).filter(
+            func.lower(func.trim(EmployeeModel.name)) == current_user.name.strip().lower()
+        ).first()
+        if emp:
+            return emp
+    return None
+
+
 @router.post("/requests")
-def create_request(req: RosterRequestCreate, db: Session = Depends(get_db)):
+def create_request(
+    req: RosterRequestCreate,
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user),
+):
     data = {k: v for k, v in req.dict().items() if v is not None}
-    if not data.get("status"):
+    is_manager = current_user.role in ("Admin", "SPV", "Administrator")
+    if not is_manager:
+        linked = _resolve_linked_employee(db, current_user)
+        data["requester_employee_id"] = (
+            (linked.employee_no if linked else None)
+            or (linked.id if linked else None)
+            or current_user.employee_id
+            or current_user.id
+        )
+        data["requester_name"] = (linked.name if linked else None) or current_user.name
+        if data.get("request_type") == "Shift Exchange" and data.get("replacement_employee_id"):
+            data["status"] = "Pending Replacement"
+        else:
+            data["status"] = "Pending Approval"
+    elif not data.get("status"):
         data["status"] = "Pending Approval"
     r = RosterRequestModel(**data)
     db.add(r)
@@ -846,8 +892,22 @@ def get_leaves(db: Session = Depends(get_db)):
     ]
 
 @router.post("/leaves")
-def create_leave(req: LeaveCreate, db: Session = Depends(get_db)):
+def create_leave(
+    req: LeaveCreate,
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user),
+):
     data = {k: v for k, v in req.dict().items() if v is not None}
+    is_manager = current_user.role in ("Admin", "SPV", "Administrator")
+    if not is_manager:
+        linked = _resolve_linked_employee(db, current_user)
+        data["employee_id"] = (
+            (linked.employee_no if linked else None)
+            or (linked.id if linked else None)
+            or current_user.employee_id
+            or current_user.id
+        )
+        data["employee_name"] = (linked.name if linked else None) or current_user.name
     data["status"] = "Pending"
     l = LeaveModel(**data)
     db.add(l)
@@ -1084,7 +1144,7 @@ def update_permission(
 # FULL DATABASE SYNC (Multi-Device Hub)
 # ==========================================
 @router.get("/sync/pull")
-def pull_all_data(db: Session = Depends(get_db)):
+def pull_all_data(request: Request, db: Session = Depends(get_db)):
     users_list = [
         {
             "id": u.id,
@@ -1236,7 +1296,7 @@ def pull_all_data(db: Session = Depends(get_db)):
         .all()
     ]
 
-    return {
+    result = {
         "success": True,
         "users": users_list,
         "employees": employees,
@@ -1251,6 +1311,16 @@ def pull_all_data(db: Session = Depends(get_db)):
         "activityLogs": activity_logs,
         "scheduleHistories": schedule_histories
     }
+    body_bytes = json.dumps(result, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    etag = f'"{hashlib.sha256(body_bytes).hexdigest()[:24]}"'
+    if_none_match = (request.headers.get("if-none-match") or "").strip()
+    if if_none_match == etag:
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "no-cache"})
+    return Response(
+        content=body_bytes,
+        media_type="application/json",
+        headers={"ETag": etag, "Cache-Control": "no-cache"},
+    )
 
 @router.post("/sync/push")
 def push_all_data(
