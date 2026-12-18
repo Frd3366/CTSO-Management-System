@@ -79,6 +79,20 @@ export const ShiftSchedule: React.FC = () => {
 
   const { showToast } = useToast();
 
+  // Ordered shift codes for Manual & Bulk Assignment dropdowns
+  const orderedShifts = useMemo(() => {
+    const order = ['pagi 7', 'pagi 8', 'siang', 'sore', 'malam', 'off', 'cuti', 'sakit', 'ijin'];
+    const rank = (code?: string) => {
+      const idx = order.indexOf((code || '').trim().toLowerCase());
+      return idx === -1 ? order.length : idx;
+    };
+    return [...shifts].sort((a, b) => {
+      const diff = rank(a.code) - rank(b.code);
+      if (diff !== 0) return diff;
+      return (a.code || '').localeCompare(b.code || '', 'id', { sensitivity: 'base' });
+    });
+  }, [shifts]);
+
   // View state: daily kanban, weekly table, monthly table (PRD 5.2, 5.3, 5.4)
   const [viewMode, setViewMode] = useState<'daily' | 'weekly' | 'monthly'>('daily');
 
@@ -1708,7 +1722,7 @@ export const ShiftSchedule: React.FC = () => {
                 className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-white bg-white dark:bg-[#202020] focus:outline-none focus:border-[#FFD416]"
                 required
               >
-                {shifts.map((s) => (
+                {orderedShifts.map((s) => (
                   <option key={s.id} value={s.code} className="bg-white dark:bg-[#202020] text-slate-800 dark:text-white">
                     {s.name} ({s.code})
                   </option>
@@ -2040,7 +2054,7 @@ export const ShiftSchedule: React.FC = () => {
                 onChange={(e) => setBulkShiftCode(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white"
               >
-                {shifts.map((s) => (
+                {orderedShifts.map((s) => (
                   <option key={s.id} value={s.code} className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">
                     {s.name} ({s.code})
                   </option>

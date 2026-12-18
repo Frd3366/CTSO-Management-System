@@ -233,7 +233,24 @@ export const INITIAL_JOBDESKS: JobdeskItem[] = [
 // Realistic Balinese & Indonesian CTSO Employees
 export const INITIAL_EMPLOYEES: EmployeeItem[] = [];
 
-export const INITIAL_USERS: User[] = [];
+export const LOCAL_DEV_ADMIN_USER: User = {
+  id: 'usr_super_admin_local',
+  userId: 'CTSO-ADMIN',
+  employeeId: 'emp_super_admin_local',
+  name: 'Super Administrator',
+  email: 'admin@dps.globalxtreme.net',
+  role: 'Admin',
+  status: 'active',
+  teamId: 'team_core',
+  teamName: 'Team Core Network Ops',
+  department: 'Central IT & Operations',
+  avatarText: 'SA',
+  createdAt: '2026-12-18T00:00:00Z',
+  lastLogin: 'Never',
+  password: 'admin123'
+};
+
+export const INITIAL_USERS: User[] = import.meta.env.DEV ? [LOCAL_DEV_ADMIN_USER] : [];
 
 export const INITIAL_SCHEDULES: ScheduleAssignment[] = [];
 

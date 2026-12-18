@@ -27,6 +27,7 @@ import {
 } from '../data/pagePermissions';
 import {
   INITIAL_USERS,
+  LOCAL_DEV_ADMIN_USER,
   INITIAL_EMPLOYEES,
   INITIAL_SHIFTS,
   INITIAL_JOBDESKS,
@@ -323,13 +324,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [employees, setEmployees] = useState<EmployeeItem[]>(() =>
     dedupeEmployees(loadState<EmployeeItem[]>('employees', INITIAL_EMPLOYEES))
   );
-  const [users, setUsers] = useState<User[]>(() =>
-    dedupeUsers(
-      loadState<User[]>('users', INITIAL_USERS).filter(
-        (u) => !(u.email || '').trim().toLowerCase().endsWith('@ctso.net')
-      )
-    )
-  );
+  const [users, setUsers] = useState<User[]>(() => {
+    const cleaned = loadState<User[]>('users', INITIAL_USERS).filter(
+      (u) => !(u.email || '').trim().toLowerCase().endsWith('@ctso.net')
+    );
+    if (
+      import.meta.env.DEV &&
+      !cleaned.some((u) => (u.email || '').trim().toLowerCase() === LOCAL_DEV_ADMIN_USER.email)
+    ) {
+      cleaned.unshift(LOCAL_DEV_ADMIN_USER);
+    }
+    return dedupeUsers(cleaned);
+  });
   const [sessionId] = useState<string>(() => 'sess_wita_' + Math.random().toString(36).substring(2, 10));
   const [shifts, setShifts] = useState<ShiftMasterItem[]>(() =>
     loadState<ShiftMasterItem[]>('shifts', INITIAL_SHIFTS).filter(
