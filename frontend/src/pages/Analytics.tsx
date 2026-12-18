@@ -21,7 +21,9 @@ import {
   X,
   TrendingUp,
   ArrowUpDown,
-  SlidersHorizontal
+  SlidersHorizontal,
+  LayoutGrid,
+  List
 } from 'lucide-react';
 import { PersonalStatusView } from '../components/analytics/PersonalStatusView';
 import {
@@ -750,6 +752,7 @@ export const Analytics: React.FC = () => {
 
   // Active Tab: 'employee' | 'shifting' | 'summary'
   const [activeTab, setActiveTab] = useState<'employee' | 'shifting' | 'summary'>('employee');
+  const [viewLayout, setViewLayout] = useState<'card' | 'list'>('card');
 
   // Month Anchor (Default to current month)
   const [currentDateStr, setCurrentDateStr] = useState<string>(() => getTodayIso());
@@ -1356,16 +1359,53 @@ export const Analytics: React.FC = () => {
           })}
         </div>
 
-        {activeTab === 'employee' && (
-          <div className="relative flex items-center">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Cari karyawan, Employee ID..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 pr-2.5 h-8 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-white placeholder-slate-400 w-44 sm:w-56 focus:outline-none focus:ring-1 focus:ring-[#F9C900]"
-            />
+        {(activeTab === 'employee' || activeTab === 'shifting') && (
+          <div className="flex flex-wrap items-center gap-2">
+            {activeTab === 'employee' && (
+              <div className="relative flex items-center">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Cari karyawan, Employee ID..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-8 pr-2.5 h-8 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-white placeholder-slate-400 w-44 sm:w-56 focus:outline-none focus:ring-1 focus:ring-[#F9C900]"
+                />
+              </div>
+            )}
+
+            <div
+              role="group"
+              aria-label="Pilihan tampilan"
+              className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10"
+            >
+              <button
+                type="button"
+                onClick={() => setViewLayout('card')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  viewLayout === 'card'
+                    ? 'bg-white dark:bg-[#18181A] text-[#111111] dark:text-[#F9C900] shadow-2xs'
+                    : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+                title="Card View"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Card</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewLayout('list')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  viewLayout === 'list'
+                    ? 'bg-white dark:bg-[#18181A] text-[#111111] dark:text-[#F9C900] shadow-2xs'
+                    : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+                title="List View"
+              >
+                <List className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>List</span>
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -1382,6 +1422,94 @@ export const Analytics: React.FC = () => {
             {employeeAnalysisData.length === 0 ? (
               <div className="bg-white dark:bg-[#18181A] p-12 rounded-2xl border border-slate-200/80 dark:border-white/10 text-center text-xs text-slate-500 italic shadow-xs">
                 Tidak ada karyawan yang sesuai dengan kriteria filter.
+              </div>
+            ) : viewLayout === 'list' ? (
+              <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="bg-slate-50 dark:bg-white/[0.04] border-b border-slate-200 dark:border-white/10 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                      <tr>
+                        <th className="py-3 px-4 whitespace-nowrap">Karyawan</th>
+                        <th className="py-3 px-3 text-center whitespace-nowrap">Hari Kerja</th>
+                        <th className="py-3 px-3 text-center whitespace-nowrap">Libur</th>
+                        <th className="py-3 px-3 text-center whitespace-nowrap">Kerja di Libur</th>
+                        {workingShiftsMaster.map((sh) => (
+                          <th key={`emp-th-${sh.code}`} className="py-3 px-2.5 text-center whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 font-mono">
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: sh.color || '#0284C7' }}
+                              />
+                              <span>{sh.code}</span>
+                            </span>
+                          </th>
+                        ))}
+                        <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                      {employeeAnalysisData.map((d) => {
+                        const emp = d.employee;
+                        return (
+                          <tr
+                            key={`emp-row-${emp.id}`}
+                            onClick={() => setSelectedEmpModal(d)}
+                            className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
+                          >
+                            <td className="py-3 px-4">
+                              <div className="font-bold text-[#0F172A] dark:text-white">{emp.name}</div>
+                              <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400 flex items-center gap-1.5">
+                                <span>{emp.employeeNo}</span>
+                                {(emp.role || emp.level) && (
+                                  <>
+                                    <span>&bull;</span>
+                                    <span>{emp.role || emp.level}</span>
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3 px-3 text-center font-mono font-black text-[#0F172A] dark:text-white">
+                              {d.totalWorkingShifts}
+                            </td>
+                            <td className="py-3 px-3 text-center font-mono font-bold text-slate-600 dark:text-gray-300">
+                              {d.totalOffShifts}
+                            </td>
+                            <td className="py-3 px-3 text-center font-mono font-bold text-slate-600 dark:text-gray-300">
+                              {d.totalWorkOnHolidays}
+                            </td>
+                            {workingShiftsMaster.map((sh) => {
+                              const cnt = d.shiftCounts[sh.code] || 0;
+                              return (
+                                <td
+                                  key={`emp-td-${emp.id}-${sh.code}`}
+                                  className={`py-3 px-2.5 text-center font-mono ${
+                                    cnt > 0
+                                      ? 'font-bold text-[#0F172A] dark:text-white'
+                                      : 'text-slate-300 dark:text-neutral-600'
+                                  }`}
+                                >
+                                  {cnt}
+                                </td>
+                              );
+                            })}
+                            <td className="py-3 px-4 text-right">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedEmpModal(d);
+                                }}
+                                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 text-[11px] font-bold transition-colors cursor-pointer"
+                              >
+                                Rincian
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-5">
@@ -1491,10 +1619,153 @@ export const Analytics: React.FC = () => {
 
         return (
           <div className="space-y-4">
-            {/* Modern Daily Shift Cards Grid */}
+            {/* Daily Shifting: Card View or List View */}
             {visibleDays.length === 0 ? (
               <div className="bg-white dark:bg-[#18181A] p-12 rounded-2xl border border-slate-200/80 dark:border-white/10 text-center text-xs text-slate-400 italic shadow-xs">
                 Belum ada jadwal aktif pada bulan ini.
+              </div>
+            ) : viewLayout === 'list' ? (
+              <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="bg-slate-50 dark:bg-white/[0.04] border-b border-slate-200 dark:border-white/10 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                      <tr>
+                        <th className="py-3 px-4 whitespace-nowrap">Tanggal</th>
+                        <th className="py-3 px-3 text-center whitespace-nowrap">Aktif</th>
+                        <th className="py-3 px-3 text-center whitespace-nowrap">Libur</th>
+                        {workingShiftsMaster.map((sh) => (
+                          <th key={`day-th-${sh.code}`} className="py-3 px-2.5 text-center whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 font-mono">
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: sh.color || '#0284C7' }}
+                              />
+                              <span>{sh.code}</span>
+                            </span>
+                          </th>
+                        ))}
+                        <th className="py-3 px-3 whitespace-nowrap">Jobdesk</th>
+                        {hasAgents && <th className="py-3 px-3 whitespace-nowrap">Agent</th>}
+                        <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                      {visibleDays.map((d) => {
+                        const activeJobdesks = jobdesks.filter((jd) => (d.jobdeskCounts[jd.code] || 0) > 0);
+                        const activeAgents = hasAgents
+                          ? allAgents.filter((ag) => (d.agentCounts[ag] || 0) > 0)
+                          : [];
+                        return (
+                          <tr
+                            key={`day-row-${d.iso}`}
+                            onClick={() => setSelectedDayModal(d)}
+                            className={`transition-colors cursor-pointer ${
+                              d.isToday
+                                ? 'bg-[#FFFDF2] dark:bg-[#232014] hover:bg-[#FEF8D6] dark:hover:bg-[#2B2718]'
+                                : d.isHoliday || d.isSunday
+                                ? 'bg-rose-50/40 dark:bg-rose-950/15 hover:bg-rose-50/70 dark:hover:bg-rose-950/25'
+                                : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.03]'
+                            }`}
+                          >
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-bold text-[#0F172A] dark:text-white">
+                                  {d.fullDayName}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-500 dark:text-gray-400">
+                                  {formatDateDMY(d.iso)}
+                                </span>
+                                {d.isToday && (
+                                  <span className="px-1.5 py-0.5 rounded-md text-[8.5px] font-black bg-[#F9C900] text-[#0F172A]">
+                                    HARI INI
+                                  </span>
+                                )}
+                              </div>
+                              {d.holidayName && (
+                                <div className="mt-0.5 inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-600 text-white">
+                                  {d.holidayName}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 text-center font-mono font-black text-[#0F172A] dark:text-white">
+                              {d.totalWorking}
+                            </td>
+                            <td className="py-3 px-3 text-center font-mono font-bold text-slate-600 dark:text-gray-300">
+                              {d.totalOff}
+                            </td>
+                            {workingShiftsMaster.map((sh) => {
+                              const cnt = d.shiftCounts[sh.code] || 0;
+                              return (
+                                <td
+                                  key={`day-td-${d.iso}-${sh.code}`}
+                                  className={`py-3 px-2.5 text-center font-mono ${
+                                    cnt > 0
+                                      ? 'font-bold text-[#0F172A] dark:text-white'
+                                      : 'text-slate-300 dark:text-neutral-600'
+                                  }`}
+                                >
+                                  {cnt}
+                                </td>
+                              );
+                            })}
+                            <td className="py-3 px-3">
+                              {activeJobdesks.length > 0 ? (
+                                <div className="flex flex-wrap items-center gap-1">
+                                  {activeJobdesks.map((jd) => (
+                                    <span
+                                      key={`jd-list-${d.iso}-${jd.code}`}
+                                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold ${
+                                        getJobdeskBadgeStyle(jd.code).badge
+                                      }`}
+                                    >
+                                      <span>{jd.code}</span>
+                                      <span className="opacity-85">×{d.jobdeskCounts[jd.code]}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-slate-300 dark:text-neutral-600">-</span>
+                              )}
+                            </td>
+                            {hasAgents && (
+                              <td className="py-3 px-3">
+                                {activeAgents.length > 0 ? (
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    {activeAgents.map((ag) => (
+                                      <span
+                                        key={`ag-list-${d.iso}-${ag}`}
+                                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold ${
+                                          getAgentPillStyle(ag).bg
+                                        }`}
+                                      >
+                                        <span>{ag}</span>
+                                        <span className="opacity-85">×{d.agentCounts[ag]}</span>
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-300 dark:text-neutral-600">-</span>
+                                )}
+                              </td>
+                            )}
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedDayModal(d);
+                                }}
+                                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 text-[11px] font-bold transition-colors cursor-pointer"
+                              >
+                                Detail
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
