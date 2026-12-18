@@ -1314,7 +1314,10 @@ def pull_all_data(request: Request, db: Session = Depends(get_db)):
     body_bytes = json.dumps(result, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
     etag = f'"{hashlib.sha256(body_bytes).hexdigest()[:24]}"'
     if_none_match = (request.headers.get("if-none-match") or "").strip()
-    if if_none_match == etag:
+    if if_none_match and any(
+        tag.strip().removeprefix("W/").strip() == etag
+        for tag in if_none_match.split(",")
+    ):
         return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "no-cache"})
     return Response(
         content=body_bytes,

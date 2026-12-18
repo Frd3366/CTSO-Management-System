@@ -39,16 +39,19 @@ _MAX_RATE_BUCKETS = 2000
 def _client_ip(request: Request) -> str:
     xff = (request.headers.get("x-forwarded-for") or "").strip()
     if xff:
-        return xff.split(",")[0].strip()
+        return xff.split(",")[-1].strip()
     return request.client.host if request.client else "unknown"
 
 
 def _check_rate_limit(bucket: str, key: str, max_requests: int, window_seconds: int) -> None:
+    # shortcut: per-worker memory (4 workers = 4x limit), upgrade to Redis if traffic grows
     now = time.monotonic()
     cutoff = now - window_seconds
     full_key = f"{bucket}:{key}"
     if len(_RATE_BUCKETS) > _MAX_RATE_BUCKETS:
-        _RATE_BUCKETS.clear()
+        stale = [k for k, v in _RATE_BUCKETS.items() if not v or v[-1] <= cutoff]
+        for k in stale:
+            del _RATE_BUCKETS[k]
     hits = [ts for ts in _RATE_BUCKETS.get(full_key, []) if ts > cutoff]
     if len(hits) >= max_requests:
         _RATE_BUCKETS[full_key] = hits
@@ -464,11 +467,17 @@ def sso_logout(
     if grant:
         revoke_sso_grant(grant)
     user_id = (payload or {}).get("sub")
-    if user_id:
+    token_tv = (payload or {}).get("tv")
+    if user_id and token_tv is not None:
         db_user = db.query(UserModel).filter(UserModel.id == user_id).first()
         if db_user:
-            db_user.token_version = int(getattr(db_user, "token_version", 1) or 1) + 1
-            db.commit()
+            current_tv = int(getattr(db_user, "token_version", 1) or 1)
+            try:
+                if int(token_tv) == current_tv:
+                    db_user.token_version = current_tv + 1
+                    db.commit()
+            except (TypeError, ValueError):
+                pass
     return {"ok": True}
 
 
