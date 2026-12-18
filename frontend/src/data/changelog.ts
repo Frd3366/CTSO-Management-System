@@ -10,9 +10,24 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.6.0';
+export const APP_VERSION = 'v1.7.0';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.7.0',
+    date: '18 Des 2026',
+    title: 'Multi-Select Bulk Approve (Requests & Leaves + Pending Akun)',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Menambahkan fitur centang banyak (Select & Pilih Semua Pending) untuk menyetujui beberapa pengajuan Shift Request dan Cuti/Izin sekaligus di halaman Requests & Leaves.',
+      },
+      {
+        type: 'feat',
+        text: 'Menambahkan fitur centang banyak untuk ACC beberapa registrasi akun karyawan pending sekaligus di halaman User & Role Accounts.',
+      },
+    ],
+  },
   {
     version: 'v1.6.0',
     date: '17 Des 2026',

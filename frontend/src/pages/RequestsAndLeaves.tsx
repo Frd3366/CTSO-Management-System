@@ -130,6 +130,8 @@ export const RequestsAndLeaves: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedShiftIds, setSelectedShiftIds] = useState<string[]>([]);
+  const [selectedLeaveIds, setSelectedLeaveIds] = useState<string[]>([]);
 
   // Modals
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
@@ -419,6 +421,77 @@ export const RequestsAndLeaves: React.FC = () => {
   const startIndex = (safePage - 1) * PAGE_SIZE;
   const paginatedShiftRequests = filteredShiftRequests.slice(startIndex, startIndex + PAGE_SIZE);
   const paginatedLeaves = filteredLeaves.slice(startIndex, startIndex + PAGE_SIZE);
+
+  const pendingShiftIdsOnPage = paginatedShiftRequests
+    .filter((r) => isPendingStatus(r.status))
+    .map((r) => r.id);
+  const pendingLeaveIdsOnPage = paginatedLeaves
+    .filter((l) => l.status === 'Pending')
+    .map((l) => l.id);
+
+  const activeSelectedShiftIds = selectedShiftIds.filter((id) => pendingShiftIdsOnPage.includes(id));
+  const activeSelectedLeaveIds = selectedLeaveIds.filter((id) => pendingLeaveIdsOnPage.includes(id));
+
+  const toggleShiftSelect = (id: string) => {
+    setSelectedShiftIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleAllShiftsOnPage = () => {
+    const allSelected =
+      pendingShiftIdsOnPage.length > 0 &&
+      pendingShiftIdsOnPage.every((id) => activeSelectedShiftIds.includes(id));
+    setSelectedShiftIds(allSelected ? [] : pendingShiftIdsOnPage);
+  };
+
+  const handleBulkApproveShifts = () => {
+    if (!isAdminOrSpv || activeSelectedShiftIds.length === 0) return;
+    let approved = 0;
+    let failed = 0;
+    activeSelectedShiftIds.forEach((id) => {
+      const res = approveRequest(id);
+      if (res.success) approved++;
+      else failed++;
+    });
+    setSelectedShiftIds([]);
+    if (approved > 0) {
+      showToast(
+        failed > 0
+          ? `${approved} pengajuan shift disetujui, ${failed} gagal diproses.`
+          : `${approved} pengajuan shift berhasil disetujui.`,
+        failed > 0 ? 'warning' : 'success'
+      );
+    } else if (failed > 0) {
+      showToast(`Gagal menyetujui ${failed} pengajuan shift.`, 'error');
+    }
+  };
+
+  const toggleLeaveSelect = (id: string) => {
+    setSelectedLeaveIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleAllLeavesOnPage = () => {
+    const allSelected =
+      pendingLeaveIdsOnPage.length > 0 &&
+      pendingLeaveIdsOnPage.every((id) => activeSelectedLeaveIds.includes(id));
+    setSelectedLeaveIds(allSelected ? [] : pendingLeaveIdsOnPage);
+  };
+
+  const handleBulkApproveLeaves = () => {
+    if (!isAdminOrSpv || activeSelectedLeaveIds.length === 0) return;
+    let approved = 0;
+    activeSelectedLeaveIds.forEach((id) => {
+      approveLeave(id);
+      approved++;
+    });
+    setSelectedLeaveIds([]);
+    if (approved > 0) {
+      showToast(`${approved} pengajuan cuti/izin berhasil disetujui.`, 'success');
+    }
+  };
 
   // Helper: format createdAt to DD/MM/YYYY HH:mm (date + hour & minute only)
   const formatSubmittedDateTime = (raw?: string): string => {
@@ -755,6 +828,46 @@ export const RequestsAndLeaves: React.FC = () => {
             ))}
           </div>
 
+          {/* Bulk Approve Bar (Admin / SPV) */}
+          {isAdminOrSpv && pendingShiftIdsOnPage.length > 0 && (
+            <div className="bg-white dark:bg-[#18181A] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <label className="inline-flex items-center gap-2.5 cursor-pointer select-none font-bold text-slate-700 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={
+                    pendingShiftIdsOnPage.length > 0 &&
+                    pendingShiftIdsOnPage.every((id) => activeSelectedShiftIds.includes(id))
+                  }
+                  onChange={toggleAllShiftsOnPage}
+                  className="w-4 h-4 rounded border-slate-300 dark:border-white/25 accent-[#F9C900] cursor-pointer"
+                />
+                <span>
+                  Pilih Semua Pending ({pendingShiftIdsOnPage.length})
+                </span>
+              </label>
+
+              {activeSelectedShiftIds.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedShiftIds([])}
+                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBulkApproveShifts}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-extrabold transition-colors shadow-2xs cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Approve Terpilih ({activeSelectedShiftIds.length})</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* List View */}
           {filteredShiftRequests.length === 0 ? (
             <div className="bg-white dark:bg-[#18181A] p-12 text-center rounded-2xl border border-slate-200 dark:border-white/10 text-[#647084] dark:text-slate-400">
@@ -764,16 +877,32 @@ export const RequestsAndLeaves: React.FC = () => {
           ) : (
             <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/10 overflow-hidden shadow-2xs">
               {paginatedShiftRequests.map((req) => {
+                const canSelect = isAdminOrSpv && isPendingStatus(req.status);
+                const isSelected = activeSelectedShiftIds.includes(req.id);
                 return (
                   <div
                     key={req.id}
                     onClick={() => setSelectedShiftReview(req)}
                     title="Klik untuk melihat detail & aksi pengajuan"
-                    className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3 cursor-pointer"
+                    className={`px-4 py-3 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#F9C900]/10 dark:bg-[#F9C900]/10'
+                        : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.03]'
+                    }`}
                   >
                     {/* Left & Center Info */}
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 min-w-0 flex-1">
                       <div className="flex items-center gap-2 shrink-0">
+                        {canSelect && (
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleShiftSelect(req.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Pilih pengajuan ${req.requesterName}`}
+                            className="w-4 h-4 rounded border-slate-300 dark:border-white/25 accent-[#F9C900] cursor-pointer shrink-0"
+                          />
+                        )}
                         <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[10px] font-bold uppercase tracking-wider border border-slate-200 dark:border-white/15">
                           {formatRequestTypeLabel(req.requestType)}
                         </span>
@@ -891,6 +1020,46 @@ export const RequestsAndLeaves: React.FC = () => {
             ))}
           </div>
 
+          {/* Bulk Approve Bar (Admin / SPV) */}
+          {isAdminOrSpv && pendingLeaveIdsOnPage.length > 0 && (
+            <div className="bg-white dark:bg-[#18181A] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <label className="inline-flex items-center gap-2.5 cursor-pointer select-none font-bold text-slate-700 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={
+                    pendingLeaveIdsOnPage.length > 0 &&
+                    pendingLeaveIdsOnPage.every((id) => activeSelectedLeaveIds.includes(id))
+                  }
+                  onChange={toggleAllLeavesOnPage}
+                  className="w-4 h-4 rounded border-slate-300 dark:border-white/25 accent-[#F9C900] cursor-pointer"
+                />
+                <span>
+                  Pilih Semua Pending ({pendingLeaveIdsOnPage.length})
+                </span>
+              </label>
+
+              {activeSelectedLeaveIds.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLeaveIds([])}
+                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBulkApproveLeaves}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-extrabold transition-colors shadow-2xs cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Approve Terpilih ({activeSelectedLeaveIds.length})</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Leaves List */}
           {filteredLeaves.length === 0 ? (
             <div className="bg-white dark:bg-[#18181A] p-12 text-center rounded-2xl border border-slate-200 dark:border-white/10 text-[#647084] dark:text-slate-400">
@@ -900,16 +1069,32 @@ export const RequestsAndLeaves: React.FC = () => {
           ) : (
             <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/10 overflow-hidden shadow-2xs">
               {paginatedLeaves.map((leave) => {
+                const canSelect = isAdminOrSpv && leave.status === 'Pending';
+                const isSelected = activeSelectedLeaveIds.includes(leave.id);
                 return (
                   <div
                     key={leave.id}
                     onClick={() => setSelectedLeaveReview(leave)}
                     title="Klik untuk melihat detail & aksi pengajuan cuti/izin"
-                    className="px-4 py-3 hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3 cursor-pointer"
+                    className={`px-4 py-3 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#F9C900]/10 dark:bg-[#F9C900]/10'
+                        : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.03]'
+                    }`}
                   >
                     {/* Left & Center Info */}
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 min-w-0 flex-1">
                       <div className="flex items-center gap-2 shrink-0">
+                        {canSelect && (
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleLeaveSelect(leave.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Pilih pengajuan ${leave.employeeName}`}
+                            className="w-4 h-4 rounded border-slate-300 dark:border-white/25 accent-[#F9C900] cursor-pointer shrink-0"
+                          />
+                        )}
                         <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[10px] font-bold border border-slate-200 dark:border-white/15">
                           {formatLeaveTypeLabel(leave.type)}
                         </span>

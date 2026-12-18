@@ -194,6 +194,47 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
       return (a.name || '').localeCompare(b.name || '', 'id', { sensitivity: 'base' });
     });
 
+  const [selectedPendingUserIds, setSelectedPendingUserIds] = useState<string[]>([]);
+  const [isBulkApproving, setIsBulkApproving] = useState(false);
+
+  const filteredPendingIds = filteredAccounts
+    .filter((a) => a.status === 'pending')
+    .map((a) => a.id);
+  const activeSelectedPendingIds = selectedPendingUserIds.filter((id) =>
+    filteredPendingIds.includes(id)
+  );
+
+  const togglePendingUserSelect = (id: string) => {
+    setSelectedPendingUserIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleAllPendingUsers = () => {
+    const allSelected =
+      filteredPendingIds.length > 0 &&
+      filteredPendingIds.every((id) => activeSelectedPendingIds.includes(id));
+    setSelectedPendingUserIds(allSelected ? [] : filteredPendingIds);
+  };
+
+  const handleBulkApproveAccounts = async () => {
+    if (!isAdmin || activeSelectedPendingIds.length === 0 || isBulkApproving) return;
+    setIsBulkApproving(true);
+    let approved = 0;
+    try {
+      for (const id of activeSelectedPendingIds) {
+        const res = await updateUser(id, { status: 'active' });
+        if (res.success) approved++;
+      }
+      setSelectedPendingUserIds([]);
+      if (approved > 0) {
+        showToast(`${approved} akun berhasil di-ACC dan sekarang dapat login.`, 'success');
+      }
+    } finally {
+      setIsBulkApproving(false);
+    }
+  };
+
   const handleApproveAccount = async (acc: User) => {
     if (!isAdmin) return;
     await updateUser(acc.id, { status: 'active' });
@@ -611,10 +652,33 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
               </span>{' '}
               <span className="text-amber-800 dark:text-amber-300">
                 Akun yang belum di-ACC tidak dapat login ke sistem.
-                {isAdmin ? ' Klik tombol ACC pada baris akun di bawah untuk mengaktifkan.' : ''}
+                {isAdmin ? ' Centang beberapa akun untuk ACC sekaligus atau klik ACC per baris.' : ''}
               </span>
             </div>
           </div>
+
+          {isAdmin && activeSelectedPendingIds.length > 0 && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSelectedPendingUserIds([])}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-amber-900 dark:text-amber-200 hover:bg-amber-200/50 dark:hover:bg-amber-800/40 transition-colors cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isBulkApproving}
+                onClick={handleBulkApproveAccounts}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-extrabold transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {isBulkApproving ? 'Memproses...' : `ACC Terpilih (${activeSelectedPendingIds.length})`}
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -624,6 +688,21 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
           <table className="w-full text-left border-collapse text-xs">
             <thead className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-gray-400 font-bold uppercase text-[10px] tracking-wider">
               <tr>
+                {isAdmin && filteredPendingIds.length > 0 && (
+                  <th className="py-3 pl-4 pr-1 w-9">
+                    <input
+                      type="checkbox"
+                      checked={
+                        filteredPendingIds.length > 0 &&
+                        filteredPendingIds.every((id) => activeSelectedPendingIds.includes(id))
+                      }
+                      onChange={toggleAllPendingUsers}
+                      aria-label="Pilih semua akun pending"
+                      title="Pilih semua akun pending"
+                      className="w-4 h-4 rounded border-slate-300 dark:border-white/25 accent-[#F9C900] cursor-pointer align-middle"
+                    />
+                  </th>
+                )}
                 <th className="py-3 px-4">Pengguna</th>
                 <th className="py-3 px-4">Employee ID</th>
                 <th className="py-3 px-4">Role Sistem</th>
@@ -635,20 +714,38 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
             <tbody className="divide-y divide-slate-100 dark:divide-white/5">
               {filteredAccounts.length === 0 && (
                 <tr>
-                  <td colSpan={isAdmin ? 6 : 5} className="py-10 px-4 text-center text-slate-500 dark:text-gray-400">
+                  <td colSpan={isAdmin ? (filteredPendingIds.length > 0 ? 7 : 6) : 5} className="py-10 px-4 text-center text-slate-500 dark:text-gray-400">
                     Tidak ada akun yang cocok dengan pencarian &ldquo;{searchTerm.trim() || roleFilter}&rdquo;.
                   </td>
                 </tr>
               )}
-              {filteredAccounts.map((acc) => (
+              {filteredAccounts.map((acc) => {
+                const isPendingRow = acc.status === 'pending';
+                const isSelectedRow = activeSelectedPendingIds.includes(acc.id);
+                return (
                 <tr
                   key={acc.id}
                   className={`transition-colors ${
-                    acc.status === 'pending'
+                    isSelectedRow
+                      ? 'bg-[#F9C900]/15 dark:bg-[#F9C900]/10'
+                      : isPendingRow
                       ? 'bg-amber-50/50 dark:bg-amber-950/15 hover:bg-amber-50 dark:hover:bg-amber-950/25'
                       : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.03]'
                   }`}
                 >
+                  {isAdmin && filteredPendingIds.length > 0 && (
+                    <td className="py-3 pl-4 pr-1 w-9">
+                      {isPendingRow ? (
+                        <input
+                          type="checkbox"
+                          checked={isSelectedRow}
+                          onChange={() => togglePendingUserSelect(acc.id)}
+                          aria-label={`Pilih akun ${acc.name}`}
+                          className="w-4 h-4 rounded border-slate-300 dark:border-white/25 accent-[#F9C900] cursor-pointer align-middle"
+                        />
+                      ) : null}
+                    </td>
+                  )}
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-2.5">
                       <div className="w-7 h-7 rounded-lg bg-slate-900 text-[#F9C900] font-bold text-xs flex items-center justify-center">
@@ -765,7 +862,8 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                     </td>
                   )}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
