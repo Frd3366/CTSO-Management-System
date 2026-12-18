@@ -160,3 +160,19 @@ class PermissionModel(Base):
 
     role = Column(String, primary_key=True)  # SPV, Employee
     permissions_json = Column(Text, nullable=False)
+
+
+class ApiKeyModel(Base):
+    __tablename__ = "api_keys"
+
+    id = Column(String, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    key_prefix = Column(String, nullable=False)
+    key_hash = Column(String, unique=True, index=True, nullable=False)
+    access_mode = Column(String, nullable=False, default="read")  # read | read_write
+    scopes_json = Column(Text, nullable=False, default='["all"]')
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    last_used_at = Column(DateTime, nullable=True)
+    expires_at = Column(DateTime, nullable=True)

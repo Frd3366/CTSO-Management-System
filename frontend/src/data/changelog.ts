@@ -10,9 +10,28 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.8.0';
+export const APP_VERSION = 'v1.9.0';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.9.0',
+    date: '18 Des 2026',
+    title: 'API Manager (Read & Write), Grup System & List View Analytics',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Menambahkan grup System di Sidebar dengan halaman API Manager (/system/api-keys) untuk generate, nonaktifkan, dan cabut API Key (Read Only maupun Read & Write) berbasis header X-API-Key.',
+      },
+      {
+        type: 'feat',
+        text: 'Menambahkan pilihan tampilan Card View & List View pada Analytics tab Karyawan dan Shifting Harian, serta perbaikan filter Hub Denpasar pada tab Karyawan.',
+      },
+      {
+        type: 'improve',
+        text: 'Penambahan badge angka request belum di-ACC, urutan kode shift di Manual Assignment, dan penghapusan akun default @ctso.net.',
+      },
+    ],
+  },
   {
     version: 'v1.8.0',
     date: '18 Des 2026',

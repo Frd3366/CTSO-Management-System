@@ -107,6 +107,13 @@ export const APP_PERMISSION_PAGES: PagePermissionMeta[] = [
     description: 'Informasi profil akun dan pengaturan kata sandi.',
     group: 'Management & Pengaturan',
   },
+  {
+    key: 'api-keys',
+    label: 'API Manager',
+    path: '/system/api-keys',
+    description: 'Generate dan kelola API Key eksternal (Read Only / Read & Write).',
+    group: 'Management & Pengaturan',
+  },
 ];
 
 const buildAdminFullAccess = (): Record<string, PageAccessLevel> =>
@@ -128,6 +135,7 @@ export const DEFAULT_ROLE_ACCESS_MATRIX: RoleAccessMatrix = {
     users: 'no_access',
     logging: 'no_access',
     profile: 'view',
+    'api-keys': 'no_access',
   },
   SPV: {
     dashboard: 'view',
@@ -144,6 +152,7 @@ export const DEFAULT_ROLE_ACCESS_MATRIX: RoleAccessMatrix = {
     users: 'no_access',
     logging: 'view',
     profile: 'view',
+    'api-keys': 'no_access',
   },
   Admin: buildAdminFullAccess(),
 };

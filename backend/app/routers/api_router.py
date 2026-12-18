@@ -9,9 +9,9 @@ from ..database import get_db
 from ..models import (
     EmployeeModel, ShiftModel, JobdeskModel, ScheduleModel,
     ScheduleHistoryModel, RosterRequestModel, LeaveModel,
-    AnnouncementModel, ActivityLogModel, HolidayModel, PermissionModel, UserModel
+    AnnouncementModel, ActivityLogModel, HolidayModel, PermissionModel, UserModel, ApiKeyModel
 )
-from ..security import get_current_user, require_admin, require_admin_or_spv
+from ..security import get_current_user, require_admin, require_admin_or_spv, generate_api_key
 from ..schemas import (
     EmployeeCreate, EmployeeUpdate,
     ShiftCreate, ShiftUpdate,
@@ -1664,3 +1664,150 @@ def get_public_live_workspace(db: Session = Depends(get_db)):
             for e in employees
         ],
     }
+
+
+# ==========================================
+# API KEY MANAGER (ADMIN ONLY)
+# ==========================================
+ALLOWED_API_SCOPES = {
+    "all",
+    "employees",
+    "schedules",
+    "shifts",
+    "jobdesks",
+    "requests",
+    "leaves",
+    "announcements",
+    "holidays",
+    "logs",
+}
+
+
+def _serialize_api_key(k: ApiKeyModel) -> dict:
+    try:
+        scopes = json.loads(k.scopes_json or '["all"]')
+        if not isinstance(scopes, list):
+            scopes = ["all"]
+    except Exception:
+        scopes = ["all"]
+    return {
+        "id": k.id,
+        "name": k.name,
+        "keyPrefix": k.key_prefix,
+        "accessMode": k.access_mode or "read",
+        "scopes": scopes,
+        "isActive": bool(k.is_active),
+        "createdBy": k.created_by or "",
+        "createdAt": k.created_at.isoformat() if k.created_at else None,
+        "lastUsedAt": k.last_used_at.isoformat() if k.last_used_at else None,
+        "expiresAt": k.expires_at.isoformat() if k.expires_at else None,
+    }
+
+
+@router.get("/api-keys")
+def list_api_keys(
+    db: Session = Depends(get_db),
+    admin: UserModel = Depends(require_admin),
+):
+    rows = db.query(ApiKeyModel).order_by(ApiKeyModel.created_at.desc()).all()
+    return {"success": True, "items": [_serialize_api_key(k) for k in rows]}
+
+
+@router.post("/api-keys")
+def create_api_key(
+    payload: dict,
+    db: Session = Depends(get_db),
+    admin: UserModel = Depends(require_admin),
+):
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Nama API Key wajib diisi.")
+
+    access_mode = str(payload.get("accessMode") or "read").strip().lower()
+    if access_mode not in ("read", "read_write"):
+        raise HTTPException(status_code=400, detail="accessMode harus 'read' atau 'read_write'.")
+
+    raw_scopes = payload.get("scopes")
+    if isinstance(raw_scopes, list) and len(raw_scopes) > 0:
+        scopes = [str(s).strip().lower() for s in raw_scopes if str(s).strip().lower() in ALLOWED_API_SCOPES]
+        if not scopes:
+            scopes = ["all"]
+    else:
+        scopes = ["all"]
+
+    expires_in_days = payload.get("expiresInDays")
+    expires_at = None
+    if expires_in_days is not None and str(expires_in_days).strip() != "":
+        try:
+            days_int = int(expires_in_days)
+            if days_int > 0:
+                expires_at = datetime.utcnow() + timedelta(days=days_int)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="expiresInDays harus berupa angka.")
+
+    raw_key, key_prefix, key_hash = generate_api_key()
+    import secrets as _secrets
+    row = ApiKeyModel(
+        id=f"key_{_secrets.token_hex(6)}",
+        name=name,
+        key_prefix=key_prefix,
+        key_hash=key_hash,
+        access_mode=access_mode,
+        scopes_json=json.dumps(scopes),
+        is_active=True,
+        created_by=admin.name or admin.email,
+        created_at=datetime.utcnow(),
+        expires_at=expires_at,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+
+    return {
+        "success": True,
+        "apiKey": _serialize_api_key(row),
+        "rawKey": raw_key,
+    }
+
+
+@router.put("/api-keys/{key_id}")
+def update_api_key(
+    key_id: str,
+    payload: dict,
+    db: Session = Depends(get_db),
+    admin: UserModel = Depends(require_admin),
+):
+    row = db.query(ApiKeyModel).filter(ApiKeyModel.id == key_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="API Key tidak ditemukan.")
+
+    if "name" in payload and str(payload["name"]).strip():
+        row.name = str(payload["name"]).strip()
+    if "isActive" in payload:
+        row.is_active = bool(payload["isActive"])
+    if "accessMode" in payload:
+        mode = str(payload["accessMode"]).strip().lower()
+        if mode in ("read", "read_write"):
+            row.access_mode = mode
+    if "scopes" in payload and isinstance(payload["scopes"], list):
+        scopes = [str(s).strip().lower() for s in payload["scopes"] if str(s).strip().lower() in ALLOWED_API_SCOPES]
+        if scopes:
+            row.scopes_json = json.dumps(scopes)
+
+    db.commit()
+    db.refresh(row)
+    return {"success": True, "apiKey": _serialize_api_key(row)}
+
+
+@router.delete("/api-keys/{key_id}")
+def delete_api_key(
+    key_id: str,
+    db: Session = Depends(get_db),
+    admin: UserModel = Depends(require_admin),
+):
+    row = db.query(ApiKeyModel).filter(ApiKeyModel.id == key_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="API Key tidak ditemukan.")
+    db.delete(row)
+    db.commit()
+    return {"success": True}

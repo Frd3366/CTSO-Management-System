@@ -50,6 +50,7 @@ export const AppLayout: React.FC = () => {
     if (p.includes('/announcements')) return 'Announcements';
     if (p.includes('/logging') || p.includes('/activity-logs') || p.includes('/schedule-history')) return 'Logging';
     if (p.includes('/settings')) return 'Profile Settings';
+    if (p.includes('/system/api-keys')) return 'API Manager';
     if (p === '/whats-new') return "What's New";
     return 'Operations';
   };

@@ -29,6 +29,7 @@ import {
   Clock,
   History,
   User as UserIcon,
+  KeyRound,
 } from 'lucide-react';
 
 type RoleTab = 'Employee' | 'SPV' | 'Admin';
@@ -48,6 +49,7 @@ const PAGE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = 
   users: UserCog,
   logging: History,
   profile: UserIcon,
+  'api-keys': KeyRound,
 };
 
 const ROLE_TABS: {

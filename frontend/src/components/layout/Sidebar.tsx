@@ -34,7 +34,8 @@ import {
   UserCheck,
   Gift,
   Bell,
-  BellOff
+  BellOff,
+  KeyRound
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -78,6 +79,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   });
 
   const [isManagementExpanded, setIsManagementExpanded] = useState(true);
+  const [isSystemExpanded, setIsSystemExpanded] = useState(true);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [hasUnseenVersion, setHasUnseenVersion] = useState<boolean>(() => {
@@ -328,6 +330,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
     (item) => getPageAccess(item.key) !== 'no_access'
   );
 
+  const allSystemItems = [
+    { key: 'api-keys', label: 'API Manager', path: '/system/api-keys', icon: KeyRound },
+  ];
+
+  const visibleSystemItems = allSystemItems.filter(
+    (item) => getPageAccess(item.key) !== 'no_access'
+  );
+
   const showMyStatus = getPageAccess('my-status') !== 'no_access';
   const showSchedule = getPageAccess('schedule') !== 'no_access';
   const showJobdesk = getPageAccess('jobdesk') !== 'no_access';
@@ -336,6 +346,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const showReports = getPageAccess('reports') !== 'no_access';
   const showAnalytics = getPageAccess('analytics') !== 'no_access';
   const showManagement = visibleManagementItems.length > 0;
+  const showSystem = visibleSystemItems.length > 0;
 
   return (
     <>
@@ -514,6 +525,47 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           )
                         )}
                         {renderMenuBadge(menuBadgeCounts[item.path] || 0)}
+                      </NavLink>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {showSystem && (
+            <div className="pt-4 mt-3 border-t border-white/10">
+              {!isCollapsed && (
+                <button
+                  type="button"
+                  aria-expanded={isSystemExpanded}
+                  onClick={() => setIsSystemExpanded(!isSystemExpanded)}
+                  className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-semibold text-[#8E8D88] uppercase tracking-[0.06em] hover:text-white transition-colors duration-[120ms]"
+                >
+                  <span>System</span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`w-3 h-3 transition-transform duration-200 ${
+                      isSystemExpanded ? 'rotate-0' : '-rotate-90'
+                    }`}
+                  />
+                </button>
+              )}
+
+              {(isSystemExpanded || isCollapsed) && (
+                <div className="space-y-1 mt-1">
+                  {visibleSystemItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <NavLink
+                        key={item.path}
+                        to={item.path}
+                        aria-label={item.label}
+                        className={() => navItemClass(item.path)}
+                        title={isCollapsed ? item.label : undefined}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        {!isCollapsed && <span className="leading-snug">{item.label}</span>}
                       </NavLink>
                     );
                   })}
