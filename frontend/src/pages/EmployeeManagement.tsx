@@ -32,7 +32,7 @@ const EMPLOYEE_LEVEL_OPTIONS = [
   'Intermediate',
   'Junior',
   'Training',
-  'Intership'
+  'Internship'
 ] as const;
 
 const EMPLOYEE_RELIGION_OPTIONS = [
@@ -127,7 +127,8 @@ export const EmployeeManagement: React.FC = () => {
     setFormNickname(emp.nickname || '');
     setFormGender(emp.gender === 'female' ? 'female' : 'male');
     setFormReligion(emp.religion || '');
-    const validLevel = EMPLOYEE_LEVEL_OPTIONS.includes(emp.level as any) ? emp.level : 'Junior';
+    const normalizedLevel = (emp.level || '').trim().toLowerCase() === 'intership' ? 'Internship' : emp.level;
+    const validLevel = EMPLOYEE_LEVEL_OPTIONS.includes(normalizedLevel as any) ? normalizedLevel : 'Junior';
     setFormLevel(validLevel);
     setFormEmail(emp.email);
     setFormTeamId(emp.teamId);

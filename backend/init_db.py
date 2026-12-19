@@ -48,6 +48,7 @@ def init_database():
                 pass
         conn.execute(text("DELETE FROM shift_master WHERE code = 'Middle' OR name = 'Mid-Day Flex';"))
         conn.execute(text("DELETE FROM users WHERE LOWER(TRIM(email)) LIKE '%@ctso.net';"))
+        conn.execute(text("UPDATE employees SET level = 'Internship' WHERE LOWER(TRIM(level)) = 'intership';"))
         conn.commit()
 
     db = SessionLocal()
