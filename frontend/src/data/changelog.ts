@@ -10,9 +10,24 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.9.0';
+export const APP_VERSION = 'v1.10.0';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.10.0',
+    date: '19 Des 2026',
+    title: 'Rentang Start & End Date Request Shift dan Hardening Keamanan',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Menambahkan pilihan Start Date & End Date pada pengajuan Request Shift (seperti Time Off & Leaves), lengkap dengan preview jadwal multi-hari, approval otomatis, dan rollback Need Review.',
+      },
+      {
+        type: 'improve',
+        text: 'Hardening keamanan backend: validasi kepemilikan request/cuti, rate limiting login & register, revoke JWT otomatis (token_version), Docker non-root, tuning pool PostgreSQL, dan ETag 304 pada /sync/pull.',
+      },
+    ],
+  },
   {
     version: 'v1.9.0',
     date: '18 Des 2026',

@@ -30,11 +30,16 @@ def init_database():
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS status VARCHAR DEFAULT 'active';",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER DEFAULT 1;",
             "ALTER TABLE employees ADD COLUMN IF NOT EXISTS religion VARCHAR;",
+            "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS end_date VARCHAR;",
             "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS swap_date VARCHAR;",
             "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS current_shift VARCHAR;",
             "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS replacement_current_shift VARCHAR;",
             "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS swap_current_shift VARCHAR;",
             "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS swap_replacement_current_shift VARCHAR;",
+            "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS rejection_reason TEXT;",
+            "ALTER TABLE roster_requests ADD COLUMN IF NOT EXISTS need_review_reason TEXT;",
+            "ALTER TABLE leave_records ADD COLUMN IF NOT EXISTS rejection_reason TEXT;",
+            "ALTER TABLE leave_records ADD COLUMN IF NOT EXISTS need_review_reason TEXT;",
         ):
             try:
                 conn.execute(text(col_sql))

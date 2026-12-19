@@ -103,6 +103,7 @@ class RosterRequestModel(Base):
     replacement_employee_id = Column(String, nullable=True)
     replacement_name = Column(String, nullable=True)
     work_date = Column(String, nullable=False)
+    end_date = Column(String, nullable=True)  # Optional inclusive end date for multi-day Request Shift / Jobdesk Change
     swap_date = Column(String, nullable=True)  # Optional 2nd date for cross-day Shift Exchange
     current_shift = Column(String, nullable=True)
     replacement_current_shift = Column(String, nullable=True)
@@ -112,6 +113,8 @@ class RosterRequestModel(Base):
     requested_jobdesk = Column(String, nullable=True)
     reason = Column(Text, nullable=False)
     status = Column(String, default="Pending Approval")  # Pending Replacement, Pending Approval, Approved, Rejected, Cancelled
+    rejection_reason = Column(Text, nullable=True)
+    need_review_reason = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class LeaveModel(Base):
@@ -125,6 +128,8 @@ class LeaveModel(Base):
     end_date = Column(String, nullable=False)
     reason = Column(Text, nullable=False)
     status = Column(String, default="Pending")  # Pending, Approved, Rejected, Cancelled
+    rejection_reason = Column(Text, nullable=True)
+    need_review_reason = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class AnnouncementModel(Base):

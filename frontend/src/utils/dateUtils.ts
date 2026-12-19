@@ -81,3 +81,16 @@ export const formatMonthYearIndo = (date: Date): string => {
   return `${MONTH_NAMES_INDO[date.getMonth()]} ${date.getFullYear()}`;
 };
 
+export const expandDateRangeIso = (startIso: string, endIso?: string, maxDays = 62): string[] => {
+  if (!startIso) return [];
+  if (!endIso || endIso <= startIso) return [startIso];
+  const out: string[] = [];
+  const curr = parseLocalDate(startIso);
+  const end = parseLocalDate(endIso);
+  while (curr <= end && out.length < maxDays) {
+    out.push(formatLocalDateIso(curr));
+    curr.setDate(curr.getDate() + 1);
+  }
+  return out.length > 0 ? out : [startIso];
+};
+

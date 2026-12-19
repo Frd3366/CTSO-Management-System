@@ -34,7 +34,7 @@ export async function toggleDeviceNotifications(): Promise<{
   if (!isDeviceNotifSupported()) {
     return {
       enabled: false,
-      message: 'Browser ini tidak mendukung notifikasi popup device.',
+      message: 'Browser ini tidak mendukung Notification Device.',
       type: 'warning',
     };
   }
@@ -45,7 +45,7 @@ export async function toggleDeviceNotifications(): Promise<{
     window.dispatchEvent(new Event('cms_device_notif_changed'));
     return {
       enabled: false,
-      message: 'Notifikasi popup device dinonaktifkan.',
+      message: 'Notification Device dinonaktifkan.',
       type: 'info',
     };
   }
@@ -68,14 +68,14 @@ export async function toggleDeviceNotifications(): Promise<{
     window.dispatchEvent(new Event('cms_device_notif_changed'));
     return {
       enabled: true,
-      message: 'Notifikasi popup device aktif.',
+      message: 'Notification Device aktif.',
       type: 'success',
     };
   }
 
   return {
     enabled: false,
-    message: 'Izin notifikasi popup belum disetujui.',
+    message: 'Izin Notification Device belum disetujui.',
     type: 'warning',
   };
 }
@@ -170,7 +170,25 @@ export function useDeviceNotifications() {
       if (!isRequester && !isReplacement) return;
 
       const key = `req:${req.id}:${req.status}`;
-      if (req.status === 'Pending Replacement' && isReplacement) {
+      const reqDateText =
+        req.endDate && req.endDate !== req.workDate
+          ? `${req.workDate} s.d. ${req.endDate}`
+          : req.workDate;
+      if (
+        (req.status === 'Pending Approval' || req.status === 'Pending Replacement') &&
+        req.needReviewReason
+      ) {
+        events.push({
+          key: `req:${req.id}:need_review:${req.needReviewReason}`,
+          title: 'Request Shift Perlu Review Ulang',
+          body: `${
+            isRequester
+              ? `Pengajuan ${req.requestType} (${reqDateText}) dikembalikan ke Need Review.`
+              : `Tukar shift dengan ${req.requesterName} (${reqDateText}) dikembalikan ke Need Review.`
+          } Alasan: ${req.needReviewReason}`,
+          link: '/requests',
+        });
+      } else if (req.status === 'Pending Replacement' && isReplacement) {
         events.push({
           key,
           title: 'Ajakan Tukar Shift Masuk',
@@ -189,15 +207,15 @@ export function useDeviceNotifications() {
           key,
           title: 'Request Shift Disetujui',
           body: isRequester
-            ? `Pengajuan ${req.requestType} (${req.workDate}) Anda telah disetujui.`
-            : `Tukar shift dengan ${req.requesterName} (${req.workDate}) telah disetujui.`,
+            ? `Pengajuan ${req.requestType} (${reqDateText}) Anda telah disetujui.`
+            : `Tukar shift dengan ${req.requesterName} (${reqDateText}) telah disetujui.`,
           link: '/requests',
         });
       } else if (req.status === 'Rejected') {
         events.push({
           key,
           title: 'Request Shift Ditolak',
-          body: `Pengajuan ${req.requestType} (${req.workDate}) ditolak.${
+          body: `Pengajuan ${req.requestType} (${reqDateText}) ditolak.${
             req.rejectionReason ? ` Alasan: ${req.rejectionReason}` : ''
           }`,
           link: '/requests',
@@ -208,7 +226,14 @@ export function useDeviceNotifications() {
     leaves.forEach((leave) => {
       if (!matchesMe(leave.employeeId, leave.employeeName)) return;
       const key = `leave:${leave.id}:${leave.status}`;
-      if (leave.status === 'Approved') {
+      if (leave.status === 'Pending' && leave.needReviewReason) {
+        events.push({
+          key: `leave:${leave.id}:need_review:${leave.needReviewReason}`,
+          title: `Pengajuan ${leave.type} Perlu Review Ulang`,
+          body: `${leave.type} Anda (${leave.startDate} s.d. ${leave.endDate}) dikembalikan ke Need Review. Alasan: ${leave.needReviewReason}`,
+          link: '/requests',
+        });
+      } else if (leave.status === 'Approved') {
         events.push({
           key,
           title: `Pengajuan ${leave.type} Disetujui`,
@@ -219,7 +244,9 @@ export function useDeviceNotifications() {
         events.push({
           key,
           title: `Pengajuan ${leave.type} Ditolak`,
-          body: `${leave.type} Anda (${leave.startDate} s.d. ${leave.endDate}) ditolak.`,
+          body: `${leave.type} Anda (${leave.startDate} s.d. ${leave.endDate}) ditolak.${
+            leave.rejectionReason ? ` Alasan: ${leave.rejectionReason}` : ''
+          }`,
           link: '/requests',
         });
       }

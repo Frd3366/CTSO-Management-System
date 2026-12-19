@@ -680,7 +680,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       ) : (
                         <BellOff className="w-4 h-4 text-zinc-400" aria-hidden="true" />
                       )}
-                      <span>Notif Popup Device</span>
+                      <span>Notification Device</span>
                     </span>
                     <span
                       className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${

@@ -189,6 +189,19 @@ export const ShiftSchedule: React.FC = () => {
   }
 
   const [detailPreviewTarget, setDetailPreviewTarget] = useState<PendingPreviewTarget | null>(null);
+  const [isRejectingPreview, setIsRejectingPreview] = useState(false);
+  const [previewRejectReason, setPreviewRejectReason] = useState('');
+  const [previewRejectError, setPreviewRejectError] = useState('');
+
+  const resetPreviewReject = () => {
+    setIsRejectingPreview(false);
+    setPreviewRejectReason('');
+    setPreviewRejectError('');
+  };
+
+  useEffect(() => {
+    resetPreviewReject();
+  }, [detailPreviewTarget]);
 
   const { pendingGhostByCell, pendingGhostList } = useMemo(() => {
     const byCell = new Map<string, PendingGhostEntry>();
@@ -300,13 +313,19 @@ export const ShiftSchedule: React.FC = () => {
   };
 
   const handleRejectPreviewTarget = (target: PendingPreviewTarget) => {
+    const trimmed = previewRejectReason.trim();
+    if (!trimmed) {
+      setPreviewRejectError('Alasan wajib diisi.');
+      return;
+    }
     if (target.mode === 'shift') {
-      rejectRequest(target.item.id, 'Rejected by supervisor');
+      rejectRequest(target.item.id, trimmed);
       showToast('Request ditolak.', 'info');
     } else {
-      rejectLeave(target.item.id);
+      rejectLeave(target.item.id, trimmed);
       showToast('Pengajuan cuti/izin ditolak.', 'info');
     }
+    resetPreviewReject();
     setDetailPreviewTarget(null);
   };
 
@@ -2296,7 +2315,10 @@ export const ShiftSchedule: React.FC = () => {
       {/* Detail & Approval Preview Modal directly from Schedule */}
       <Modal
         isOpen={Boolean(detailPreviewTarget)}
-        onClose={() => setDetailPreviewTarget(null)}
+        onClose={() => {
+          resetPreviewReject();
+          setDetailPreviewTarget(null);
+        }}
         title={
           detailPreviewTarget?.mode === 'shift'
             ? `Preview & Approve — ${detailPreviewTarget.item.requestType}`
@@ -2315,10 +2337,57 @@ export const ShiftSchedule: React.FC = () => {
               employees={employees}
             />
 
+            {isRejectingPreview && (
+              <div className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/15 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="preview-reject-reason" className="font-bold text-rose-700 dark:text-rose-300">
+                    Alasan Penolakan
+                  </label>
+                  <span className="text-[10px] font-bold text-rose-600 dark:text-rose-300">*Wajib</span>
+                </div>
+                <textarea
+                  id="preview-reject-reason"
+                  rows={3}
+                  value={previewRejectReason}
+                  onChange={(e) => {
+                    setPreviewRejectReason(e.target.value);
+                    if (previewRejectError) setPreviewRejectError('');
+                  }}
+                  placeholder="Tuliskan alasan penolakan pengajuan ini..."
+                  className="w-full rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-[#111111] px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#F9C900]/60 resize-none"
+                />
+                {previewRejectError && (
+                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+                    {previewRejectError}
+                  </p>
+                )}
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={resetPreviewReject}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRejectPreviewTarget(detailPreviewTarget)}
+                    className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    Konfirmasi Reject
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/10 flex-wrap">
               <button
                 type="button"
-                onClick={() => handleRejectPreviewTarget(detailPreviewTarget)}
+                onClick={() => {
+                  setIsRejectingPreview(true);
+                  setPreviewRejectReason('');
+                  setPreviewRejectError('');
+                }}
                 className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 text-xs font-bold cursor-pointer transition-colors"
               >
                 <X className="w-3.5 h-3.5" />

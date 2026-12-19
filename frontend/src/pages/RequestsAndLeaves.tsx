@@ -7,7 +7,7 @@ import { RosterChangeRequest, LeaveRecord, RequestType, LeaveType } from '../typ
 import { getShiftBadgeStyle, getJobdeskBadgeStyle } from '../utils/codeStyles';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { ScheduleApprovalPreview } from '../components/requests/ScheduleApprovalPreview';
-import { getTodayIso } from '../utils/dateUtils';
+import { getTodayIso, expandDateRangeIso } from '../utils/dateUtils';
 import {
   getTelegramConfig,
   saveTelegramConfig,
@@ -138,10 +138,24 @@ export const RequestsAndLeaves: React.FC = () => {
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
   const [selectedShiftReview, setSelectedShiftReview] = useState<RosterChangeRequest | null>(null);
   const [selectedLeaveReview, setSelectedLeaveReview] = useState<LeaveRecord | null>(null);
+  const [pendingReviewAction, setPendingReviewAction] = useState<'reject' | 'need_review' | null>(null);
+  const [actionReasonInput, setActionReasonInput] = useState('');
+  const [actionReasonError, setActionReasonError] = useState('');
+
+  const resetReviewAction = () => {
+    setPendingReviewAction(null);
+    setActionReasonInput('');
+    setActionReasonError('');
+  };
+
+  useEffect(() => {
+    resetReviewAction();
+  }, [selectedShiftReview?.id, selectedLeaveReview?.id]);
 
   // Shift Request Form State (Location change removed as requested)
   const [newShiftReqType, setNewShiftReqType] = useState<RequestType>('Shift Exchange');
   const [shiftDate, setShiftDate] = useState(() => getTodayIso());
+  const [shiftEndDate, setShiftEndDate] = useState(() => getTodayIso());
   const [isCrossDaySwap, setIsCrossDaySwap] = useState(false);
   const [swapDate, setSwapDate] = useState(() => getTodayIso());
   const [targetEmployeeId, setTargetEmployeeId] = useState('');
@@ -192,6 +206,7 @@ export const RequestsAndLeaves: React.FC = () => {
         setIsTelegramModalOpen(false);
         setSelectedShiftReview(null);
         setSelectedLeaveReview(null);
+        resetReviewAction();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -595,16 +610,31 @@ export const RequestsAndLeaves: React.FC = () => {
         payload.swapCurrentShift = reqDay2 ? reqDay2.shiftCode : '-';
         payload.swapReplacementCurrentShift = repDay2 ? repDay2.shiftCode : '-';
       }
-    } else if (newShiftReqType === 'Change Shift') {
-      payload.requestedShift = requestedShift;
-    } else if (newShiftReqType === 'Jobdesk Change') {
-      payload.requestedJobdesk = requestedJobdesk;
+    } else if (newShiftReqType === 'Change Shift' || newShiftReqType === 'Jobdesk Change') {
+      if (shiftEndDate && shiftEndDate < shiftDate) {
+        showToast('End Date tidak boleh lebih awal dari Start Date.', 'error');
+        return;
+      }
+      const rangeDays = expandDateRangeIso(shiftDate, shiftEndDate, 63);
+      if (rangeDays.length > 62) {
+        showToast('Rentang tanggal Request Shift maksimal 62 hari.', 'warning');
+        return;
+      }
+      if (shiftEndDate && shiftEndDate > shiftDate) {
+        payload.endDate = shiftEndDate;
+      }
+      if (newShiftReqType === 'Change Shift') {
+        payload.requestedShift = requestedShift;
+      } else {
+        payload.requestedJobdesk = requestedJobdesk;
+      }
     }
 
     createRequest(payload);
 
     // Send Telegram Notification Alert (Format 2: Emoji Minimalis & Quick-Scan)
     const isCrossDay = newShiftReqType === 'Shift Exchange' && isCrossDaySwap && Boolean(swapDate && swapDate !== shiftDate);
+    const isMultiDayReq = newShiftReqType !== 'Shift Exchange' && Boolean(shiftEndDate && shiftEndDate > shiftDate);
     sendTelegramAlert({
       nama: currentUser.name,
       waktu: formatWitaNow(),
@@ -619,13 +649,15 @@ export const RequestsAndLeaves: React.FC = () => {
       hub: currentUser.hubLocation || 'CTSO Bali Central Hub',
       date: isCrossDay
         ? `${formatDateWithDay(shiftDate)} ⇄ ${formatDateWithDay(swapDate)}`
+        : isMultiDayReq
+        ? `${formatDateWithDay(shiftDate)} s/d ${formatDateWithDay(shiftEndDate)}`
         : formatDateWithDay(shiftDate),
       detail:
         newShiftReqType === 'Shift Exchange'
           ? `• Rekan Pengganti : ${payload.replacementName || '-'}\n• Perubahan Shift : ${currentShift} ➔ ${payload.replacementCurrentShift || '-'}\n• Keterangan      : ${shiftReason || '-'}`
           : newShiftReqType === 'Change Shift'
-          ? `• Perubahan Shift : ${currentShift} ➔ ${requestedShift}\n• Keterangan      : ${shiftReason || '-'}`
-          : `• Alokasi Jobdesk : ${requestedJobdesk}\n• Keterangan      : ${shiftReason || '-'}`
+          ? `• Perubahan Shift : ${currentShift} ➔ ${requestedShift}${isMultiDayReq ? `\n• Durasi          : ${expandDateRangeIso(shiftDate, shiftEndDate).length} Hari` : ''}\n• Keterangan      : ${shiftReason || '-'}`
+          : `• Alokasi Jobdesk : ${requestedJobdesk}${isMultiDayReq ? `\n• Durasi          : ${expandDateRangeIso(shiftDate, shiftEndDate).length} Hari` : ''}\n• Keterangan      : ${shiftReason || '-'}`
     }).then((res) => {
       if (res.success) {
         showToast('Notifikasi alert terkirim ke Telegram.', 'info');
@@ -634,6 +666,7 @@ export const RequestsAndLeaves: React.FC = () => {
 
     showToast('Shift request submitted successfully.', 'success');
     setIsShiftModalOpen(false);
+    setShiftEndDate(shiftDate);
     setShiftReason('');
   };
 
@@ -929,6 +962,8 @@ export const RequestsAndLeaves: React.FC = () => {
                         <span className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400">
                           {req.swapDate && req.swapDate !== req.workDate
                             ? `${formatDateDMY(req.workDate)} ⇄ ${formatDateDMY(req.swapDate)}`
+                            : req.endDate && req.endDate !== req.workDate
+                            ? `${formatDateDMY(req.workDate)} → ${formatDateDMY(req.endDate)}`
                             : formatDateDMY(req.workDate)}
                         </span>
                       </div>
@@ -1330,12 +1365,25 @@ export const RequestsAndLeaves: React.FC = () => {
                   })()}
                 </div>
               ) : (
-                <ModernDatePicker
-                  label="Target Date"
-                  value={shiftDate}
-                  onChange={setShiftDate}
-                  required
-                />
+                <div className="grid grid-cols-2 gap-3">
+                  <ModernDatePicker
+                    label="Start Date"
+                    value={shiftDate}
+                    onChange={(d) => {
+                      setShiftDate(d);
+                      if (!shiftEndDate || shiftEndDate < d) {
+                        setShiftEndDate(d);
+                      }
+                    }}
+                    required
+                  />
+                  <ModernDatePicker
+                    label="End Date"
+                    value={shiftEndDate}
+                    onChange={setShiftEndDate}
+                    required
+                  />
+                </div>
               )}
 
               {newShiftReqType === 'Change Shift' && (
@@ -1713,11 +1761,15 @@ export const RequestsAndLeaves: React.FC = () => {
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                  Tanggal Shift
+                  {selectedShiftReview.endDate && selectedShiftReview.endDate !== selectedShiftReview.workDate
+                    ? `Tanggal Shift (${expandDateRangeIso(selectedShiftReview.workDate, selectedShiftReview.endDate).length} Hari)`
+                    : 'Tanggal Shift'}
                 </span>
                 <p className="font-bold text-slate-900 dark:text-white mt-0.5">
                   {selectedShiftReview.swapDate && selectedShiftReview.swapDate !== selectedShiftReview.workDate
                     ? `${formatDateWithDay(selectedShiftReview.workDate)} ⇄ ${formatDateWithDay(selectedShiftReview.swapDate)}`
+                    : selectedShiftReview.endDate && selectedShiftReview.endDate !== selectedShiftReview.workDate
+                    ? `${formatDateWithDay(selectedShiftReview.workDate)} → ${formatDateWithDay(selectedShiftReview.endDate)}`
                     : formatDateWithDay(selectedShiftReview.workDate)}
                 </p>
                 <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
@@ -1830,6 +1882,31 @@ export const RequestsAndLeaves: React.FC = () => {
               </div>
             </div>
 
+            {selectedShiftReview.status === 'Rejected' && selectedShiftReview.rejectionReason && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 block mb-1">
+                  Alasan Penolakan
+                </span>
+                <p className="text-rose-800 dark:text-rose-200 whitespace-pre-line leading-relaxed">
+                  {selectedShiftReview.rejectionReason}
+                </p>
+              </div>
+            )}
+
+            {(selectedShiftReview.status === 'Pending Approval' ||
+              selectedShiftReview.status === 'Pending Replacement' ||
+              (selectedShiftReview.status as string) === 'Pending') &&
+              selectedShiftReview.needReviewReason && (
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 block mb-1">
+                    Alasan Need Review
+                  </span>
+                  <p className="text-amber-900 dark:text-amber-200 whitespace-pre-line leading-relaxed">
+                    {selectedShiftReview.needReviewReason}
+                  </p>
+                </div>
+              )}
+
             {(selectedShiftReview.status === 'Pending Approval' ||
               selectedShiftReview.status === 'Pending Replacement' ||
               (selectedShiftReview.status as string) === 'Pending') && (
@@ -1840,6 +1917,96 @@ export const RequestsAndLeaves: React.FC = () => {
                 shifts={shifts}
                 employees={employees}
               />
+            )}
+
+            {isAdminOrSpv && pendingReviewAction !== null && (
+              <div
+                className={`p-3.5 rounded-xl border space-y-2.5 text-xs ${
+                  pendingReviewAction === 'reject'
+                    ? 'bg-rose-50/80 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30'
+                    : 'bg-amber-50/80 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="shift-action-reason"
+                    className={`font-bold ${
+                      pendingReviewAction === 'reject'
+                        ? 'text-rose-700 dark:text-rose-300'
+                        : 'text-amber-800 dark:text-amber-300'
+                    }`}
+                  >
+                    {pendingReviewAction === 'reject' ? 'Alasan Penolakan' : 'Alasan Need Review'}
+                  </label>
+                  <span
+                    className={`text-[10px] font-bold ${
+                      pendingReviewAction === 'reject'
+                        ? 'text-rose-600 dark:text-rose-300'
+                        : 'text-amber-700 dark:text-amber-300'
+                    }`}
+                  >
+                    *Wajib
+                  </span>
+                </div>
+                <textarea
+                  id="shift-action-reason"
+                  rows={3}
+                  value={actionReasonInput}
+                  onChange={(e) => {
+                    setActionReasonInput(e.target.value);
+                    if (actionReasonError) setActionReasonError('');
+                  }}
+                  placeholder={
+                    pendingReviewAction === 'reject'
+                      ? 'Tuliskan alasan penolakan pengajuan ini...'
+                      : 'Tuliskan alasan pengajuan ini perlu direview ulang...'
+                  }
+                  className="w-full rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-[#111111] px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#F9C900]/60 resize-none"
+                />
+                {actionReasonError && (
+                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+                    {actionReasonError}
+                  </p>
+                )}
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={resetReviewAction}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const trimmed = actionReasonInput.trim();
+                      if (!trimmed) {
+                        setActionReasonError('Alasan wajib diisi.');
+                        return;
+                      }
+                      if (pendingReviewAction === 'reject') {
+                        rejectRequest(selectedShiftReview.id, trimmed);
+                        showToast('Request ditolak.', 'info');
+                      } else {
+                        const res = cancelApproveRequest(selectedShiftReview.id, trimmed);
+                        showToast(
+                          res.message || 'Status dikembalikan ke Pending Approval (Need Review).',
+                          res.success ? 'info' : 'error'
+                        );
+                      }
+                      resetReviewAction();
+                      setSelectedShiftReview(null);
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                      pendingReviewAction === 'reject'
+                        ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                        : 'bg-amber-500 hover:bg-amber-600 text-[#111111]'
+                    }`}
+                  >
+                    {pendingReviewAction === 'reject' ? 'Konfirmasi Reject' : 'Konfirmasi Need Review'}
+                  </button>
+                </div>
+              </div>
             )}
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/10 flex-wrap">
@@ -1884,9 +2051,9 @@ export const RequestsAndLeaves: React.FC = () => {
                       title="Reject"
                       aria-label="Reject"
                       onClick={() => {
-                        rejectRequest(selectedShiftReview.id, 'Rejected by supervisor');
-                        showToast('Request rejected.', 'info');
-                        setSelectedShiftReview(null);
+                        setPendingReviewAction('reject');
+                        setActionReasonInput('');
+                        setActionReasonError('');
                       }}
                       className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-xs font-bold cursor-pointer transition-colors"
                     >
@@ -1937,12 +2104,9 @@ export const RequestsAndLeaves: React.FC = () => {
                   title="Cancel Approve & kembalikan ke status Pending Approval"
                   aria-label="Need Review"
                   onClick={() => {
-                    const res = cancelApproveRequest(selectedShiftReview.id);
-                    showToast(
-                      res.message || 'Status dikembalikan ke Pending Approval (Need Review).',
-                      res.success ? 'info' : 'error'
-                    );
-                    setSelectedShiftReview(null);
+                    setPendingReviewAction('need_review');
+                    setActionReasonInput('');
+                    setActionReasonError('');
                   }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25 text-xs font-bold cursor-pointer transition-colors"
                 >
@@ -2056,6 +2220,28 @@ export const RequestsAndLeaves: React.FC = () => {
               </div>
             </div>
 
+            {selectedLeaveReview.status === 'Rejected' && selectedLeaveReview.rejectionReason && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 block mb-1">
+                  Alasan Penolakan
+                </span>
+                <p className="text-rose-800 dark:text-rose-200 whitespace-pre-line leading-relaxed">
+                  {selectedLeaveReview.rejectionReason}
+                </p>
+              </div>
+            )}
+
+            {selectedLeaveReview.status === 'Pending' && selectedLeaveReview.needReviewReason && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 block mb-1">
+                  Alasan Need Review
+                </span>
+                <p className="text-amber-900 dark:text-amber-200 whitespace-pre-line leading-relaxed">
+                  {selectedLeaveReview.needReviewReason}
+                </p>
+              </div>
+            )}
+
             {selectedLeaveReview.status === 'Pending' && (
               <ScheduleApprovalPreview
                 mode="leave"
@@ -2073,6 +2259,96 @@ export const RequestsAndLeaves: React.FC = () => {
               </div>
             )}
 
+            {isAdminOrSpv && pendingReviewAction !== null && (
+              <div
+                className={`p-3.5 rounded-xl border space-y-2.5 text-xs ${
+                  pendingReviewAction === 'reject'
+                    ? 'bg-rose-50/80 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30'
+                    : 'bg-amber-50/80 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="leave-action-reason"
+                    className={`font-bold ${
+                      pendingReviewAction === 'reject'
+                        ? 'text-rose-700 dark:text-rose-300'
+                        : 'text-amber-800 dark:text-amber-300'
+                    }`}
+                  >
+                    {pendingReviewAction === 'reject' ? 'Alasan Penolakan' : 'Alasan Need Review'}
+                  </label>
+                  <span
+                    className={`text-[10px] font-bold ${
+                      pendingReviewAction === 'reject'
+                        ? 'text-rose-600 dark:text-rose-300'
+                        : 'text-amber-700 dark:text-amber-300'
+                    }`}
+                  >
+                    *Wajib
+                  </span>
+                </div>
+                <textarea
+                  id="leave-action-reason"
+                  rows={3}
+                  value={actionReasonInput}
+                  onChange={(e) => {
+                    setActionReasonInput(e.target.value);
+                    if (actionReasonError) setActionReasonError('');
+                  }}
+                  placeholder={
+                    pendingReviewAction === 'reject'
+                      ? 'Tuliskan alasan penolakan pengajuan ini...'
+                      : 'Tuliskan alasan pengajuan ini perlu direview ulang...'
+                  }
+                  className="w-full rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-[#111111] px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#F9C900]/60 resize-none"
+                />
+                {actionReasonError && (
+                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+                    {actionReasonError}
+                  </p>
+                )}
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={resetReviewAction}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const trimmed = actionReasonInput.trim();
+                      if (!trimmed) {
+                        setActionReasonError('Alasan wajib diisi.');
+                        return;
+                      }
+                      if (pendingReviewAction === 'reject') {
+                        rejectLeave(selectedLeaveReview.id, trimmed);
+                        showToast('Pengajuan cuti/izin ditolak.', 'info');
+                      } else {
+                        const res = cancelApproveLeave(selectedLeaveReview.id, trimmed);
+                        showToast(
+                          res.message || 'Status dikembalikan ke Pending (Need Review).',
+                          res.success ? 'info' : 'error'
+                        );
+                      }
+                      resetReviewAction();
+                      setSelectedLeaveReview(null);
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                      pendingReviewAction === 'reject'
+                        ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                        : 'bg-amber-500 hover:bg-amber-600 text-[#111111]'
+                    }`}
+                  >
+                    {pendingReviewAction === 'reject' ? 'Konfirmasi Reject' : 'Konfirmasi Need Review'}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/10 flex-wrap">
               {isAdminOrSpv && selectedLeaveReview.status === 'Pending' && (
                 <>
@@ -2081,9 +2357,9 @@ export const RequestsAndLeaves: React.FC = () => {
                     title="Reject"
                     aria-label="Reject"
                     onClick={() => {
-                      rejectLeave(selectedLeaveReview.id);
-                      showToast('Leave request rejected.', 'info');
-                      setSelectedLeaveReview(null);
+                      setPendingReviewAction('reject');
+                      setActionReasonInput('');
+                      setActionReasonError('');
                     }}
                     className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 text-xs font-bold cursor-pointer transition-colors"
                   >
@@ -2132,12 +2408,9 @@ export const RequestsAndLeaves: React.FC = () => {
                   title="Cancel Approve & kembalikan ke status Pending"
                   aria-label="Need Review"
                   onClick={() => {
-                    const res = cancelApproveLeave(selectedLeaveReview.id);
-                    showToast(
-                      res.message || 'Status dikembalikan ke Pending (Need Review).',
-                      res.success ? 'info' : 'error'
-                    );
-                    setSelectedLeaveReview(null);
+                    setPendingReviewAction('need_review');
+                    setActionReasonInput('');
+                    setActionReasonError('');
                   }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25 text-xs font-bold cursor-pointer transition-colors"
                 >

@@ -175,6 +175,7 @@ export interface RosterChangeRequest {
   requesterEmployeeId: string;
   requesterName: string;
   workDate: string;
+  endDate?: string; // Optional inclusive end date for multi-day Request Shift / Jobdesk Change
   swapDate?: string; // Optional 2nd date for cross-day Shift Exchange (e.g. Senin <-> Selasa)
   // Current values
   currentShift: string;
@@ -194,6 +195,7 @@ export interface RosterChangeRequest {
   status: RequestStatus;
   reason: string;
   rejectionReason?: string;
+  needReviewReason?: string;
   reviewedBy?: string;
   reviewedAt?: string;
   createdAt: string;
@@ -212,6 +214,8 @@ export interface LeaveRecord {
   endDate: string;
   reason: string;
   status: LeaveStatus;
+  rejectionReason?: string;
+  needReviewReason?: string;
   reviewedBy?: string;
   reviewedAt?: string;
   createdAt: string;

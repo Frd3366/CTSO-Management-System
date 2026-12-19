@@ -18,6 +18,7 @@ import {
   isOffShiftCode
 } from '../../utils/codeStyles';
 import {
+  expandDateRangeIso,
   formatDateShortIndo,
   formatLocalDateIso,
   parseLocalDate
@@ -320,99 +321,107 @@ export const computeApprovalSchedulePreview = ({
         });
       } else if (request.requestType === 'Change Shift' && request.requestedShift) {
         const emp = findEmployee(request.requesterEmployeeId, request.requesterName);
-        const idx = simulatedSchedules.findIndex(
-          (s) =>
-            s.date === request.workDate &&
-            matchesEmployeeSchedule(s, emp, request.requesterEmployeeId)
-        );
-        const orig = idx >= 0 ? simulatedSchedules[idx] : undefined;
-        const empId = orig?.employeeId || emp?.id || request.requesterEmployeeId;
-        const empName = orig?.employeeName || emp?.name || request.requesterName;
+        const targetDates = expandDateRangeIso(request.workDate, request.endDate);
         const nextIsOff = isOffShiftCode(request.requestedShift, shifts);
-        const nextJobdesk = nextIsOff
-          ? undefined
-          : request.requestedJobdesk || orig?.jobdeskCode || emp?.defaultJobdesk || 'CT1';
-        const nextAgent = nextIsOff ? undefined : orig?.agent;
 
-        rowChanges.push({
-          date: request.workDate,
-          employeeId: empId,
-          employeeName: empName,
-          employeeCode: orig?.employeeCode || emp?.employeeNo || '-',
-          isNewRecord: !orig,
-          before: {
-            shiftCode: orig?.shiftCode,
-            jobdeskCode: orig?.jobdeskCode,
-            agent: orig?.agent
-          },
-          after: {
-            shiftCode: request.requestedShift,
+        targetDates.forEach((dateIso) => {
+          const idx = simulatedSchedules.findIndex(
+            (s) =>
+              s.date === dateIso &&
+              matchesEmployeeSchedule(s, emp, request.requesterEmployeeId)
+          );
+          const orig = idx >= 0 ? simulatedSchedules[idx] : undefined;
+          const empId = orig?.employeeId || emp?.id || request.requesterEmployeeId;
+          const empName = orig?.employeeName || emp?.name || request.requesterName;
+          const nextJobdesk = nextIsOff
+            ? undefined
+            : request.requestedJobdesk || orig?.jobdeskCode || emp?.defaultJobdesk || 'CT1';
+          const nextAgent = nextIsOff ? undefined : orig?.agent;
+
+          rowChanges.push({
+            date: dateIso,
+            employeeId: empId,
+            employeeName: empName,
+            employeeCode: orig?.employeeCode || emp?.employeeNo || '-',
+            isNewRecord: !orig,
+            before: {
+              shiftCode: orig?.shiftCode,
+              jobdeskCode: orig?.jobdeskCode,
+              agent: orig?.agent
+            },
+            after: {
+              shiftCode: request.requestedShift!,
+              jobdeskCode: nextJobdesk,
+              agent: nextAgent
+            }
+          });
+
+          upsertSimulated(idx, {
+            ...(orig || {
+              id: `preview_${dateIso}_chg`,
+              employeeId: empId,
+              employeeName: empName,
+              employeeCode: emp?.employeeNo || 'CTSO-0000',
+              date: dateIso,
+              location: emp?.defaultLocation || 'Badung',
+              publicationStatus: 'Published' as const
+            }),
+            shiftCode: request.requestedShift!,
             jobdeskCode: nextJobdesk,
             agent: nextAgent
-          }
-        });
+          });
 
-        upsertSimulated(idx, {
-          ...(orig || {
-            id: `preview_${request.workDate}_chg`,
-            employeeId: empId,
-            employeeName: empName,
-            employeeCode: emp?.employeeNo || 'CTSO-0000',
-            date: request.workDate,
-            location: emp?.defaultLocation || 'Badung',
-            publicationStatus: 'Published' as const
-          }),
-          shiftCode: request.requestedShift,
-          jobdeskCode: nextJobdesk,
-          agent: nextAgent
+          markAffected(dateIso, empId);
         });
-
-        markAffected(request.workDate, empId);
       } else if (request.requestType === 'Jobdesk Change' && request.requestedJobdesk) {
         const emp = findEmployee(request.requesterEmployeeId, request.requesterName);
-        const idx = simulatedSchedules.findIndex(
-          (s) =>
-            s.date === request.workDate &&
-            matchesEmployeeSchedule(s, emp, request.requesterEmployeeId)
-        );
-        const orig = idx >= 0 ? simulatedSchedules[idx] : undefined;
-        const empId = orig?.employeeId || emp?.id || request.requesterEmployeeId;
-        const empName = orig?.employeeName || emp?.name || request.requesterName;
-        const nextShift = orig?.shiftCode || request.currentShift || 'Pagi 7';
+        const targetDates = expandDateRangeIso(request.workDate, request.endDate);
 
-        rowChanges.push({
-          date: request.workDate,
-          employeeId: empId,
-          employeeName: empName,
-          employeeCode: orig?.employeeCode || emp?.employeeNo || '-',
-          isNewRecord: !orig,
-          before: {
-            shiftCode: orig?.shiftCode,
-            jobdeskCode: orig?.jobdeskCode,
-            agent: orig?.agent
-          },
-          after: {
-            shiftCode: nextShift,
-            jobdeskCode: request.requestedJobdesk,
-            agent: orig?.agent
-          }
-        });
+        targetDates.forEach((dateIso) => {
+          const idx = simulatedSchedules.findIndex(
+            (s) =>
+              s.date === dateIso &&
+              matchesEmployeeSchedule(s, emp, request.requesterEmployeeId)
+          );
+          const orig = idx >= 0 ? simulatedSchedules[idx] : undefined;
+          const empId = orig?.employeeId || emp?.id || request.requesterEmployeeId;
+          const empName = orig?.employeeName || emp?.name || request.requesterName;
+          const nextShift = orig?.shiftCode || request.currentShift || 'Pagi 7';
 
-        upsertSimulated(idx, {
-          ...(orig || {
-            id: `preview_${request.workDate}_jd`,
+          rowChanges.push({
+            date: dateIso,
             employeeId: empId,
             employeeName: empName,
-            employeeCode: emp?.employeeNo || 'CTSO-0000',
-            date: request.workDate,
-            location: emp?.defaultLocation || 'Badung',
-            publicationStatus: 'Published' as const
-          }),
-          shiftCode: nextShift,
-          jobdeskCode: request.requestedJobdesk
-        });
+            employeeCode: orig?.employeeCode || emp?.employeeNo || '-',
+            isNewRecord: !orig,
+            before: {
+              shiftCode: orig?.shiftCode,
+              jobdeskCode: orig?.jobdeskCode,
+              agent: orig?.agent
+            },
+            after: {
+              shiftCode: nextShift,
+              jobdeskCode: request.requestedJobdesk,
+              agent: orig?.agent
+            }
+          });
 
-        markAffected(request.workDate, empId);
+          upsertSimulated(idx, {
+            ...(orig || {
+              id: `preview_${dateIso}_jd`,
+              employeeId: empId,
+              employeeName: empName,
+              employeeCode: emp?.employeeNo || 'CTSO-0000',
+              date: dateIso,
+              location: emp?.defaultLocation || 'Badung',
+              publicationStatus: 'Published' as const
+            }),
+            shiftCode: nextShift,
+            jobdeskCode: request.requestedJobdesk
+          });
+
+          markAffected(dateIso, empId);
+        });
       }
     } else if (mode === 'leave' && leave) {
       const emp = findEmployee(leave.employeeId, leave.employeeName);

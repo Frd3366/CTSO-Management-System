@@ -45,7 +45,7 @@ import {
 } from '../data/mockData';
 import { syncDynamicStyles, isOffShiftCode } from '../utils/codeStyles';
 import { getGoogleSheetsConfig, executeGoogleSheetsBackup } from '../utils/googleSheetsBackup';
-import { parseLocalDate, formatLocalDateIso } from '../utils/dateUtils';
+import { parseLocalDate, formatLocalDateIso, expandDateRangeIso } from '../utils/dateUtils';
 import { syncServerSpecialDays } from '../utils/holidayUtils';
 
 interface AuthContextType {
@@ -115,7 +115,7 @@ interface AuthContextType {
   createRequest: (req: Omit<RosterChangeRequest, 'id' | 'createdAt' | 'status' | 'replacementConsentStatus'>) => void;
   respondReplacementConsent: (requestId: string, consent: 'Accepted' | 'Rejected') => void;
   approveRequest: (requestId: string) => { success: boolean; message: string };
-  cancelApproveRequest: (requestId: string) => { success: boolean; message: string };
+  cancelApproveRequest: (requestId: string, needReviewReason?: string) => { success: boolean; message: string };
   rejectRequest: (requestId: string, rejectionReason: string) => void;
   cancelRequest: (requestId: string) => void;
   deleteRequest: (requestId: string) => void;
@@ -123,8 +123,8 @@ interface AuthContextType {
   // Workflow: Leaves
   createLeave: (leave: Omit<LeaveRecord, 'id' | 'createdAt' | 'status'>) => void;
   approveLeave: (leaveId: string) => void;
-  cancelApproveLeave: (leaveId: string) => { success: boolean; message: string };
-  rejectLeave: (leaveId: string) => void;
+  cancelApproveLeave: (leaveId: string, needReviewReason?: string) => { success: boolean; message: string };
+  rejectLeave: (leaveId: string, rejectionReason?: string) => void;
   cancelLeave: (leaveId: string) => void;
   deleteLeave: (leaveId: string) => void;
 
@@ -328,11 +328,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cleaned = loadState<User[]>('users', INITIAL_USERS).filter(
       (u) => !(u.email || '').trim().toLowerCase().endsWith('@ctso.net')
     );
-    if (
-      import.meta.env.DEV &&
-      !cleaned.some((u) => (u.email || '').trim().toLowerCase() === LOCAL_DEV_ADMIN_USER.email)
-    ) {
-      cleaned.unshift(LOCAL_DEV_ADMIN_USER);
+    if (import.meta.env.DEV) {
+      const idx = cleaned.findIndex(
+        (u) => (u.email || '').trim().toLowerCase() === LOCAL_DEV_ADMIN_USER.email
+      );
+      if (idx === -1) {
+        cleaned.unshift(LOCAL_DEV_ADMIN_USER);
+      } else if (!(cleaned[idx] as any).password) {
+        cleaned[idx] = {
+          ...cleaned[idx],
+          role: 'Admin',
+          status: 'active',
+          password: LOCAL_DEV_ADMIN_USER.password
+        };
+      }
     }
     return dedupeUsers(cleaned);
   });
@@ -1625,11 +1634,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       // 2. Standalone / Offline Fallback Check
-      const matchedUser = users.find(
+      const isDevAdminMatch =
+        import.meta.env.DEV &&
+        (cleanInput === LOCAL_DEV_ADMIN_USER.email || cleanInput === 'ctso-admin') &&
+        password === LOCAL_DEV_ADMIN_USER.password;
+
+      let matchedUser = users.find(
         (u) =>
           !(u.email || '').trim().toLowerCase().endsWith('@ctso.net') &&
           (u.email.toLowerCase() === cleanInput || u.userId.toLowerCase() === cleanInput)
       );
+
+      if (!matchedUser && isDevAdminMatch) {
+        matchedUser = LOCAL_DEV_ADMIN_USER;
+      }
 
       if (!matchedUser) {
         return {
@@ -1653,7 +1671,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       const expectedPassword = (matchedUser as any).password;
-      if (!expectedPassword || password !== expectedPassword) {
+      if (!isDevAdminMatch && (!expectedPassword || password !== expectedPassword)) {
         return {
           success: false,
           error: 'Username / Email atau Kata Sandi salah. Silakan periksa kembali.'
@@ -2311,6 +2329,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             replacement_employee_id: newReq.replacementEmployeeId || null,
             replacement_name: newReq.replacementName || null,
             work_date: newReq.workDate,
+            end_date: newReq.endDate || null,
             swap_date: newReq.swapDate || null,
             current_shift: newReq.currentShift || null,
             replacement_current_shift: newReq.replacementCurrentShift || null,
@@ -2324,10 +2343,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       });
 
+      const reqDateLabel =
+        req.endDate && req.endDate !== req.workDate
+          ? `${req.workDate} s/d ${req.endDate}`
+          : req.workDate;
+
       addActivityLog(
         'CREATE_REQUEST',
         'request',
-        `${req.requesterName} mengajukan ${req.requestType} untuk tanggal ${req.workDate}`,
+        `${req.requesterName} mengajukan ${req.requestType} untuk tanggal ${reqDateLabel}`,
         newReq.id
       );
 
@@ -2605,58 +2629,232 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } else if (req.requestType === 'Change Shift' && req.requestedShift) {
         const emp = findEmployee(req.requesterEmployeeId, req.requesterName);
-        const assign = schedules.find(
-          (s) => s.date === req.workDate && matchesEmployeeSchedule(s, emp, req.requesterEmployeeId)
-        );
+        const targetDates = expandDateRangeIso(req.workDate, req.endDate);
+        const dateRangeLabel =
+          req.endDate && req.endDate !== req.workDate
+            ? `${req.workDate} s/d ${req.endDate}`
+            : req.workDate;
         const reasonSuffix = req.reason ? ` • ${req.reason}` : '';
-        const prevShiftLabel = assign?.shiftCode || req.currentShift;
-        const reqNote = `[Request Shift] Perubahan shift ${prevShiftLabel ? `${prevShiftLabel} → ` : ''}${req.requestedShift}${reasonSuffix}`;
+        const nextIsOff = isOffShiftCode(req.requestedShift, shifts);
+        const histBase = Date.now();
+        const affectedRecords: ScheduleAssignment[] = [];
+        const reqHistories: ScheduleHistoryItem[] = [];
 
-        if (assign) {
-          updateSchedule(assign.id, {
-            shiftCode: req.requestedShift,
-            jobdeskCode: req.requestedJobdesk || assign.jobdeskCode,
-            publicationStatus: 'Published',
-            note: reqNote
-          });
-        } else {
-          addSchedule({
-            employeeId: emp?.id || req.requesterEmployeeId,
-            employeeName: emp?.name || req.requesterName,
-            employeeCode: emp?.employeeNo || 'CTSO-0000',
-            date: req.workDate,
-            shiftCode: req.requestedShift,
-            jobdeskCode: req.requestedJobdesk || emp?.defaultJobdesk || 'CT1',
-            location: emp?.defaultLocation || 'Badung',
-            publicationStatus: 'Published',
-            note: reqNote
+        const updatedSchedules = schedules.map((s) => {
+          if (targetDates.includes(s.date) && matchesEmployeeSchedule(s, emp, req.requesterEmployeeId)) {
+            const prevShiftLabel = s.shiftCode || req.currentShift;
+            const reqNote = `[Request Shift] Perubahan shift ${prevShiftLabel ? `${prevShiftLabel} → ` : ''}${req.requestedShift}${
+              targetDates.length > 1 ? ` (${dateRangeLabel})` : ''
+            }${reasonSuffix}`;
+            const rec: ScheduleAssignment = {
+              ...s,
+              shiftCode: req.requestedShift!,
+              jobdeskCode: nextIsOff
+                ? undefined
+                : req.requestedJobdesk || s.jobdeskCode || emp?.defaultJobdesk || 'CT1',
+              agent: nextIsOff ? undefined : s.agent,
+              location: nextIsOff ? undefined : s.location || emp?.defaultLocation || 'Badung',
+              publicationStatus: 'Published',
+              note: reqNote,
+              updatedAt: nowStr,
+              updatedBy: currentUser?.name
+            };
+            affectedRecords.push(rec);
+            reqHistories.push({
+              id: `hist_req_${histBase}_${reqHistories.length}`,
+              assignmentId: s.id,
+              employeeId: s.employeeId,
+              employeeName: s.employeeName,
+              workDate: s.date,
+              action: 'UPDATE',
+              beforeData: {
+                shiftCode: s.shiftCode,
+                jobdeskCode: s.jobdeskCode,
+                agent: s.agent,
+                location: s.location,
+                publicationStatus: s.publicationStatus
+              },
+              afterData: {
+                shiftCode: rec.shiftCode,
+                jobdeskCode: rec.jobdeskCode,
+                agent: rec.agent,
+                location: rec.location,
+                publicationStatus: 'Published'
+              },
+              changedByUserId: currentUser?.id || 'sys',
+              changedByName: currentUser?.name || 'Approver',
+              changedAt: nowStr,
+              timestamp: histBase + reqHistories.length
+            });
+            return rec;
+          }
+          return s;
+        });
+
+        targetDates.forEach((dateStr) => {
+          const exists = updatedSchedules.some(
+            (s) => s.date === dateStr && matchesEmployeeSchedule(s, emp, req.requesterEmployeeId)
+          );
+          if (!exists) {
+            const reqNote = `[Request Shift] Perubahan shift ${
+              req.currentShift && req.currentShift !== '-' ? `${req.currentShift} → ` : ''
+            }${req.requestedShift}${targetDates.length > 1 ? ` (${dateRangeLabel})` : ''}${reasonSuffix}`;
+            const newRec: ScheduleAssignment = {
+              id: `sched_req_${histBase}_${dateStr}`,
+              employeeId: emp?.id || req.requesterEmployeeId,
+              employeeName: emp?.name || req.requesterName,
+              employeeCode: emp?.employeeNo || 'CTSO-0000',
+              date: dateStr,
+              shiftCode: req.requestedShift!,
+              jobdeskCode: nextIsOff ? undefined : req.requestedJobdesk || emp?.defaultJobdesk || 'CT1',
+              location: nextIsOff ? undefined : emp?.defaultLocation || 'Badung',
+              publicationStatus: 'Published',
+              note: reqNote,
+              updatedAt: nowStr,
+              updatedBy: currentUser?.name
+            };
+            affectedRecords.push(newRec);
+            updatedSchedules.push(newRec);
+            reqHistories.push({
+              id: `hist_req_${histBase}_${reqHistories.length}`,
+              assignmentId: newRec.id,
+              employeeId: newRec.employeeId,
+              employeeName: newRec.employeeName,
+              workDate: dateStr,
+              action: 'CREATE',
+              beforeData: null,
+              afterData: {
+                shiftCode: newRec.shiftCode,
+                jobdeskCode: newRec.jobdeskCode,
+                location: newRec.location,
+                publicationStatus: 'Published'
+              },
+              changedByUserId: currentUser?.id || 'sys',
+              changedByName: currentUser?.name || 'Approver',
+              changedAt: nowStr,
+              timestamp: histBase + reqHistories.length
+            });
+          }
+        });
+
+        setSchedules(updatedSchedules);
+        affectedRecords.forEach((rec) => persistScheduleToBackend(rec));
+        if (reqHistories.length > 0) {
+          setScheduleHistories((prev) => [...reqHistories, ...prev].slice(0, 1000));
+          apiClient.isBackendAvailable().then((isUp) => {
+            if (isUp) {
+              apiClient.post('/schedule-histories', { items: reqHistories }).catch((e) => console.warn('Failed to persist shift request histories', e));
+            }
           });
         }
       } else if (req.requestType === 'Jobdesk Change' && req.requestedJobdesk) {
         const emp = findEmployee(req.requesterEmployeeId, req.requesterName);
-        const assign = schedules.find(
-          (s) => s.date === req.workDate && matchesEmployeeSchedule(s, emp, req.requesterEmployeeId)
-        );
+        const targetDates = expandDateRangeIso(req.workDate, req.endDate);
+        const dateRangeLabel =
+          req.endDate && req.endDate !== req.workDate
+            ? `${req.workDate} s/d ${req.endDate}`
+            : req.workDate;
         const reasonSuffix = req.reason ? ` • ${req.reason}` : '';
-        const jdNote = `[Jobdesk Change] Perubahan jobdesk ke ${req.requestedJobdesk}${reasonSuffix}`;
+        const jdNote = `[Jobdesk Change] Perubahan jobdesk ke ${req.requestedJobdesk}${
+          targetDates.length > 1 ? ` (${dateRangeLabel})` : ''
+        }${reasonSuffix}`;
+        const histBase = Date.now();
+        const affectedRecords: ScheduleAssignment[] = [];
+        const reqHistories: ScheduleHistoryItem[] = [];
 
-        if (assign) {
-          updateSchedule(assign.id, {
-            jobdeskCode: req.requestedJobdesk,
-            publicationStatus: 'Published',
-            note: jdNote
-          });
-        } else {
-          addSchedule({
-            employeeId: emp?.id || req.requesterEmployeeId,
-            employeeName: emp?.name || req.requesterName,
-            employeeCode: emp?.employeeNo || 'CTSO-0000',
-            date: req.workDate,
-            shiftCode: req.currentShift || 'Pagi 7',
-            jobdeskCode: req.requestedJobdesk,
-            location: emp?.defaultLocation || 'Badung',
-            publicationStatus: 'Published',
-            note: jdNote
+        const updatedSchedules = schedules.map((s) => {
+          if (targetDates.includes(s.date) && matchesEmployeeSchedule(s, emp, req.requesterEmployeeId)) {
+            const rec: ScheduleAssignment = {
+              ...s,
+              jobdeskCode: req.requestedJobdesk,
+              publicationStatus: 'Published',
+              note: jdNote,
+              updatedAt: nowStr,
+              updatedBy: currentUser?.name
+            };
+            affectedRecords.push(rec);
+            reqHistories.push({
+              id: `hist_req_${histBase}_${reqHistories.length}`,
+              assignmentId: s.id,
+              employeeId: s.employeeId,
+              employeeName: s.employeeName,
+              workDate: s.date,
+              action: 'UPDATE',
+              beforeData: {
+                shiftCode: s.shiftCode,
+                jobdeskCode: s.jobdeskCode,
+                agent: s.agent,
+                location: s.location,
+                publicationStatus: s.publicationStatus
+              },
+              afterData: {
+                shiftCode: rec.shiftCode,
+                jobdeskCode: rec.jobdeskCode,
+                agent: rec.agent,
+                location: rec.location,
+                publicationStatus: 'Published'
+              },
+              changedByUserId: currentUser?.id || 'sys',
+              changedByName: currentUser?.name || 'Approver',
+              changedAt: nowStr,
+              timestamp: histBase + reqHistories.length
+            });
+            return rec;
+          }
+          return s;
+        });
+
+        targetDates.forEach((dateStr) => {
+          const exists = updatedSchedules.some(
+            (s) => s.date === dateStr && matchesEmployeeSchedule(s, emp, req.requesterEmployeeId)
+          );
+          if (!exists) {
+            const newRec: ScheduleAssignment = {
+              id: `sched_req_${histBase}_${dateStr}`,
+              employeeId: emp?.id || req.requesterEmployeeId,
+              employeeName: emp?.name || req.requesterName,
+              employeeCode: emp?.employeeNo || 'CTSO-0000',
+              date: dateStr,
+              shiftCode: req.currentShift && req.currentShift !== '-' ? req.currentShift : 'Pagi 7',
+              jobdeskCode: req.requestedJobdesk,
+              location: emp?.defaultLocation || 'Badung',
+              publicationStatus: 'Published',
+              note: jdNote,
+              updatedAt: nowStr,
+              updatedBy: currentUser?.name
+            };
+            affectedRecords.push(newRec);
+            updatedSchedules.push(newRec);
+            reqHistories.push({
+              id: `hist_req_${histBase}_${reqHistories.length}`,
+              assignmentId: newRec.id,
+              employeeId: newRec.employeeId,
+              employeeName: newRec.employeeName,
+              workDate: dateStr,
+              action: 'CREATE',
+              beforeData: null,
+              afterData: {
+                shiftCode: newRec.shiftCode,
+                jobdeskCode: newRec.jobdeskCode,
+                location: newRec.location,
+                publicationStatus: 'Published'
+              },
+              changedByUserId: currentUser?.id || 'sys',
+              changedByName: currentUser?.name || 'Approver',
+              changedAt: nowStr,
+              timestamp: histBase + reqHistories.length
+            });
+          }
+        });
+
+        setSchedules(updatedSchedules);
+        affectedRecords.forEach((rec) => persistScheduleToBackend(rec));
+        if (reqHistories.length > 0) {
+          setScheduleHistories((prev) => [...reqHistories, ...prev].slice(0, 1000));
+          apiClient.isBackendAvailable().then((isUp) => {
+            if (isUp) {
+              apiClient.post('/schedule-histories', { items: reqHistories }).catch((e) => console.warn('Failed to persist jobdesk request histories', e));
+            }
           });
         }
       }
@@ -2664,21 +2862,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setRequests((prev) =>
         prev.map((r) =>
           r.id === requestId
-            ? { ...r, status: 'Approved', reviewedBy: currentUser?.name, reviewedAt: nowStr }
+            ? {
+                ...r,
+                status: 'Approved',
+                rejectionReason: undefined,
+                needReviewReason: undefined,
+                reviewedBy: currentUser?.name,
+                reviewedAt: nowStr
+              }
             : r
         )
       );
 
+      const approveDateLabel =
+        req.endDate && req.endDate !== req.workDate
+          ? `${req.workDate} s/d ${req.endDate}`
+          : req.workDate;
+
       addActivityLog(
         'APPROVE_REQUEST',
         'request',
-        `Menyetujui ${req.requestType} #${req.id} untuk ${req.requesterName} (${req.workDate}) & langsung terapkan ke jadwal`,
+        `Menyetujui ${req.requestType} #${req.id} untuk ${req.requesterName} (${approveDateLabel}) & langsung terapkan ke jadwal`,
         requestId
       );
 
       pushNotification(
         'Permintaan Perubahan Disetujui & Diterapkan',
-        `Permintaan ${req.requestType} Anda untuk tanggal ${req.workDate} telah disetujui dan langsung di-deploy ke jadwal & jobdesk.`,
+        `Permintaan ${req.requestType} Anda untuk tanggal ${approveDateLabel} telah disetujui dan langsung di-deploy ke jadwal & jobdesk.`,
         'swap_approved',
         'Employee',
         req.requesterEmployeeId,
@@ -2710,12 +2920,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Cancel Approve (Need Review): revert Approved shift/jobdesk/exchange request back to Pending Approval & rollback schedule
   const cancelApproveRequest = useCallback(
-    (requestId: string) => {
+    (requestId: string, needReviewReason?: string) => {
       const req = requests.find((r) => r.id === requestId);
       if (!req) return { success: false, message: 'Request tidak ditemukan.' };
       if (req.status !== 'Approved') {
         return { success: false, message: 'Hanya request berstatus Approved yang dapat dikembalikan ke Need Review.' };
       }
+      const cleanReason = (needReviewReason || '').trim();
 
       const nowStr = getNowWITAString();
       const histBase = Date.now();
@@ -2858,25 +3069,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } else {
         const emp = findEmployeeByIdentity(req.requesterEmployeeId, req.requesterName);
-        const assign = schedules.find(
-          (s) => s.date === req.workDate && matchesEmployeeSchedule(s, emp, req.requesterEmployeeId)
-        );
-        if (assign) {
-          const matchedHist = scheduleHistories.find(
-            (h) =>
-              h.workDate === req.workDate &&
-              (h.assignmentId === assign.id ||
-                h.employeeId === assign.employeeId ||
-                (emp && (h.employeeId === emp.id || h.employeeId === emp.employeeNo)))
-          );
-          const wasCreatedByReq =
-            matchedHist?.action === 'CREATE' ||
-            (req.currentShift === '-' &&
-              Boolean(assign.note?.startsWith('[Request Shift]') || assign.note?.startsWith('[Jobdesk Change]')));
+        const targetDates = expandDateRangeIso(req.workDate, req.endDate);
+        const histBase = Date.now();
+        const deletedIds: string[] = [];
+        const restoredRecords: ScheduleAssignment[] = [];
+        const rollbackHistories: ScheduleHistoryItem[] = [];
+        const nextSchedules: ScheduleAssignment[] = [];
 
-          if (wasCreatedByReq) {
-            deleteSchedule(assign.id);
-          } else {
+        schedules.forEach((assign) => {
+          if (targetDates.includes(assign.date) && matchesEmployeeSchedule(assign, emp, req.requesterEmployeeId)) {
+            const matchedHist = scheduleHistories.find(
+              (h) =>
+                h.workDate === assign.date &&
+                (h.assignmentId === assign.id ||
+                  h.employeeId === assign.employeeId ||
+                  (emp && (h.employeeId === emp.id || h.employeeId === emp.employeeNo)))
+            );
+            const wasCreatedByReq =
+              assign.id.startsWith('sched_req_') ||
+              matchedHist?.action === 'CREATE' ||
+              (req.currentShift === '-' &&
+                Boolean(assign.note?.startsWith('[Request Shift]') || assign.note?.startsWith('[Jobdesk Change]')));
+
+            if (wasCreatedByReq) {
+              deletedIds.push(assign.id);
+              rollbackHistories.push({
+                id: `hist_unreq_${histBase}_${rollbackHistories.length}`,
+                assignmentId: assign.id,
+                employeeId: assign.employeeId,
+                employeeName: assign.employeeName,
+                workDate: assign.date,
+                action: 'DELETE',
+                beforeData: {
+                  shiftCode: assign.shiftCode,
+                  jobdeskCode: assign.jobdeskCode,
+                  agent: assign.agent,
+                  location: assign.location,
+                  publicationStatus: assign.publicationStatus
+                },
+                afterData: null,
+                changedByUserId: currentUser?.id || 'sys',
+                changedByName: currentUser?.name || 'Approver',
+                changedAt: nowStr,
+                timestamp: histBase + rollbackHistories.length
+              });
+              return;
+            }
+
             const prevShift =
               matchedHist?.beforeData?.shiftCode ||
               (req.currentShift && req.currentShift !== '-' ? req.currentShift : assign.shiftCode);
@@ -2897,53 +3136,137 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 : matchedHist?.beforeData?.location || req.currentLocation || assign.location
             ) as ScheduleAssignment['location'];
 
-            updateSchedule(assign.id, {
+            const restored: ScheduleAssignment = {
+              ...assign,
               shiftCode: prevShift,
               jobdeskCode: prevJob,
               agent: prevAgent,
               location: prevLoc,
-              note: stripAutoNote(assign.note, ['[Request Shift]', '[Jobdesk Change]'])
+              note: stripAutoNote(assign.note, ['[Request Shift]', '[Jobdesk Change]']),
+              updatedAt: nowStr,
+              updatedBy: currentUser?.name
+            };
+            restoredRecords.push(restored);
+            nextSchedules.push(restored);
+            rollbackHistories.push({
+              id: `hist_unreq_${histBase}_${rollbackHistories.length}`,
+              assignmentId: assign.id,
+              employeeId: assign.employeeId,
+              employeeName: assign.employeeName,
+              workDate: assign.date,
+              action: 'UPDATE',
+              beforeData: {
+                shiftCode: assign.shiftCode,
+                jobdeskCode: assign.jobdeskCode,
+                agent: assign.agent,
+                location: assign.location,
+                publicationStatus: assign.publicationStatus
+              },
+              afterData: {
+                shiftCode: restored.shiftCode,
+                jobdeskCode: restored.jobdeskCode,
+                agent: restored.agent,
+                location: restored.location,
+                publicationStatus: restored.publicationStatus
+              },
+              changedByUserId: currentUser?.id || 'sys',
+              changedByName: currentUser?.name || 'Approver',
+              changedAt: nowStr,
+              timestamp: histBase + rollbackHistories.length
             });
+            return;
           }
+          nextSchedules.push(assign);
+        });
+
+        setSchedules(nextSchedules);
+        restoredRecords.forEach((item) => persistScheduleToBackend(item));
+        deletedIds.forEach((id) => {
+          apiClient.delete(`/schedules/${id}`).catch((e) => console.warn('Failed to delete shift request schedule on rollback', e));
+        });
+        if (rollbackHistories.length > 0) {
+          setScheduleHistories((prev) => [...rollbackHistories, ...prev].slice(0, 1000));
+          apiClient.isBackendAvailable().then((isUp) => {
+            if (isUp) {
+              apiClient.post('/schedule-histories', { items: rollbackHistories }).catch((e) => console.warn('Failed to persist rollback shift request histories', e));
+            }
+          });
         }
       }
 
       setRequests((prev) =>
         prev.map((r) =>
           r.id === requestId
-            ? { ...r, status: 'Pending Approval', reviewedBy: undefined, reviewedAt: undefined, rejectionReason: undefined }
+            ? {
+                ...r,
+                status: 'Pending Approval',
+                reviewedBy: undefined,
+                reviewedAt: undefined,
+                rejectionReason: undefined,
+                needReviewReason: cleanReason || undefined
+              }
             : r
         )
       );
 
       apiClient.isBackendAvailable().then((isUp) => {
         if (isUp) {
-          apiClient.put(`/requests/${requestId}/status`, { status: 'Pending Approval' })
+          apiClient.put(`/requests/${requestId}/status`, {
+            status: 'Pending Approval',
+            needReviewReason: cleanReason || undefined
+          })
             .catch((e) => console.warn('Failed to revert request status on backend', e));
         }
       });
 
+      const reqDateLabel =
+        req.endDate && req.endDate !== req.workDate
+          ? `${req.workDate} s/d ${req.endDate}`
+          : req.workDate;
+
       addActivityLog(
         'CANCEL_APPROVE_REQUEST',
         'request',
-        `Membatalkan approve (Need Review) ${req.requestType} #${req.id} untuk ${req.requesterName} (${req.workDate}), status kembali Pending Approval`,
+        `Membatalkan approve (Need Review) ${req.requestType} #${req.id} untuk ${req.requesterName} (${reqDateLabel}), status kembali Pending Approval${cleanReason ? ` — Alasan: ${cleanReason}` : ''}`,
         requestId
       );
 
+      pushNotification(
+        'Permintaan Perlu Review Ulang (Need Review)',
+        `Persetujuan ${req.requestType} tanggal ${reqDateLabel} dibatalkan dan dikembalikan ke Need Review.${cleanReason ? ` Alasan: ${cleanReason}` : ''}`,
+        'system',
+        'Employee',
+        req.requesterEmployeeId,
+        '/requests'
+      );
+
+      if (req.replacementEmployeeId) {
+        pushNotification(
+          'Tukar Shift Perlu Review Ulang (Need Review)',
+          `Persetujuan tukar shift bersama ${req.requesterName} tanggal ${reqDateLabel} dikembalikan ke Need Review.${cleanReason ? ` Alasan: ${cleanReason}` : ''}`,
+          'system',
+          'Employee',
+          req.replacementEmployeeId,
+          '/requests'
+        );
+      }
+
       return { success: true, message: 'Approve dibatalkan. Status dikembalikan ke Pending Approval (Need Review).' };
     },
-    [requests, schedules, scheduleHistories, shifts, findEmployeeByIdentity, matchesEmployeeSchedule, getNowWITAString, currentUser, updateSchedule, deleteSchedule, persistScheduleToBackend, addActivityLog]
+    [requests, schedules, scheduleHistories, shifts, findEmployeeByIdentity, matchesEmployeeSchedule, getNowWITAString, currentUser, updateSchedule, deleteSchedule, persistScheduleToBackend, addActivityLog, pushNotification]
   );
 
   const rejectRequest = useCallback(
     (requestId: string, rejectionReason: string) => {
+      const cleanReason = (rejectionReason || '').trim();
       setRequests((prev) =>
         prev.map((r) =>
           r.id === requestId
             ? {
                 ...r,
                 status: 'Rejected',
-                rejectionReason,
+                rejectionReason: cleanReason,
+                needReviewReason: undefined,
                 reviewedBy: currentUser?.name,
                 reviewedAt: getNowWITAString()
               }
@@ -2953,7 +3276,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       apiClient.isBackendAvailable().then((isUp) => {
         if (isUp) {
-          apiClient.put(`/requests/${requestId}/status`, { status: 'Rejected' })
+          apiClient.put(`/requests/${requestId}/status`, {
+            status: 'Rejected',
+            rejectionReason: cleanReason
+          })
             .catch((e) => console.warn('Failed to reject request on backend', e));
         }
       });
@@ -2962,27 +3288,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       addActivityLog(
         'REJECT_REQUEST',
         'request',
-        `Menolak request #${requestId}: ${rejectionReason}`,
+        `Menolak request #${requestId}: ${cleanReason}`,
         requestId
       );
 
       if (target) {
+        const rejectDateLabel =
+          target.endDate && target.endDate !== target.workDate
+            ? `${target.workDate} s/d ${target.endDate}`
+            : target.workDate;
         pushNotification(
           'Permintaan Ditolak',
-          `Pengajuan ${target.requestType} tanggal ${target.workDate} ditolak. Alasan: ${rejectionReason}`,
+          `Pengajuan ${target.requestType} tanggal ${rejectDateLabel} ditolak. Alasan: ${cleanReason}`,
           'system',
           'Employee',
           target.requesterEmployeeId,
-          '/management/requests'
+          '/requests'
         );
         if (target.replacementEmployeeId) {
           pushNotification(
             'Tukar Shift Ditolak',
-            `Pengajuan tukar shift bersama ${target.requesterName} tanggal ${target.workDate} ditolak. Alasan: ${rejectionReason}`,
+            `Pengajuan tukar shift bersama ${target.requesterName} tanggal ${target.workDate} ditolak. Alasan: ${cleanReason}`,
             'system',
             'Employee',
             target.replacementEmployeeId,
-            '/management/requests'
+            '/requests'
           );
         }
       }
@@ -3074,7 +3404,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLeaves((prev) =>
         prev.map((l) =>
           l.id === leaveId
-            ? { ...l, status: 'Approved', reviewedBy: currentUser?.name, reviewedAt: nowStr }
+            ? {
+                ...l,
+                status: 'Approved',
+                rejectionReason: undefined,
+                needReviewReason: undefined,
+                reviewedBy: currentUser?.name,
+                reviewedAt: nowStr
+              }
             : l
         )
       );
@@ -3238,12 +3575,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Cancel Approve (Need Review): revert Approved leave back to Pending & rollback leave roster changes
   const cancelApproveLeave = useCallback(
-    (leaveId: string) => {
+    (leaveId: string, needReviewReason?: string) => {
       const target = leaves.find((l) => l.id === leaveId);
       if (!target) return { success: false, message: 'Pengajuan cuti/izin tidak ditemukan.' };
       if (target.status !== 'Approved') {
         return { success: false, message: 'Hanya pengajuan berstatus Approved yang dapat dikembalikan ke Need Review.' };
       }
+      const cleanReason = (needReviewReason || '').trim();
 
       const nowStr = getNowWITAString();
       const histBase = Date.now();
@@ -3361,13 +3699,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       setLeaves((prev) =>
         prev.map((l) =>
-          l.id === leaveId ? { ...l, status: 'Pending', reviewedBy: undefined, reviewedAt: undefined } : l
+          l.id === leaveId
+            ? {
+                ...l,
+                status: 'Pending',
+                reviewedBy: undefined,
+                reviewedAt: undefined,
+                rejectionReason: undefined,
+                needReviewReason: cleanReason || undefined
+              }
+            : l
         )
       );
 
       apiClient.isBackendAvailable().then((isUp) => {
         if (isUp) {
-          apiClient.put(`/leaves/${leaveId}/status`, { status: 'Pending' })
+          apiClient.put(`/leaves/${leaveId}/status`, {
+            status: 'Pending',
+            needReviewReason: cleanReason || undefined
+          })
             .catch((e) => console.warn('Failed to revert leave status on backend', e));
         }
       });
@@ -3375,17 +3725,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       addActivityLog(
         'CANCEL_APPROVE_LEAVE',
         'leave',
-        `Membatalkan approve (Need Review) ${target.type} untuk ${target.employeeName} (${target.startDate} s.d ${target.endDate}), status kembali Pending`,
+        `Membatalkan approve (Need Review) ${target.type} untuk ${target.employeeName} (${target.startDate} s.d ${target.endDate}), status kembali Pending${cleanReason ? ` — Alasan: ${cleanReason}` : ''}`,
         leaveId
+      );
+
+      pushNotification(
+        'Pengajuan Cuti / Izin Perlu Review Ulang',
+        `Persetujuan ${target.type} (${target.startDate} s.d ${target.endDate}) dibatalkan dan dikembalikan ke Need Review.${cleanReason ? ` Alasan: ${cleanReason}` : ''}`,
+        'leave_status',
+        'Employee',
+        target.employeeId,
+        '/requests'
       );
 
       return { success: true, message: 'Approve cuti/izin dibatalkan. Status dikembalikan ke Pending (Need Review).' };
     },
-    [leaves, schedules, scheduleHistories, findEmployeeByIdentity, matchesEmployeeSchedule, getNowWITAString, currentUser, persistScheduleToBackend, addActivityLog]
+    [leaves, schedules, scheduleHistories, findEmployeeByIdentity, matchesEmployeeSchedule, getNowWITAString, currentUser, persistScheduleToBackend, addActivityLog, pushNotification]
   );
 
   const rejectLeave = useCallback(
-    (leaveId: string) => {
+    (leaveId: string, rejectionReason?: string) => {
+      const cleanReason = (rejectionReason || '').trim();
       const target = leaves.find((l) => l.id === leaveId);
       if (target) {
         // Rollback any automated leave assignments created for this leave
@@ -3405,19 +3765,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLeaves((prev) =>
         prev.map((l) =>
           l.id === leaveId
-            ? { ...l, status: 'Rejected', reviewedBy: currentUser?.name, reviewedAt: getNowWITAString() }
+            ? {
+                ...l,
+                status: 'Rejected',
+                rejectionReason: cleanReason || undefined,
+                needReviewReason: undefined,
+                reviewedBy: currentUser?.name,
+                reviewedAt: getNowWITAString()
+              }
             : l
         )
       );
       apiClient.isBackendAvailable().then((isUp) => {
         if (isUp) {
-          apiClient.put(`/leaves/${leaveId}/status`, { status: 'Rejected' })
+          apiClient.put(`/leaves/${leaveId}/status`, {
+            status: 'Rejected',
+            rejectionReason: cleanReason || undefined
+          })
             .catch((e) => console.warn('Failed to reject leave on backend', e));
         }
       });
-      addActivityLog('REJECT_LEAVE', 'leave', `Menolak cuti #${leaveId}`, leaveId);
+      addActivityLog(
+        'REJECT_LEAVE',
+        'leave',
+        `Menolak ${target?.type || 'cuti'} #${leaveId}${cleanReason ? `: ${cleanReason}` : ''}`,
+        leaveId
+      );
+      if (target) {
+        pushNotification(
+          'Pengajuan Cuti / Izin Ditolak',
+          `${target.type} Anda (${target.startDate} s.d ${target.endDate}) ditolak.${cleanReason ? ` Alasan: ${cleanReason}` : ''}`,
+          'leave_status',
+          'Employee',
+          target.employeeId,
+          '/requests'
+        );
+      }
     },
-    [leaves, employees, currentUser, getNowWITAString, addActivityLog]
+    [leaves, employees, currentUser, getNowWITAString, addActivityLog, pushNotification]
   );
 
   const cancelLeave = useCallback(

@@ -741,6 +741,7 @@ def get_requests(db: Session = Depends(get_db)):
             "replacementEmployeeId": r.replacement_employee_id,
             "replacementName": r.replacement_name,
             "workDate": r.work_date,
+            "endDate": r.end_date,
             "swapDate": r.swap_date,
             "currentShift": r.current_shift,
             "replacementCurrentShift": r.replacement_current_shift,
@@ -750,6 +751,8 @@ def get_requests(db: Session = Depends(get_db)):
             "requestedJobdesk": r.requested_jobdesk,
             "reason": r.reason,
             "status": r.status,
+            "rejectionReason": r.rejection_reason,
+            "needReviewReason": r.need_review_reason,
             "createdAt": r.created_at.isoformat() if r.created_at else None
         }
         for r in items
@@ -785,6 +788,8 @@ def create_request(
     current_user: UserModel = Depends(get_current_user),
 ):
     data = {k: v for k, v in req.dict().items() if v is not None}
+    if data.get("end_date") and data.get("work_date") and str(data["end_date"]) < str(data["work_date"]):
+        raise HTTPException(status_code=400, detail="End Date tidak boleh lebih awal dari Start Date.")
     is_manager = current_user.role in ("Admin", "SPV", "Administrator")
     if not is_manager:
         linked = _resolve_linked_employee(db, current_user)
@@ -839,6 +844,8 @@ def update_request_status(
     if not r:
         raise HTTPException(status_code=404, detail="Request tidak ditemukan.")
     next_status = ((payload or {}).get("status") if isinstance(payload, dict) else None) or status
+    rej_reason = (payload.get("rejectionReason") or "").strip() or None if isinstance(payload, dict) else None
+    nr_reason = (payload.get("needReviewReason") or "").strip() or None if isinstance(payload, dict) else None
     is_manager = current_user.role in ("Admin", "SPV", "Administrator")
     if not is_manager:
         if r.status == "Approved":
@@ -850,7 +857,17 @@ def update_request_status(
         allowed_owner_statuses = ("Cancelled", "Pending Approval", "Rejected") if r.status == "Pending Replacement" else ("Cancelled",)
         if not is_owner or next_status not in allowed_owner_statuses:
             raise HTTPException(status_code=403, detail="Hanya Admin atau SPV yang dapat menyetujui/mengubah status request.")
+    prev_status = r.status
     r.status = next_status or r.status
+    if r.status == "Rejected":
+        r.rejection_reason = rej_reason
+        r.need_review_reason = None
+    elif r.status in ("Pending Approval", "Pending") and (nr_reason is not None or prev_status == "Approved"):
+        r.need_review_reason = nr_reason
+        r.rejection_reason = None
+    elif r.status == "Approved":
+        r.rejection_reason = None
+        r.need_review_reason = None
     db.commit()
     return {"success": True}
 
@@ -886,6 +903,8 @@ def get_leaves(db: Session = Depends(get_db)):
             "endDate": l.end_date,
             "reason": l.reason,
             "status": l.status,
+            "rejectionReason": l.rejection_reason,
+            "needReviewReason": l.need_review_reason,
             "createdAt": l.created_at.isoformat() if l.created_at else None
         }
         for l in items
@@ -898,6 +917,8 @@ def create_leave(
     current_user: UserModel = Depends(get_current_user),
 ):
     data = {k: v for k, v in req.dict().items() if v is not None}
+    if data.get("end_date") and data.get("start_date") and str(data["end_date"]) < str(data["start_date"]):
+        raise HTTPException(status_code=400, detail="End Date tidak boleh lebih awal dari Start Date.")
     is_manager = current_user.role in ("Admin", "SPV", "Administrator")
     if not is_manager:
         linked = _resolve_linked_employee(db, current_user)
@@ -927,11 +948,23 @@ def update_leave_status(
     if not l:
         raise HTTPException(status_code=404, detail="Leave tidak ditemukan.")
     next_status = ((payload or {}).get("status") if isinstance(payload, dict) else None) or status
+    rej_reason = (payload.get("rejectionReason") or "").strip() or None if isinstance(payload, dict) else None
+    nr_reason = (payload.get("needReviewReason") or "").strip() or None if isinstance(payload, dict) else None
     is_manager = current_user.role in ("Admin", "SPV", "Administrator")
     if not is_manager:
         if l.status == "Approved" or not _user_matches_employee(db, current_user, l.employee_id, l.employee_name) or next_status != "Cancelled":
             raise HTTPException(status_code=403, detail="Hanya Admin atau SPV yang dapat menyetujui/menolak cuti.")
+    prev_status = l.status
     l.status = next_status or l.status
+    if l.status == "Rejected":
+        l.rejection_reason = rej_reason
+        l.need_review_reason = None
+    elif l.status == "Pending" and (nr_reason is not None or prev_status == "Approved"):
+        l.need_review_reason = nr_reason
+        l.rejection_reason = None
+    elif l.status == "Approved":
+        l.rejection_reason = None
+        l.need_review_reason = None
     db.commit()
     return {"success": True}
 
@@ -1244,6 +1277,7 @@ def pull_all_data(request: Request, db: Session = Depends(get_db)):
             "replacementEmployeeId": r.replacement_employee_id,
             "replacementName": r.replacement_name,
             "workDate": r.work_date,
+            "endDate": r.end_date,
             "swapDate": r.swap_date,
             "currentShift": r.current_shift,
             "replacementCurrentShift": r.replacement_current_shift,
@@ -1253,6 +1287,8 @@ def pull_all_data(request: Request, db: Session = Depends(get_db)):
             "requestedJobdesk": r.requested_jobdesk,
             "reason": r.reason,
             "status": r.status,
+            "rejectionReason": r.rejection_reason,
+            "needReviewReason": r.need_review_reason,
             "replacementConsentStatus": "Accepted" if r.request_type == "Shift Exchange" else "None",
             "createdAt": r.created_at.isoformat() if r.created_at else None
         }
@@ -1268,6 +1304,8 @@ def pull_all_data(request: Request, db: Session = Depends(get_db)):
             "endDate": l.end_date,
             "reason": l.reason,
             "status": l.status,
+            "rejectionReason": l.rejection_reason,
+            "needReviewReason": l.need_review_reason,
             "createdAt": l.created_at.isoformat() if l.created_at else None
         }
         for l in db.query(LeaveModel).order_by(LeaveModel.created_at.desc()).all()
