@@ -729,6 +729,37 @@ def delete_schedule_histories_endpoint(
 # ==========================================
 # ROSTER REQUESTS
 # ==========================================
+def _parse_days_of_week(raw: Optional[str]) -> Optional[list[int]]:
+    if not raw:
+        return None
+    out: list[int] = []
+    for part in str(raw).split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            d = int(part)
+        except ValueError:
+            continue
+        if 0 <= d <= 6 and d not in out:
+            out.append(d)
+    return out if 0 < len(out) < 7 else None
+
+
+def _serialize_days_of_week(days: Optional[list[int]]) -> Optional[str]:
+    if not days:
+        return None
+    out: list[int] = []
+    for d in days:
+        try:
+            di = int(d)
+        except (TypeError, ValueError):
+            continue
+        if 0 <= di <= 6 and di not in out:
+            out.append(di)
+    return ",".join(str(d) for d in out) if 0 < len(out) < 7 else None
+
+
 @router.get("/requests")
 def get_requests(db: Session = Depends(get_db)):
     items = db.query(RosterRequestModel).order_by(RosterRequestModel.created_at.desc()).all()
@@ -742,6 +773,7 @@ def get_requests(db: Session = Depends(get_db)):
             "replacementName": r.replacement_name,
             "workDate": r.work_date,
             "endDate": r.end_date,
+            "daysOfWeek": _parse_days_of_week(r.days_of_week),
             "swapDate": r.swap_date,
             "currentShift": r.current_shift,
             "replacementCurrentShift": r.replacement_current_shift,
@@ -788,6 +820,8 @@ def create_request(
     current_user: UserModel = Depends(get_current_user),
 ):
     data = {k: v for k, v in req.dict().items() if v is not None}
+    if "days_of_week" in data:
+        data["days_of_week"] = _serialize_days_of_week(data.get("days_of_week"))
     if data.get("end_date") and data.get("work_date") and str(data["end_date"]) < str(data["work_date"]):
         raise HTTPException(status_code=400, detail="End Date tidak boleh lebih awal dari Start Date.")
     is_manager = current_user.role in ("Admin", "SPV", "Administrator")
@@ -1278,6 +1312,7 @@ def pull_all_data(request: Request, db: Session = Depends(get_db)):
             "replacementName": r.replacement_name,
             "workDate": r.work_date,
             "endDate": r.end_date,
+            "daysOfWeek": _parse_days_of_week(r.days_of_week),
             "swapDate": r.swap_date,
             "currentShift": r.current_shift,
             "replacementCurrentShift": r.replacement_current_shift,
@@ -1702,10 +1737,11 @@ def get_public_live_workspace(db: Session = Depends(get_db)):
     wita_now = datetime.utcnow() + timedelta(hours=8)
     today_iso = wita_now.strftime("%Y-%m-%d")
     yesterday_iso = (wita_now - timedelta(days=1)).strftime("%Y-%m-%d")
+    tomorrow_iso = (wita_now + timedelta(days=1)).strftime("%Y-%m-%d")
 
     all_day_schedules = (
         db.query(ScheduleModel)
-        .filter(ScheduleModel.date.in_([yesterday_iso, today_iso]))
+        .filter(ScheduleModel.date.in_([yesterday_iso, today_iso, tomorrow_iso]))
         .all()
     )
     published_schedules = [s for s in all_day_schedules if s.publication_status == "Published"]

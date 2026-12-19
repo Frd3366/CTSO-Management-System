@@ -42,16 +42,16 @@ function playNotificationSound(): void {
     }
     const now = ctx.currentTime;
     const notes = [
-      { freq: 880, start: 0, dur: 0.16 },
-      { freq: 1174.66, start: 0.14, dur: 0.21 },
+      { freq: 880, start: 0, dur: 0.18 },
+      { freq: 1174.66, start: 0.14, dur: 0.26 },
     ];
     notes.forEach(({ freq, start, dur }) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'sine';
+      osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, now + start);
       gain.gain.setValueAtTime(0.001, now + start);
-      gain.gain.exponentialRampToValueAtTime(0.18, now + start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.9, now + start + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);

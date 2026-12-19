@@ -81,16 +81,37 @@ export const formatMonthYearIndo = (date: Date): string => {
   return `${MONTH_NAMES_INDO[date.getMonth()]} ${date.getFullYear()}`;
 };
 
-export const expandDateRangeIso = (startIso: string, endIso?: string, maxDays = 62): string[] => {
+export const expandDateRangeIso = (
+  startIso: string,
+  endIso?: string,
+  maxDays = 62,
+  daysOfWeek?: number[]
+): string[] => {
   if (!startIso) return [];
-  if (!endIso || endIso <= startIso) return [startIso];
+  const hasDayFilter = Array.isArray(daysOfWeek) && daysOfWeek.length > 0;
+  if (!endIso || endIso <= startIso) {
+    if (!hasDayFilter) return [startIso];
+    return daysOfWeek.includes(parseLocalDate(startIso).getDay()) ? [startIso] : [];
+  }
   const out: string[] = [];
   const curr = parseLocalDate(startIso);
   const end = parseLocalDate(endIso);
   while (curr <= end && out.length < maxDays) {
-    out.push(formatLocalDateIso(curr));
+    if (!hasDayFilter || daysOfWeek.includes(curr.getDay())) {
+      out.push(formatLocalDateIso(curr));
+    }
     curr.setDate(curr.getDate() + 1);
   }
-  return out.length > 0 ? out : [startIso];
+  return hasDayFilter ? out : out.length > 0 ? out : [startIso];
+};
+
+const MONDAY_FIRST_DAYS = [1, 2, 3, 4, 5, 6, 0];
+
+export const formatDaysOfWeekIndo = (days?: number[]): string => {
+  if (!days || days.length === 0 || days.length >= 7) return '';
+  const unique = new Set(days);
+  return MONDAY_FIRST_DAYS.filter((d) => unique.has(d))
+    .map((d) => DAY_NAMES_SHORT_INDO[d])
+    .join(', ');
 };
 

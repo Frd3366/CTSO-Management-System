@@ -104,6 +104,7 @@ class RosterRequestModel(Base):
     replacement_name = Column(String, nullable=True)
     work_date = Column(String, nullable=False)
     end_date = Column(String, nullable=True)  # Optional inclusive end date for multi-day Request Shift / Jobdesk Change
+    days_of_week = Column(String, nullable=True)  # Optional comma-separated JS weekday ints (0=Sun..6=Sat)
     swap_date = Column(String, nullable=True)  # Optional 2nd date for cross-day Shift Exchange
     current_shift = Column(String, nullable=True)
     replacement_current_shift = Column(String, nullable=True)

@@ -10,6 +10,7 @@ export interface OfficeAvatarData {
   role: string;
   shiftCode: string;
   shiftColor?: string;
+  startTime?: string;
   jobdeskCode: string;
   jobdeskColor?: string;
   location: 'Badung' | 'Denpasar';
@@ -29,6 +30,9 @@ interface PixelOfficeStageProps {
   resetCounter: number;
   mainRoster: OfficeAvatarData[];
   studioRoster: OfficeAvatarData[];
+  waitingRoster?: OfficeAvatarData[];
+  waitingIsTomorrow?: boolean;
+  offDayRoster?: OfficeAvatarData[];
   selectedJobdesk: string | null;
   tvStats: OfficeTVStats;
 }
@@ -956,10 +960,110 @@ function renderWoodStudioPixel(
   }
 }
 
+function hashSeed(str: string): number {
+  let h = 0;
+  for (let i = 0; i < str.length; i += 1) {
+    h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  }
+  return h;
+}
+
+const StaticPixelAvatar: React.FC<{ gender?: 'male' | 'female'; seed: string }> = ({
+  gender = 'male',
+  seed,
+}) => {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const h = hashSeed(seed || 'ctso');
+    const skin = SKIN_TONES[h % SKIN_TONES.length];
+    const hair = HAIR_TONES[(h >>> 3) % HAIR_TONES.length];
+    const tieColor = TIE_TONES[(h >>> 6) % TIE_TONES.length];
+    const glasses = ((h >>> 9) % 3) === 0;
+
+    // Centered idle front-facing character matching drawPixelAgent
+    const x = 12;
+    const y = 21;
+
+    // Ground shadow
+    px(ctx, x - 7, y + 4, 14, 3, 'rgba(20, 15, 10, 0.22)');
+    // Standing legs & shoes
+    px(ctx, x - 5, y + 1, 4, 4, '#20242e');
+    px(ctx, x + 1, y + 1, 4, 4, '#20242e');
+    px(ctx, x - 5, y + 4, 4, 2, '#0f1116');
+    px(ctx, x + 1, y + 4, 4, 2, '#0f1116');
+    // Dark blazer torso
+    px(ctx, x - 6, y - 7, 12, 9, '#181b22');
+    px(ctx, x - 5, y - 6, 10, 7, '#222631');
+    // Front shirt, male tie, yellow CTSO chest badge
+    px(ctx, x - 2, y - 7, 4, 5, '#f8fafc');
+    if (gender === 'male') {
+      px(ctx, x - 1, y - 6, 2, 4, tieColor);
+    }
+    px(ctx, x + 3, y - 5, 2, 2, '#FFD416');
+    // Arms resting at sides
+    px(ctx, x - 8, y - 6, 2, 6, '#181b22');
+    px(ctx, x - 8, y - 1, 2, 2, skin);
+    px(ctx, x + 6, y - 6, 2, 6, '#181b22');
+    px(ctx, x + 6, y - 1, 2, 2, skin);
+    // Outlined head
+    const hx = x - 6;
+    const hy = y - 18;
+    px(ctx, hx - 1, hy, 14, 10, '#2a1c15');
+    px(ctx, hx, hy - 1, 12, 12, '#2a1c15');
+    px(ctx, hx, hy, 12, 10, skin);
+    // Hair
+    px(ctx, hx, hy, 12, 3, hair);
+    px(ctx, hx, hy + 3, 2, gender === 'female' ? 7 : 3, hair);
+    px(ctx, hx + 10, hy + 3, 2, gender === 'female' ? 7 : 3, hair);
+    px(ctx, hx + 2, hy + 1, 6, 1, 'rgba(255,255,255,0.18)');
+    // Female rosy cheeks
+    if (gender === 'female') {
+      px(ctx, hx + 1, hy + 7, 2, 1, '#f472b6');
+      px(ctx, hx + 9, hy + 7, 2, 1, '#f472b6');
+    }
+    // Eyes
+    px(ctx, hx + 2, hy + 5, 3, 2, '#ffffff');
+    px(ctx, hx + 7, hy + 5, 3, 2, '#ffffff');
+    px(ctx, hx + 3, hy + 5, 2, 2, '#1e1b18');
+    px(ctx, hx + 7, hy + 5, 2, 2, '#1e1b18');
+    px(ctx, hx + 3, hy + 5, 1, 1, '#ffffff');
+    px(ctx, hx + 7, hy + 5, 1, 1, '#ffffff');
+    // Optional glasses
+    if (glasses) {
+      px(ctx, hx + 2, hy + 4, 3, 1, '#1e293b');
+      px(ctx, hx + 7, hy + 4, 3, 1, '#1e293b');
+      px(ctx, hx + 5, hy + 5, 2, 1, '#1e293b');
+    }
+    // Smile
+    px(ctx, hx + 5, hy + 8, 2, 1, '#a85548');
+  }, [gender, seed]);
+
+  return (
+    <canvas
+      ref={ref}
+      width={24}
+      height={28}
+      style={{ imageRendering: 'pixelated' }}
+      className="w-9 h-[42px] shrink-0"
+      aria-hidden="true"
+    />
+  );
+};
+
 export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
   resetCounter,
   mainRoster,
   studioRoster,
+  waitingRoster = [],
+  waitingIsTomorrow = false,
+  offDayRoster = [],
   selectedJobdesk,
   tvStats,
 }) => {
@@ -1642,6 +1746,107 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
           )}
         </article>
       </div>
+
+      {/* Static Pixel Frame 1: Waiting Next Shift */}
+      <section className="rounded-xl sm:rounded-2xl bg-[#eae3d2] dark:bg-[#1e1d1a] border border-slate-200 dark:border-neutral-800 shadow-clean-lg p-3.5 sm:p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-[#FFD416] text-[#202020] shadow-gx whitespace-nowrap">
+              Waiting Next Shift
+            </span>
+            {waitingIsTomorrow && waitingRoster.length > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#202020]/10 dark:bg-white/10 text-[#5E4C00] dark:text-[#FFD416]">
+                Besok
+              </span>
+            )}
+          </div>
+          <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white border border-white/15 shrink-0">
+            {waitingRoster.length} Staff
+          </span>
+        </div>
+
+        {waitingRoster.length === 0 ? (
+          <div className="flex-1 flex items-center justify-center py-6 text-xs font-semibold text-[#647084] dark:text-neutral-400">
+            Semua shift hari ini sudah berjalan
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-4 xl:grid-cols-5 gap-2.5">
+            {waitingRoster.map((staff) => {
+              const displayName = (staff.nickname || staff.name).trim().split(/\s+/)[0];
+              return (
+                <div
+                  key={`wait-${staff.id}`}
+                  title={`${staff.fullName || staff.name} — ${staff.shiftCode}${staff.startTime ? ` (${staff.startTime} WITA)` : ''} • ${staff.location}`}
+                  className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white/70 dark:bg-neutral-900/60 border border-[#d6ccb4] dark:border-neutral-700/70"
+                >
+                  <StaticPixelAvatar gender={staff.gender} seed={staff.fullName || staff.name} />
+                  <span className="w-full text-center text-[10.5px] font-extrabold text-[#202020] dark:text-white truncate leading-tight">
+                    {displayName}
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#18181b]/90 text-white border border-white/15 whitespace-nowrap max-w-full">
+                    <span
+                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: staff.shiftColor || '#FFD416' }}
+                    />
+                    <span className="truncate">
+                      {staff.shiftCode}
+                      {staff.startTime ? ` • ${staff.startTime}` : ''}
+                    </span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Static Pixel Frame 2: Off Day (Libur, Cuti, Sakit, Ijin) */}
+      <section className="rounded-xl sm:rounded-2xl bg-[#eae3d2] dark:bg-[#1e1d1a] border border-slate-200 dark:border-neutral-800 shadow-clean-lg p-3.5 sm:p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+            <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-[#202020] text-[#FFD416] border border-[#FFD416]/40 shadow-clean-md whitespace-nowrap">
+              Off Day
+            </span>
+            <span className="text-[10.5px] font-semibold text-[#647084] dark:text-neutral-400 whitespace-nowrap">
+              Libur • Cuti • Sakit • Ijin
+            </span>
+          </div>
+          <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white border border-white/15 shrink-0">
+            {offDayRoster.length} Staff
+          </span>
+        </div>
+
+        {offDayRoster.length === 0 ? (
+          <div className="flex-1 flex items-center justify-center py-6 text-xs font-semibold text-[#647084] dark:text-neutral-400">
+            Tidak ada staff off / libur hari ini
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-4 xl:grid-cols-5 gap-2.5">
+            {offDayRoster.map((staff) => {
+              const displayName = (staff.nickname || staff.name).trim().split(/\s+/)[0];
+              return (
+                <div
+                  key={`off-${staff.id}`}
+                  title={`${staff.fullName || staff.name} — ${staff.shiftCode} • ${staff.location}`}
+                  className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white/70 dark:bg-neutral-900/60 border border-[#d6ccb4] dark:border-neutral-700/70"
+                >
+                  <StaticPixelAvatar gender={staff.gender} seed={staff.fullName || staff.name} />
+                  <span className="w-full text-center text-[10.5px] font-extrabold text-[#202020] dark:text-white truncate leading-tight">
+                    {displayName}
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#18181b]/90 text-white border border-white/15 whitespace-nowrap max-w-full">
+                    <span
+                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: staff.shiftColor || '#64748b' }}
+                    />
+                    <span className="truncate">{staff.shiftCode}</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Gen-Z Relatable CTSO Team & Division Motivation Strip (Seamless, fixed 2-line height on desktop) */}
       <div className="lg:col-span-2 w-full border-t border-slate-200/80 dark:border-neutral-800/90 mt-1 sm:mt-2 pt-4 sm:pt-6 pb-2 px-0.5 sm:px-1">

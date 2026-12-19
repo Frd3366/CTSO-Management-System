@@ -23,6 +23,11 @@ function getWitaClockParts(nowMs: number) {
   const yMm = String(yesterdayDate.getUTCMonth() + 1).padStart(2, '0');
   const yDd = String(yesterdayDate.getUTCDate()).padStart(2, '0');
 
+  const tomorrowDate = new Date(nowMs + 8 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000);
+  const tYyyy = tomorrowDate.getUTCFullYear();
+  const tMm = String(tomorrowDate.getUTCMonth() + 1).padStart(2, '0');
+  const tDd = String(tomorrowDate.getUTCDate()).padStart(2, '0');
+
   const displayDate = new Date(yyyy, Number(mm) - 1, Number(dd)).toLocaleDateString('id-ID', {
     weekday: 'short',
     day: '2-digit',
@@ -33,10 +38,46 @@ function getWitaClockParts(nowMs: number) {
   return {
     todayIso: `${yyyy}-${mm}-${dd}`,
     yesterdayIso: `${yYyyy}-${yMm}-${yDd}`,
+    tomorrowIso: `${tYyyy}-${tMm}-${tDd}`,
     dateLabel: displayDate,
     timeLabel: `${hh}:${min}:${sec} WITA`,
     nowMinutes: wita.getUTCHours() * 60 + wita.getUTCMinutes(),
   };
+}
+
+function isOffOrAbsenceShift(shiftCode?: string, shift?: ShiftMasterItem): boolean {
+  if (shift?.isOff) return true;
+  const code = (shiftCode || '').trim().toLowerCase();
+  if (!code) return true;
+  return (
+    code === 'off' ||
+    code === 'day off' ||
+    code === 'libur' ||
+    code === 'cuti' ||
+    code === 'leave' ||
+    code === 'sakit' ||
+    code === 'sick' ||
+    code === 'ijin' ||
+    code === 'izin' ||
+    code === 'permit'
+  );
+}
+
+function getOffCategoryOrder(shiftCode?: string): number {
+  const code = (shiftCode || '').trim().toLowerCase();
+  if (code === 'off' || code === 'day off' || code === 'libur') return 0;
+  if (code.includes('cuti') || code.includes('leave')) return 1;
+  if (code.includes('sakit') || code.includes('sick')) return 2;
+  if (code.includes('ijin') || code.includes('izin') || code.includes('permit')) return 3;
+  return 4;
+}
+
+function getOffShiftFallbackColor(shiftCode?: string): string {
+  const code = (shiftCode || '').trim().toLowerCase();
+  if (code.includes('sakit') || code.includes('sick')) return '#ef4444';
+  if (code.includes('cuti') || code.includes('leave')) return '#8b5cf6';
+  if (code.includes('ijin') || code.includes('izin') || code.includes('permit')) return '#f59e0b';
+  return '#64748b';
 }
 
 function parseMinutes(hhmm?: string): number | null {
@@ -157,7 +198,7 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
   const wita = useMemo(() => getWitaClockParts(nowMs), [nowMs]);
 
   // Integrate avatars directly with CMS schedules matching the REAL current WITA hour!
-  const { mainRoster, studioRoster, tvStats } = useMemo(() => {
+  const { mainRoster, studioRoster, waitingRoster, waitingIsTomorrow, offDayRoster, tvStats } = useMemo(() => {
     const shiftByCode = new Map(effectiveShifts.map((s) => [s.code.toUpperCase(), s]));
     const jobdeskColorMap = new Map(effectiveJobdesks.map((j) => [j.code, j.color]));
     const findEmp = (a: { employeeId?: string; employeeCode?: string; employeeName?: string }) =>
@@ -168,104 +209,116 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
           (a.employeeName && e.name.trim().toLowerCase() === a.employeeName.trim().toLowerCase())
       );
 
-    // 1. Exact real-time on-duty assignments at current WITA hour
+    const getEmpKey = (a: ScheduleAssignment) => {
+      const emp = findEmp(a);
+      return (
+        emp?.id ||
+        a.employeeId ||
+        a.employeeCode ||
+        (a.employeeName || '').trim().toLowerCase()
+      );
+    };
+
+    const dedupeAssignments = (list: ScheduleAssignment[]) => {
+      const seen = new Set<string>();
+      return list.filter((a) => {
+        const key = getEmpKey(a);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    };
+
+    const toAvatarData = (a: ScheduleAssignment, isLive: boolean, forceLocation?: 'Badung' | 'Denpasar'): OfficeAvatarData => {
+      const emp = findEmp(a);
+      const shift = shiftByCode.get((a.shiftCode || '').toUpperCase());
+      const jdCode = a.jobdeskCode || emp?.defaultJobdesk || 'OPS';
+      const fullName = a.employeeName || emp?.name || 'Staff CTSO';
+      const nickname = emp?.nickname?.trim() || undefined;
+      const isOff = isOffOrAbsenceShift(a.shiftCode, shift);
+      const shiftColor = shift?.color || (isOff ? getOffShiftFallbackColor(a.shiftCode) : '#FFD416');
+      const loc: 'Badung' | 'Denpasar' =
+        forceLocation || ((a.location || emp?.defaultLocation) === 'Denpasar' ? 'Denpasar' : 'Badung');
+      return {
+        id: a.id,
+        name: nickname || fullName,
+        nickname,
+        fullName,
+        gender: emp?.gender,
+        role: emp?.level || 'Operations',
+        shiftCode: a.shiftCode,
+        shiftColor,
+        startTime: shift?.startTime,
+        jobdeskCode: jdCode,
+        jobdeskColor: jobdeskColorMap.get(jdCode),
+        location: loc,
+        isLive,
+      };
+    };
+
+    // 1. Exact real-time on-duty assignments at current WITA hour (moves from Waiting -> Main automatically on startTime)
     const activeNowAssignments = effectiveSchedules.filter((a) => {
-      if (!a.shiftCode || a.shiftCode.toUpperCase() === 'OFF') return false;
-      const shift = shiftByCode.get(a.shiftCode.toUpperCase());
+      const shift = shiftByCode.get((a.shiftCode || '').toUpperCase());
+      if (isOffOrAbsenceShift(a.shiftCode, shift)) return false;
       return isAssignmentActiveNow(a.date, shift, wita.todayIso, wita.yesterdayIso, wita.nowMinutes);
     });
 
-    // 2. Fallback to all today's non-OFF assignments if no shift matches current exact hour
-    const todayAssignments =
-      activeNowAssignments.length > 0
-        ? activeNowAssignments
-        : effectiveSchedules.filter((a) => {
-            if (a.date !== wita.todayIso) return false;
-            if (!a.shiftCode || a.shiftCode.toUpperCase() === 'OFF') return false;
-            const shift = shiftByCode.get(a.shiftCode.toUpperCase());
-            return !shift?.isOff;
-          });
+    const activeEmpKeys = new Set(activeNowAssignments.map(getEmpKey).filter(Boolean));
 
-    let mainList: OfficeAvatarData[] = [];
-    let studioList: OfficeAvatarData[] = [];
-    let modeLabel = 'LIVE SCHEDULE REAL-TIME';
+    const badung = dedupeAssignments(
+      activeNowAssignments.filter((a) => (a.location || findEmp(a)?.defaultLocation) !== 'Denpasar')
+    );
+    const denpasar = dedupeAssignments(
+      activeNowAssignments.filter((a) => (a.location || findEmp(a)?.defaultLocation) === 'Denpasar')
+    );
 
-    if (todayAssignments.length > 0) {
-      modeLabel =
-        activeNowAssignments.length > 0
-          ? `SHIFT AKTIF SEKARANG (${wita.timeLabel.slice(0, 5)} WITA)`
-          : 'JADWAL SHIFT HARI INI';
+    const mainList: OfficeAvatarData[] = badung.map((a) => toAvatarData(a, true, 'Badung'));
+    const studioList: OfficeAvatarData[] = denpasar.slice(0, 4).map((a) => toAvatarData(a, true, 'Denpasar'));
 
-      const dedupeAssignments = (list: typeof todayAssignments) => {
-        const seen = new Set<string>();
-        return list.filter((a) => {
-          const emp = findEmp(a);
-          const key =
-            emp?.id ||
-            a.employeeId ||
-            a.employeeCode ||
-            (a.employeeName || '').trim().toLowerCase();
-          if (!key || seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        });
-      };
+    // 2. Waiting Next Shift: upcoming non-off shifts later today (or tomorrow if none remain today)
+    const upcomingToday = effectiveSchedules.filter((a) => {
+      if (a.date !== wita.todayIso) return false;
+      const shift = shiftByCode.get((a.shiftCode || '').toUpperCase());
+      if (isOffOrAbsenceShift(a.shiftCode, shift)) return false;
+      if (activeEmpKeys.has(getEmpKey(a))) return false;
+      const startMin = parseMinutes(shift?.startTime);
+      return startMin !== null && startMin > wita.nowMinutes;
+    });
 
-      const badung = dedupeAssignments(
-        todayAssignments.filter((a) => (a.location || findEmp(a)?.defaultLocation) !== 'Denpasar')
-      );
-      const denpasar = dedupeAssignments(
-        todayAssignments.filter((a) => (a.location || findEmp(a)?.defaultLocation) === 'Denpasar')
-      );
+    const isTomorrowWaiting = upcomingToday.length === 0;
+    const rawWaiting = isTomorrowWaiting
+      ? effectiveSchedules.filter((a) => {
+          if (a.date !== wita.tomorrowIso) return false;
+          const shift = shiftByCode.get((a.shiftCode || '').toUpperCase());
+          if (isOffOrAbsenceShift(a.shiftCode, shift)) return false;
+          return !activeEmpKeys.has(getEmpKey(a));
+        })
+      : upcomingToday;
 
-      mainList = badung.map((a) => {
-        const emp = findEmp(a);
-        const jdCode = a.jobdeskCode || emp?.defaultJobdesk || 'OPS';
-        const fullName = a.employeeName || emp?.name || 'Staff CTSO';
-        const nickname = emp?.nickname?.trim() || undefined;
-        const shiftColor = shiftByCode.get((a.shiftCode || '').toUpperCase())?.color || '#FFD416';
-        return {
-          id: a.id,
-          name: nickname || fullName,
-          nickname,
-          fullName,
-          gender: emp?.gender,
-          role: emp?.level || 'Operations',
-          shiftCode: a.shiftCode,
-          shiftColor,
-          jobdeskCode: jdCode,
-          jobdeskColor: jobdeskColorMap.get(jdCode),
-          location: 'Badung',
-          isLive: true,
-        };
-      });
+    const waitingList: OfficeAvatarData[] = dedupeAssignments(rawWaiting)
+      .sort((a, b) => {
+        const sA = parseMinutes(shiftByCode.get((a.shiftCode || '').toUpperCase())?.startTime) ?? 9999;
+        const sB = parseMinutes(shiftByCode.get((b.shiftCode || '').toUpperCase())?.startTime) ?? 9999;
+        if (sA !== sB) return sA - sB;
+        return (a.employeeName || '').localeCompare(b.employeeName || '');
+      })
+      .map((a) => toAvatarData(a, false));
 
-      studioList = denpasar.slice(0, 4).map((a) => {
-        const emp = findEmp(a);
-        const jdCode = a.jobdeskCode || emp?.defaultJobdesk || 'OPS';
-        const fullName = a.employeeName || emp?.name || 'Staff CTSO';
-        const nickname = emp?.nickname?.trim() || undefined;
-        const shiftColor = shiftByCode.get((a.shiftCode || '').toUpperCase())?.color || '#FFD416';
-        return {
-          id: a.id,
-          name: nickname || fullName,
-          nickname,
-          fullName,
-          gender: emp?.gender,
-          role: emp?.level || 'Operations',
-          shiftCode: a.shiftCode,
-          shiftColor,
-          jobdeskCode: jdCode,
-          jobdeskColor: jobdeskColorMap.get(jdCode),
-          location: 'Denpasar',
-          isLive: true,
-        };
-      });
-    } else {
-      modeLabel = 'BELUM ADA JADWAL AKTIF';
-      mainList = [];
-      studioList = [];
-    }
+    // 3. Off Day today (Libur/OFF, Cuti, Sakit, Ijin)
+    const rawOffDay = effectiveSchedules.filter((a) => {
+      if (a.date !== wita.todayIso) return false;
+      const shift = shiftByCode.get((a.shiftCode || '').toUpperCase());
+      if (!isOffOrAbsenceShift(a.shiftCode, shift)) return false;
+      return !activeEmpKeys.has(getEmpKey(a));
+    });
+
+    const offList: OfficeAvatarData[] = dedupeAssignments(rawOffDay)
+      .sort((a, b) => {
+        const catDiff = getOffCategoryOrder(a.shiftCode) - getOffCategoryOrder(b.shiftCode);
+        if (catDiff !== 0) return catDiff;
+        return (a.employeeName || '').localeCompare(b.employeeName || '');
+      })
+      .map((a) => toAvatarData(a, false));
 
     const jdCounts = new Map<string, number>();
     [...mainList, ...studioList].forEach((item) => {
@@ -289,6 +342,9 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
     return {
       mainRoster: mainList,
       studioRoster: studioList,
+      waitingRoster: waitingList,
+      waitingIsTomorrow: isTomorrowWaiting,
+      offDayRoster: offList,
       tvStats: stats,
     };
   }, [effectiveSchedules, effectiveEmployees, effectiveShifts, effectiveJobdesks, wita]);
@@ -388,6 +444,9 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
             resetCounter={0}
             mainRoster={mainRoster}
             studioRoster={studioRoster}
+            waitingRoster={waitingRoster}
+            waitingIsTomorrow={waitingIsTomorrow}
+            offDayRoster={offDayRoster}
             selectedJobdesk={null}
             tvStats={tvStats}
           />

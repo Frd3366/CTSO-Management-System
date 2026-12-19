@@ -149,6 +149,7 @@ class RosterRequestCreate(BaseModel):
     replacement_name: Optional[str] = None
     work_date: str
     end_date: Optional[str] = None
+    days_of_week: Optional[list[int]] = None
     swap_date: Optional[str] = None
     current_shift: Optional[str] = None
     replacement_current_shift: Optional[str] = None

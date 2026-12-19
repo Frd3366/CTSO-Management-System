@@ -176,6 +176,7 @@ export interface RosterChangeRequest {
   requesterName: string;
   workDate: string;
   endDate?: string; // Optional inclusive end date for multi-day Request Shift / Jobdesk Change
+  daysOfWeek?: number[]; // Optional JS weekday filter (0=Min..6=Sab) when subset of days selected
   swapDate?: string; // Optional 2nd date for cross-day Shift Exchange (e.g. Senin <-> Selasa)
   // Current values
   currentShift: string;

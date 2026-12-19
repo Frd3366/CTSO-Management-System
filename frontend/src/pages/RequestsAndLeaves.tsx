@@ -7,7 +7,7 @@ import { RosterChangeRequest, LeaveRecord, RequestType, LeaveType } from '../typ
 import { getShiftBadgeStyle, getJobdeskBadgeStyle } from '../utils/codeStyles';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { ScheduleApprovalPreview } from '../components/requests/ScheduleApprovalPreview';
-import { getTodayIso, expandDateRangeIso } from '../utils/dateUtils';
+import { getTodayIso, expandDateRangeIso, formatDaysOfWeekIndo } from '../utils/dateUtils';
 import {
   getTelegramConfig,
   saveTelegramConfig,
@@ -156,6 +156,16 @@ export const RequestsAndLeaves: React.FC = () => {
   const [newShiftReqType, setNewShiftReqType] = useState<RequestType>('Shift Exchange');
   const [shiftDate, setShiftDate] = useState(() => getTodayIso());
   const [shiftEndDate, setShiftEndDate] = useState(() => getTodayIso());
+  const [shiftDaysOfWeek, setShiftDaysOfWeek] = useState<number[]>([1, 2, 3, 4, 5, 6, 0]);
+  const SHIFT_DAY_OPTIONS = [
+    { value: 1, label: 'Sen' },
+    { value: 2, label: 'Sel' },
+    { value: 3, label: 'Rab' },
+    { value: 4, label: 'Kam' },
+    { value: 5, label: 'Jum' },
+    { value: 6, label: 'Sab' },
+    { value: 0, label: 'Min' }
+  ];
   const [isCrossDaySwap, setIsCrossDaySwap] = useState(false);
   const [swapDate, setSwapDate] = useState(() => getTodayIso());
   const [targetEmployeeId, setTargetEmployeeId] = useState('');
@@ -588,6 +598,7 @@ export const RequestsAndLeaves: React.FC = () => {
       reason: shiftReason || 'Operational adjustment'
     };
 
+    let matchedRangeCount = 1;
     if (newShiftReqType === 'Shift Exchange') {
       const targetEmp = employees.find((e) => e.id === targetEmployeeId);
       if (!targetEmp) {
@@ -615,13 +626,25 @@ export const RequestsAndLeaves: React.FC = () => {
         showToast('End Date tidak boleh lebih awal dari Start Date.', 'error');
         return;
       }
-      const rangeDays = expandDateRangeIso(shiftDate, shiftEndDate, 63);
-      if (rangeDays.length > 62) {
+      if (shiftDaysOfWeek.length === 0) {
+        showToast('Pilih minimal 1 hari.', 'warning');
+        return;
+      }
+      const matchedDays = expandDateRangeIso(shiftDate, shiftEndDate, 63, shiftDaysOfWeek);
+      if (matchedDays.length === 0) {
+        showToast('Tidak ada tanggal yang cocok dengan pilihan hari pada rentang tersebut.', 'warning');
+        return;
+      }
+      if (matchedDays.length > 62) {
         showToast('Rentang tanggal Request Shift maksimal 62 hari.', 'warning');
         return;
       }
+      matchedRangeCount = matchedDays.length;
       if (shiftEndDate && shiftEndDate > shiftDate) {
         payload.endDate = shiftEndDate;
+      }
+      if (shiftDaysOfWeek.length < 7) {
+        payload.daysOfWeek = [...shiftDaysOfWeek];
       }
       if (newShiftReqType === 'Change Shift') {
         payload.requestedShift = requestedShift;
@@ -635,6 +658,7 @@ export const RequestsAndLeaves: React.FC = () => {
     // Send Telegram Notification Alert (Format 2: Emoji Minimalis & Quick-Scan)
     const isCrossDay = newShiftReqType === 'Shift Exchange' && isCrossDaySwap && Boolean(swapDate && swapDate !== shiftDate);
     const isMultiDayReq = newShiftReqType !== 'Shift Exchange' && Boolean(shiftEndDate && shiftEndDate > shiftDate);
+    const daysLabel = formatDaysOfWeekIndo(payload.daysOfWeek);
     sendTelegramAlert({
       nama: currentUser.name,
       waktu: formatWitaNow(),
@@ -656,8 +680,8 @@ export const RequestsAndLeaves: React.FC = () => {
         newShiftReqType === 'Shift Exchange'
           ? `• Rekan Pengganti : ${payload.replacementName || '-'}\n• Perubahan Shift : ${currentShift} ➔ ${payload.replacementCurrentShift || '-'}\n• Keterangan      : ${shiftReason || '-'}`
           : newShiftReqType === 'Change Shift'
-          ? `• Perubahan Shift : ${currentShift} ➔ ${requestedShift}${isMultiDayReq ? `\n• Durasi          : ${expandDateRangeIso(shiftDate, shiftEndDate).length} Hari` : ''}\n• Keterangan      : ${shiftReason || '-'}`
-          : `• Alokasi Jobdesk : ${requestedJobdesk}${isMultiDayReq ? `\n• Durasi          : ${expandDateRangeIso(shiftDate, shiftEndDate).length} Hari` : ''}\n• Keterangan      : ${shiftReason || '-'}`
+          ? `• Perubahan Shift : ${currentShift} ➔ ${requestedShift}${isMultiDayReq || daysLabel ? `\n• Durasi          : ${matchedRangeCount} Hari${daysLabel ? ` (${daysLabel})` : ''}` : ''}\n• Keterangan      : ${shiftReason || '-'}`
+          : `• Alokasi Jobdesk : ${requestedJobdesk}${isMultiDayReq || daysLabel ? `\n• Durasi          : ${matchedRangeCount} Hari${daysLabel ? ` (${daysLabel})` : ''}` : ''}\n• Keterangan      : ${shiftReason || '-'}`
     }).then((res) => {
       if (res.success) {
         showToast('Notifikasi alert terkirim ke Telegram.', 'info');
@@ -667,6 +691,7 @@ export const RequestsAndLeaves: React.FC = () => {
     showToast('Shift request submitted successfully.', 'success');
     setIsShiftModalOpen(false);
     setShiftEndDate(shiftDate);
+    setShiftDaysOfWeek([1, 2, 3, 4, 5, 6, 0]);
     setShiftReason('');
   };
 
@@ -966,6 +991,11 @@ export const RequestsAndLeaves: React.FC = () => {
                             ? `${formatDateDMY(req.workDate)} → ${formatDateDMY(req.endDate)}`
                             : formatDateDMY(req.workDate)}
                         </span>
+                        {formatDaysOfWeekIndo(req.daysOfWeek) && (
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-[10px] font-semibold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/15">
+                            Hari: {formatDaysOfWeekIndo(req.daysOfWeek)}
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs min-w-0">
@@ -1365,24 +1395,112 @@ export const RequestsAndLeaves: React.FC = () => {
                   })()}
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-3">
-                  <ModernDatePicker
-                    label="Start Date"
-                    value={shiftDate}
-                    onChange={(d) => {
-                      setShiftDate(d);
-                      if (!shiftEndDate || shiftEndDate < d) {
-                        setShiftEndDate(d);
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <ModernDatePicker
+                      label="Start Date"
+                      value={shiftDate}
+                      onChange={(d) => {
+                        setShiftDate(d);
+                        if (!shiftEndDate || shiftEndDate < d) {
+                          setShiftEndDate(d);
+                        }
+                      }}
+                      required
+                    />
+                    <ModernDatePicker
+                      label="End Date"
+                      value={shiftEndDate}
+                      onChange={setShiftEndDate}
+                      required
+                    />
+                  </div>
+
+                  {/* Pilihan Hari (Day-of-Week Selector) */}
+                  <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <label className="text-xs font-bold text-slate-700 dark:text-gray-200">
+                        Pilih Hari
+                      </label>
+                      <div className="flex items-center gap-1 text-[10px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setShiftDaysOfWeek([1, 2, 3, 4, 5, 6, 0])}
+                          className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:border-[#F9C900] cursor-pointer"
+                        >
+                          Semua
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShiftDaysOfWeek([1, 2, 3, 4, 5])}
+                          className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:border-[#F9C900] cursor-pointer"
+                        >
+                          Sen–Jum
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShiftDaysOfWeek([1, 2, 3, 4, 5, 6])}
+                          className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:border-[#F9C900] cursor-pointer"
+                        >
+                          Sen–Sab
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-7 gap-1.5">
+                      {SHIFT_DAY_OPTIONS.map((day) => {
+                        const isSelected = shiftDaysOfWeek.includes(day.value);
+                        const isSun = day.value === 0;
+                        return (
+                          <button
+                            key={day.value}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              setShiftDaysOfWeek((prev) =>
+                                prev.includes(day.value)
+                                  ? prev.filter((d) => d !== day.value)
+                                  : [...prev, day.value]
+                              );
+                            }}
+                            className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                              isSelected
+                                ? isSun
+                                  ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
+                                  : 'bg-[#0F172A] text-[#F9C900] border-[#0F172A] dark:bg-[#F9C900] dark:text-[#111111] dark:border-[#F9C900] shadow-2xs'
+                                : 'bg-white dark:bg-[#202023] text-slate-600 dark:text-gray-300 border-slate-200 dark:border-white/10 hover:border-slate-400'
+                            }`}
+                          >
+                            {day.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {(() => {
+                      if (shiftDaysOfWeek.length === 0) {
+                        return (
+                          <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                            Pilih minimal 1 hari.
+                          </p>
+                        );
                       }
-                    }}
-                    required
-                  />
-                  <ModernDatePicker
-                    label="End Date"
-                    value={shiftEndDate}
-                    onChange={setShiftEndDate}
-                    required
-                  />
+                      const matchedCount = expandDateRangeIso(shiftDate, shiftEndDate, 63, shiftDaysOfWeek).length;
+                      return (
+                        <p
+                          className={`text-[11px] font-semibold ${
+                            matchedCount === 0
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          {matchedCount === 0
+                            ? '0 hari cocok dalam rentang tanggal.'
+                            : `${matchedCount} hari cocok dalam rentang tanggal`}
+                        </p>
+                      );
+                    })()}
+                  </div>
                 </div>
               )}
 
@@ -1762,7 +1880,7 @@ export const RequestsAndLeaves: React.FC = () => {
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
                   {selectedShiftReview.endDate && selectedShiftReview.endDate !== selectedShiftReview.workDate
-                    ? `Tanggal Shift (${expandDateRangeIso(selectedShiftReview.workDate, selectedShiftReview.endDate).length} Hari)`
+                    ? `Tanggal Shift (${expandDateRangeIso(selectedShiftReview.workDate, selectedShiftReview.endDate, 62, selectedShiftReview.daysOfWeek).length} Hari)`
                     : 'Tanggal Shift'}
                 </span>
                 <p className="font-bold text-slate-900 dark:text-white mt-0.5">
@@ -1772,6 +1890,11 @@ export const RequestsAndLeaves: React.FC = () => {
                     ? `${formatDateWithDay(selectedShiftReview.workDate)} → ${formatDateWithDay(selectedShiftReview.endDate)}`
                     : formatDateWithDay(selectedShiftReview.workDate)}
                 </p>
+                {formatDaysOfWeekIndo(selectedShiftReview.daysOfWeek) && (
+                  <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mt-0.5">
+                    Hari: {formatDaysOfWeekIndo(selectedShiftReview.daysOfWeek)}
+                  </p>
+                )}
                 <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                   Diajukan: {formatSubmittedDateTime(selectedShiftReview.createdAt)}
                 </span>

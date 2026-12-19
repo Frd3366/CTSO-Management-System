@@ -2330,6 +2330,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             replacement_name: newReq.replacementName || null,
             work_date: newReq.workDate,
             end_date: newReq.endDate || null,
+            days_of_week:
+              newReq.daysOfWeek && newReq.daysOfWeek.length > 0 && newReq.daysOfWeek.length < 7
+                ? newReq.daysOfWeek
+                : null,
             swap_date: newReq.swapDate || null,
             current_shift: newReq.currentShift || null,
             replacement_current_shift: newReq.replacementCurrentShift || null,
@@ -2629,7 +2633,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } else if (req.requestType === 'Change Shift' && req.requestedShift) {
         const emp = findEmployee(req.requesterEmployeeId, req.requesterName);
-        const targetDates = expandDateRangeIso(req.workDate, req.endDate);
+        const targetDates = expandDateRangeIso(req.workDate, req.endDate, 62, req.daysOfWeek);
         const dateRangeLabel =
           req.endDate && req.endDate !== req.workDate
             ? `${req.workDate} s/d ${req.endDate}`
@@ -2749,7 +2753,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } else if (req.requestType === 'Jobdesk Change' && req.requestedJobdesk) {
         const emp = findEmployee(req.requesterEmployeeId, req.requesterName);
-        const targetDates = expandDateRangeIso(req.workDate, req.endDate);
+        const targetDates = expandDateRangeIso(req.workDate, req.endDate, 62, req.daysOfWeek);
         const dateRangeLabel =
           req.endDate && req.endDate !== req.workDate
             ? `${req.workDate} s/d ${req.endDate}`
@@ -3069,7 +3073,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } else {
         const emp = findEmployeeByIdentity(req.requesterEmployeeId, req.requesterName);
-        const targetDates = expandDateRangeIso(req.workDate, req.endDate);
+        const targetDates = expandDateRangeIso(req.workDate, req.endDate, 62, req.daysOfWeek);
         const histBase = Date.now();
         const deletedIds: string[] = [];
         const restoredRecords: ScheduleAssignment[] = [];

@@ -321,7 +321,7 @@ export const computeApprovalSchedulePreview = ({
         });
       } else if (request.requestType === 'Change Shift' && request.requestedShift) {
         const emp = findEmployee(request.requesterEmployeeId, request.requesterName);
-        const targetDates = expandDateRangeIso(request.workDate, request.endDate);
+        const targetDates = expandDateRangeIso(request.workDate, request.endDate, 62, request.daysOfWeek);
         const nextIsOff = isOffShiftCode(request.requestedShift, shifts);
 
         targetDates.forEach((dateIso) => {
@@ -375,7 +375,7 @@ export const computeApprovalSchedulePreview = ({
         });
       } else if (request.requestType === 'Jobdesk Change' && request.requestedJobdesk) {
         const emp = findEmployee(request.requesterEmployeeId, request.requesterName);
-        const targetDates = expandDateRangeIso(request.workDate, request.endDate);
+        const targetDates = expandDateRangeIso(request.workDate, request.endDate, 62, request.daysOfWeek);
 
         targetDates.forEach((dateIso) => {
           const idx = simulatedSchedules.findIndex(
