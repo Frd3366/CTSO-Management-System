@@ -335,7 +335,7 @@ export const computeApprovalSchedulePreview = ({
           const empName = orig?.employeeName || emp?.name || request.requesterName;
           const nextJobdesk = nextIsOff
             ? undefined
-            : request.requestedJobdesk || orig?.jobdeskCode || emp?.defaultJobdesk || 'CT1';
+            : request.requestedJobdesk || orig?.jobdeskCode || undefined;
           const nextAgent = nextIsOff ? undefined : orig?.agent;
 
           rowChanges.push({

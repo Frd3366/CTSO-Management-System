@@ -2655,7 +2655,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               shiftCode: req.requestedShift!,
               jobdeskCode: nextIsOff
                 ? undefined
-                : req.requestedJobdesk || s.jobdeskCode || emp?.defaultJobdesk || 'CT1',
+                : req.requestedJobdesk || s.jobdeskCode || undefined,
               agent: nextIsOff ? undefined : s.agent,
               location: nextIsOff ? undefined : s.location || emp?.defaultLocation || 'Badung',
               publicationStatus: 'Published',
@@ -2710,7 +2710,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               employeeCode: emp?.employeeNo || 'CTSO-0000',
               date: dateStr,
               shiftCode: req.requestedShift!,
-              jobdeskCode: nextIsOff ? undefined : req.requestedJobdesk || emp?.defaultJobdesk || 'CT1',
+              jobdeskCode: nextIsOff ? undefined : req.requestedJobdesk || undefined,
               location: nextIsOff ? undefined : emp?.defaultLocation || 'Badung',
               publicationStatus: 'Published',
               note: reqNote,
