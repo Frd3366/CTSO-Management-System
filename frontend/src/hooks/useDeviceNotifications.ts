@@ -8,6 +8,61 @@ const PREF_KEY = 'cms_device_notif_enabled';
 const SEEN_KEY_PREFIX = 'cms_device_notif_seen_v1_';
 const MAX_SEEN_KEYS = 300;
 
+let sharedAudioCtx: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx) {
+    sharedAudioCtx = new AudioCtx();
+  }
+  return sharedAudioCtx;
+}
+
+function unlockNotificationAudio(): void {
+  try {
+    const ctx = getAudioContext();
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+  } catch {
+    // Ignore audio unlock errors in restricted browsers
+  }
+}
+
+function playNotificationSound(): void {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    const now = ctx.currentTime;
+    const notes = [
+      { freq: 880, start: 0, dur: 0.16 },
+      { freq: 1174.66, start: 0.14, dur: 0.21 },
+    ];
+    notes.forEach(({ freq, start, dur }) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + start);
+      gain.gain.setValueAtTime(0.001, now + start);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + start);
+      osc.stop(now + start + dur);
+    });
+  } catch {
+    // Ignore playback errors in restricted browsers
+  }
+}
+
 export function isDeviceNotifSupported(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window;
 }
@@ -66,6 +121,7 @@ export async function toggleDeviceNotifications(): Promise<{
   if (perm === 'granted') {
     localStorage.setItem(PREF_KEY, 'true');
     window.dispatchEvent(new Event('cms_device_notif_changed'));
+    playNotificationSound();
     return {
       enabled: true,
       message: 'Notification Device aktif.',
@@ -113,6 +169,16 @@ export function useDeviceNotifications() {
   const navigate = useNavigate();
 
   const seededForUserRef = useRef<string | null>(null);
+
+  // Unlock Web Audio on first user interaction so browser autoplay policy allows chime playback
+  useEffect(() => {
+    window.addEventListener('pointerdown', unlockNotificationAudio, { once: true, passive: true });
+    window.addEventListener('keydown', unlockNotificationAudio, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockNotificationAudio);
+      window.removeEventListener('keydown', unlockNotificationAudio);
+    };
+  }, []);
 
   useEffect(() => {
     if (!currentUser) {
@@ -266,6 +332,10 @@ export function useDeviceNotifications() {
     if (unseen.length === 0) return;
 
     const { enabled } = getDeviceNotifState();
+    const shouldPlaySound = localStorage.getItem(PREF_KEY) !== 'false';
+    if (shouldPlaySound) {
+      playNotificationSound();
+    }
     unseen.forEach((ev) => {
       seen.add(ev.key);
       if (enabled && isDeviceNotifSupported() && Notification.permission === 'granted') {
@@ -274,6 +344,7 @@ export function useDeviceNotifications() {
             body: ev.body,
             icon: cmsLogo,
             tag: ev.key,
+            silent: false,
           });
           notif.onclick = () => {
             window.focus();
