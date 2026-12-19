@@ -1748,14 +1748,14 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
       </div>
 
       {/* Static Pixel Frame 1: Waiting Next Shift */}
-      <section className="rounded-xl sm:rounded-2xl bg-[#eae3d2] dark:bg-[#1e1d1a] border border-slate-200 dark:border-neutral-800 shadow-clean-lg p-3.5 sm:p-4 flex flex-col gap-3">
+      <section className="rounded-xl sm:rounded-2xl bg-[#eae3d2] border border-slate-200 dark:border-neutral-800 shadow-clean-lg p-3.5 sm:p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 min-w-0">
             <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-[#FFD416] text-[#202020] shadow-gx whitespace-nowrap">
               Waiting Next Shift
             </span>
             {waitingIsTomorrow && waitingRoster.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#202020]/10 dark:bg-white/10 text-[#5E4C00] dark:text-[#FFD416]">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#202020]/10 text-[#5E4C00]">
                 Besok
               </span>
             )}
@@ -1766,7 +1766,7 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
         </div>
 
         {waitingRoster.length === 0 ? (
-          <div className="flex-1 flex items-center justify-center py-6 text-xs font-semibold text-[#647084] dark:text-neutral-400">
+          <div className="flex-1 flex items-center justify-center py-6 text-xs font-semibold text-[#647084]">
             Semua shift hari ini sudah berjalan
           </div>
         ) : (
@@ -1777,10 +1777,10 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
                 <div
                   key={`wait-${staff.id}`}
                   title={`${staff.fullName || staff.name} — ${staff.shiftCode}${staff.startTime ? ` (${staff.startTime} WITA)` : ''} • ${staff.location}`}
-                  className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white/70 dark:bg-neutral-900/60 border border-[#d6ccb4] dark:border-neutral-700/70"
+                  className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white/70 border border-[#d6ccb4]"
                 >
                   <StaticPixelAvatar gender={staff.gender} seed={staff.fullName || staff.name} />
-                  <span className="w-full text-center text-[10.5px] font-extrabold text-[#202020] dark:text-white truncate leading-tight">
+                  <span className="w-full text-center text-[10.5px] font-extrabold text-[#202020] truncate leading-tight">
                     {displayName}
                   </span>
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#18181b]/90 text-white border border-white/15 whitespace-nowrap max-w-full">
@@ -1801,13 +1801,13 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
       </section>
 
       {/* Static Pixel Frame 2: Off Day (Libur, Cuti, Sakit, Ijin) */}
-      <section className="rounded-xl sm:rounded-2xl bg-[#eae3d2] dark:bg-[#1e1d1a] border border-slate-200 dark:border-neutral-800 shadow-clean-lg p-3.5 sm:p-4 flex flex-col gap-3">
+      <section className="rounded-xl sm:rounded-2xl bg-[#eae3d2] border border-slate-200 dark:border-neutral-800 shadow-clean-lg p-3.5 sm:p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
             <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-[#202020] text-[#FFD416] border border-[#FFD416]/40 shadow-clean-md whitespace-nowrap">
               Off Day
             </span>
-            <span className="text-[10.5px] font-semibold text-[#647084] dark:text-neutral-400 whitespace-nowrap">
+            <span className="text-[10.5px] font-semibold text-[#647084] whitespace-nowrap">
               Libur • Cuti • Sakit • Ijin
             </span>
           </div>
@@ -1817,7 +1817,7 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
         </div>
 
         {offDayRoster.length === 0 ? (
-          <div className="flex-1 flex items-center justify-center py-6 text-xs font-semibold text-[#647084] dark:text-neutral-400">
+          <div className="flex-1 flex items-center justify-center py-6 text-xs font-semibold text-[#647084]">
             Tidak ada staff off / libur hari ini
           </div>
         ) : (
@@ -1828,10 +1828,10 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
                 <div
                   key={`off-${staff.id}`}
                   title={`${staff.fullName || staff.name} — ${staff.shiftCode} • ${staff.location}`}
-                  className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white/70 dark:bg-neutral-900/60 border border-[#d6ccb4] dark:border-neutral-700/70"
+                  className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white/70 border border-[#d6ccb4]"
                 >
                   <StaticPixelAvatar gender={staff.gender} seed={staff.fullName || staff.name} />
-                  <span className="w-full text-center text-[10.5px] font-extrabold text-[#202020] dark:text-white truncate leading-tight">
+                  <span className="w-full text-center text-[10.5px] font-extrabold text-[#202020] truncate leading-tight">
                     {displayName}
                   </span>
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#18181b]/90 text-white border border-white/15 whitespace-nowrap max-w-full">
