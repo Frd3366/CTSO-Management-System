@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func, or_
 from typing import Optional
 from urllib.parse import urlparse
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import hashlib
 from ..database import get_db
 from ..models import (
@@ -1830,6 +1830,14 @@ ALLOWED_API_SCOPES = {
 }
 
 
+def _utc_iso(dt: Optional[datetime]) -> Optional[str]:
+    if not dt:
+        return None
+    if dt.tzinfo is None:
+        return dt.isoformat() + "Z"
+    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
 def _serialize_api_key(k: ApiKeyModel) -> dict:
     try:
         scopes = json.loads(k.scopes_json or '["all"]')
@@ -1845,9 +1853,9 @@ def _serialize_api_key(k: ApiKeyModel) -> dict:
         "scopes": scopes,
         "isActive": bool(k.is_active),
         "createdBy": k.created_by or "",
-        "createdAt": k.created_at.isoformat() if k.created_at else None,
-        "lastUsedAt": k.last_used_at.isoformat() if k.last_used_at else None,
-        "expiresAt": k.expires_at.isoformat() if k.expires_at else None,
+        "createdAt": _utc_iso(k.created_at),
+        "lastUsedAt": _utc_iso(k.last_used_at),
+        "expiresAt": _utc_iso(k.expires_at),
     }
 
 

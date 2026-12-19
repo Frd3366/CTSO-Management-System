@@ -1,4 +1,4 @@
-import { EmployeeItem } from '../types';
+import { EmployeeItem, ScheduleAssignment } from '../types';
 
 type ShiftLike = { code: string; name?: string };
 
@@ -87,4 +87,75 @@ export function getFridayMiddayWarning(
   if (!isMiddayOrSiangShift(shiftCode, shifts)) return null;
   if (!isMuslimMaleEmployee(emp)) return null;
   return `Peringatan Hari Jumat: ${emp?.name || 'Karyawan'} (Muslim, Laki-laki) tidak boleh dijadwalkan shift Siang / Midday pada hari Jumat.`;
+}
+
+export function isMorningShift(
+  shiftCode?: string | null,
+  shifts?: ShiftLike[]
+): boolean {
+  const code = (shiftCode || '').trim().toLowerCase();
+  if (!code) return false;
+  if (code.includes('pagi') || code.includes('morning')) {
+    return true;
+  }
+  if (shifts && shifts.length > 0) {
+    const matched = shifts.find((s) => (s.code || '').trim().toLowerCase() === code);
+    const name = (matched?.name || '').trim().toLowerCase();
+    if (name.includes('pagi') || name.includes('morning')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isMorningOrMiddayShift(
+  shiftCode?: string | null,
+  shifts?: ShiftLike[]
+): boolean {
+  return isMorningShift(shiftCode, shifts) || isMiddayOrSiangShift(shiftCode, shifts);
+}
+
+export interface FridayCt1Conflict {
+  date: string;
+  entries: Array<{ schedule: ScheduleAssignment; emp: EmployeeItem }>;
+}
+
+export function getFridayCt1MuslimMaleConflicts(
+  schedules: ScheduleAssignment[],
+  employees: EmployeeItem[],
+  shifts?: ShiftLike[],
+  activeDateSet?: Set<string>
+): FridayCt1Conflict[] {
+  const byDate = new Map<string, Map<string, { schedule: ScheduleAssignment; emp: EmployeeItem }>>();
+
+  for (const s of schedules) {
+    if (activeDateSet && !activeDateSet.has(s.date)) continue;
+    if (!isFridayDate(s.date)) continue;
+    if ((s.jobdeskCode || '').trim().toUpperCase() !== 'CT1') continue;
+    if (!isMorningOrMiddayShift(s.shiftCode, shifts)) continue;
+
+    const emp = employees.find(
+      (e) =>
+        (s.employeeId && (e.id === s.employeeId || e.employeeNo === s.employeeId)) ||
+        (s.employeeCode && e.employeeNo === s.employeeCode)
+    );
+    if (!emp || !isMuslimMaleEmployee(emp)) continue;
+
+    let dateMap = byDate.get(s.date);
+    if (!dateMap) {
+      dateMap = new Map();
+      byDate.set(s.date, dateMap);
+    }
+    if (!dateMap.has(emp.id)) {
+      dateMap.set(emp.id, { schedule: s, emp });
+    }
+  }
+
+  return Array.from(byDate.entries())
+    .filter(([, map]) => map.size >= 2)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, map]) => ({
+      date,
+      entries: Array.from(map.values())
+    }));
 }

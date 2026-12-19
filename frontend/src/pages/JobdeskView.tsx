@@ -18,6 +18,7 @@ import {
   Download,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   Plus,
   Trash2,
   Eye,
@@ -40,9 +41,20 @@ import {
 } from '../utils/codeStyles';
 import { CUSTOM_AGENTS_STORAGE_KEY, CUSTOM_AGENTS_UPDATED_EVENT, getStoredAgents, saveStoredAgents } from '../utils/agentStorage';
 import { getStoredHolidays, getStoredImportantDays, HolidayRecord } from '../utils/holidayUtils';
-import { parseLocalDate, formatLocalDateIso, getTodayIso, formatDateShortNoDayIndo } from '../utils/dateUtils';
+import {
+  parseLocalDate,
+  formatLocalDateIso,
+  getTodayIso,
+  formatDateShortNoDayIndo,
+  formatDateDMY
+} from '../utils/dateUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getScheduleNoteBadge } from '../utils/scheduleNote';
+import {
+  getFridayCt1MuslimMaleConflicts,
+  isFridayDate,
+  isMorningOrMiddayShift
+} from '../utils/scheduleRules';
 
 export const JobdeskView: React.FC = () => {
   const { schedules, jobdesks, shifts, employees, currentUser, addSchedule, updateSchedule, deleteSchedule, updateJobdesk } =
@@ -450,6 +462,34 @@ export const JobdeskView: React.FC = () => {
       showToast(res.error || 'Gagal mengalokasikan jobdesk.', 'error');
       return;
     }
+
+    if (
+      assignedCode?.toUpperCase() === 'CT1' &&
+      isFridayDate(formDate) &&
+      isMorningOrMiddayShift(existing.shiftCode, shifts)
+    ) {
+      const simulated = schedules.map((s) =>
+        s.id === existing.id ? { ...s, jobdeskCode: assignedCode } : s
+      );
+      const conflicts = getFridayCt1MuslimMaleConflicts(
+        simulated,
+        activeEmployees,
+        shifts,
+        new Set([formDate])
+      );
+      if (conflicts.length > 0) {
+        const names = conflicts[0].entries
+          .map((item) => `${item.emp.name} (${item.schedule.shiftCode})`)
+          .join(', ');
+        showToast(
+          `Alokasi jobdesk CT1 disimpan. Peringatan Hari Jumat: terdapat ${conflicts[0].entries.length} CTSO Muslim laki-laki pada CT1 shift Pagi/Siang (${names}).`,
+          'warning'
+        );
+        setIsAddModalOpen(false);
+        return;
+      }
+    }
+
     showToast(
       assignedCode
         ? `Alokasi jobdesk ${assignedCode} berhasil disimpan untuk ${emp.name}.`
@@ -700,6 +740,46 @@ export const JobdeskView: React.FC = () => {
           <span className="font-semibold truncate">{importantDays[currentDateStr]}</span>
         </div>
       )}
+
+      {/* Friday CT1 Muslim Male Warning Banner */}
+      {(() => {
+        const activeDateSet = new Set(
+          viewMode === 'daily'
+            ? [currentDateStr]
+            : viewMode === 'weekly'
+            ? weeklyDays.map((d) => d.iso)
+            : monthlyDays.map((d) => d.iso)
+        );
+        const conflicts = getFridayCt1MuslimMaleConflicts(
+          visibleSchedules,
+          activeEmployees,
+          shifts,
+          activeDateSet
+        );
+        if (conflicts.length === 0) return null;
+
+        return (
+          <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 rounded-2xl p-3.5 flex items-start gap-2.5 text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="text-xs leading-relaxed">
+              <div className="font-bold">
+                Peringatan Hari Jumat (CT1): Terdeteksi ≥ 2 CTSO Muslim laki-laki pada shift Pagi/Siang
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-amber-800 dark:text-amber-300 mt-1">
+                {conflicts.map((c) => (
+                  <span key={c.date} className="inline-flex items-center gap-1">
+                    <span aria-hidden="true">&bull;</span>
+                    <span>
+                      <strong>{formatDateDMY(c.date)}</strong>:{' '}
+                      {c.entries.map((entry) => `${entry.emp.name} (${entry.schedule.shiftCode})`).join(', ')}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* VIEW 1: DAILY KANBAN (PRD Section 6.2) — Unified card sizing matching Agents page */}
       {viewMode === 'daily' && (
@@ -1376,6 +1456,39 @@ export const JobdeskView: React.FC = () => {
               <span>Karyawan ini berstatus <strong>{selectedEmployeeSchedule.shiftCode === 'OFF' ? 'WEEKLY DAY OFF (Libur)' : `${selectedEmployeeSchedule.shiftCode} (Libur)`}</strong> pada tanggal ini. Jobdesk tidak dapat dialokasikan saat hari libur.</span>
             </div>
           )}
+
+          {(() => {
+            if (
+              !selectedEmployeeSchedule ||
+              isOffShiftCode(selectedEmployeeSchedule.shiftCode, shifts) ||
+              (formJobdeskCode || '').trim().toUpperCase() !== 'CT1' ||
+              !isFridayDate(formDate) ||
+              !isMorningOrMiddayShift(selectedEmployeeSchedule.shiftCode, shifts)
+            ) {
+              return null;
+            }
+            const simulated = schedules.map((s) =>
+              s.id === selectedEmployeeSchedule.id ? { ...s, jobdeskCode: 'CT1' } : s
+            );
+            const conflicts = getFridayCt1MuslimMaleConflicts(
+              simulated,
+              activeEmployees,
+              shifts,
+              new Set([formDate])
+            );
+            if (conflicts.length === 0) return null;
+            const affected = conflicts[0].entries
+              .map((entry) => `${entry.emp.name} (${entry.schedule.shiftCode})`)
+              .join(', ');
+            return (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
+                <div className="leading-relaxed">
+                  <span className="font-bold">Peringatan Hari Jumat (CT1):</span> Terdeteksi ≥ 2 CTSO Muslim laki-laki pada CT1 shift Pagi/Siang ({affected}).
+                </div>
+              </div>
+            );
+          })()}
 
           <div>
             <ModernDatePicker

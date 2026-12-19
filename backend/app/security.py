@@ -112,8 +112,8 @@ def _resolve_api_key_user(request: Request, raw_key: str, db: Session) -> UserMo
                 detail=f"API Key tidak memiliki izin scope untuk resource '{segment or path}'.",
             )
 
-    # Update last_used_at (throttled to 60s to avoid write contention on frequent reads)
-    if not key_row.last_used_at or (now_utc - key_row.last_used_at).total_seconds() >= 60:
+    # Update last_used_at (throttled to 5s to keep timestamp responsive without tight-loop write contention)
+    if not key_row.last_used_at or (now_utc - key_row.last_used_at).total_seconds() >= 5:
         try:
             key_row.last_used_at = now_utc
             db.commit()

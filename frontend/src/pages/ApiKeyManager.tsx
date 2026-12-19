@@ -51,16 +51,25 @@ const EXPIRY_OPTIONS = [
   { value: '365', label: '1 Tahun (365 Hari)' },
 ];
 
+function parseApiTimestamp(raw?: string | null): Date | null {
+  if (!raw) return null;
+  const s = raw.trim();
+  const isNaiveIso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(s) && !/(Z|[+-]\d{2}:?\d{2})$/i.test(s);
+  const d = new Date(isNaiveIso ? `${s}Z` : s);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 function formatDateTimeShort(raw?: string | null): string {
   if (!raw) return '-';
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return raw;
+  const d = parseApiTimestamp(raw);
+  if (!d) return raw;
   const yyyy = d.getFullYear();
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
   const hh = String(d.getHours()).padStart(2, '0');
   const min = String(d.getMinutes()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}, ${hh}:${min}`;
+  const sec = String(d.getSeconds()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}, ${hh}:${min}:${sec}`;
 }
 
 export const ApiKeyManager: React.FC = () => {
@@ -406,7 +415,8 @@ export const ApiKeyManager: React.FC = () => {
                 </tr>
               )}
               {keys.map((k) => {
-                const isExpired = Boolean(k.expiresAt && new Date(k.expiresAt).getTime() < Date.now());
+                const expDate = parseApiTimestamp(k.expiresAt);
+                const isExpired = Boolean(expDate && expDate.getTime() < Date.now());
                 return (
                   <tr key={k.id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
                     <td className="py-3 px-4">
