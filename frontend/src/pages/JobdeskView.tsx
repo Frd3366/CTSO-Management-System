@@ -872,7 +872,7 @@ export const JobdeskView: React.FC = () => {
                 </div>
 
                 {/* Staff List */}
-                <div className="p-3 space-y-2 flex-1 max-h-[420px] overflow-y-auto">
+                <div className="p-3 space-y-2 flex-1 min-h-[220px]">
                   {dailyItems.length === 0 ? (
                     <div className="py-10 text-center text-xs text-slate-400 dark:text-gray-500 italic">
                       Tidak ada personel bertugas di {col.code} pada tanggal ini.

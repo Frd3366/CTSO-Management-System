@@ -1046,40 +1046,6 @@ export const RequestsAndLeaves: React.FC = () => {
         </div>
       )}
 
-      {/* Pagination Bar (50 rows per page) */}
-      {totalPages > 1 && (
-        <div className="bg-white dark:bg-[#18181A] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="text-slate-500 dark:text-gray-400 font-mono text-[11px]">
-            Halaman <strong className="text-slate-900 dark:text-white">{safePage}</strong> / {totalPages}
-            {' • '}Menampilkan{' '}
-            <strong className="text-slate-900 dark:text-white">
-              {startIndex + 1}–{Math.min(startIndex + PAGE_SIZE, activeTotalCount)}
-            </strong>{' '}
-            dari {activeTotalCount}
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={safePage <= 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-gray-200 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer transition-colors"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-              <span>Prev</span>
-            </button>
-            <button
-              type="button"
-              disabled={safePage >= totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-gray-200 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/10 cursor-pointer transition-colors"
-            >
-              <span>Next</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* SECTION 2: TIME OFF & LEAVES (Cuti (Leave), Sakit (Sick), Ijin (Personal)) */}
       {activeSection === 'leaves' && (
         <div className="space-y-4">
