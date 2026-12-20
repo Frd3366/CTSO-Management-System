@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import cmsLogo from '../assets/cms-logo.jpeg';
 
 const PREF_KEY = 'cms_device_notif_enabled';
+const AUTO_PROMPT_KEY = 'cms_device_notif_auto_prompted';
 const SEEN_KEY_PREFIX = 'cms_device_notif_seen_v1_';
 const MAX_SEEN_KEYS = 300;
 
@@ -72,12 +73,12 @@ export function getDeviceNotifState(): {
   permission: NotificationPermission | 'unsupported';
   enabled: boolean;
 } {
+  const pref = typeof window !== 'undefined' ? localStorage.getItem(PREF_KEY) : null;
   if (!isDeviceNotifSupported()) {
-    return { supported: false, permission: 'unsupported', enabled: false };
+    return { supported: false, permission: 'unsupported', enabled: pref !== 'false' };
   }
   const permission = Notification.permission;
-  const pref = localStorage.getItem(PREF_KEY);
-  const enabled = permission === 'granted' && pref !== 'false';
+  const enabled = pref !== 'false' && permission !== 'denied';
   return { supported: true, permission, enabled };
 }
 
@@ -86,14 +87,6 @@ export async function toggleDeviceNotifications(): Promise<{
   message: string;
   type: 'success' | 'info' | 'warning' | 'error';
 }> {
-  if (!isDeviceNotifSupported()) {
-    return {
-      enabled: false,
-      message: 'Browser ini tidak mendukung Notification Device.',
-      type: 'warning',
-    };
-  }
-
   const current = getDeviceNotifState();
   if (current.enabled) {
     localStorage.setItem(PREF_KEY, 'false');
@@ -101,6 +94,17 @@ export async function toggleDeviceNotifications(): Promise<{
     return {
       enabled: false,
       message: 'Notification Device dinonaktifkan.',
+      type: 'info',
+    };
+  }
+
+  if (!isDeviceNotifSupported()) {
+    localStorage.setItem(PREF_KEY, 'true');
+    window.dispatchEvent(new Event('cms_device_notif_changed'));
+    playNotificationSound();
+    return {
+      enabled: true,
+      message: 'Notifikasi in-app aktif (browser ini tidak mendukung popup OS).',
       type: 'info',
     };
   }
@@ -129,9 +133,20 @@ export async function toggleDeviceNotifications(): Promise<{
     };
   }
 
+  if (perm === 'default') {
+    localStorage.setItem(PREF_KEY, 'true');
+    window.dispatchEvent(new Event('cms_device_notif_changed'));
+    return {
+      enabled: true,
+      message: 'Notifikasi in-app aktif. Izinkan popup browser jika ingin notifikasi OS.',
+      type: 'info',
+    };
+  }
+
+  window.dispatchEvent(new Event('cms_device_notif_changed'));
   return {
     enabled: false,
-    message: 'Izin Notification Device belum disetujui.',
+    message: 'Izin notifikasi diblokir browser. Aktifkan lewat pengaturan situs di browser Anda.',
     type: 'warning',
   };
 }
@@ -179,6 +194,38 @@ export function useDeviceNotifications() {
       window.removeEventListener('keydown', unlockNotificationAudio);
     };
   }, []);
+
+  // Auto-request browser notification permission once per session on first user interaction (default ON)
+  useEffect(() => {
+    if (!currentUser || !isDeviceNotifSupported()) return;
+    if (localStorage.getItem(PREF_KEY) === 'false') return;
+    if (Notification.permission !== 'default') return;
+    if (sessionStorage.getItem(AUTO_PROMPT_KEY) === '1') return;
+
+    const cleanup = () => {
+      window.removeEventListener('pointerdown', requestOnce);
+      window.removeEventListener('keydown', requestOnce);
+    };
+
+    const requestOnce = () => {
+      cleanup();
+      if (sessionStorage.getItem(AUTO_PROMPT_KEY) === '1') return;
+      sessionStorage.setItem(AUTO_PROMPT_KEY, '1');
+      if (localStorage.getItem(PREF_KEY) === 'false' || Notification.permission !== 'default') return;
+      Notification.requestPermission()
+        .then((perm) => {
+          if (perm === 'granted') {
+            localStorage.setItem(PREF_KEY, 'true');
+          }
+          window.dispatchEvent(new Event('cms_device_notif_changed'));
+        })
+        .catch(() => {});
+    };
+
+    window.addEventListener('pointerdown', requestOnce, { once: true, passive: true });
+    window.addEventListener('keydown', requestOnce, { once: true, passive: true });
+    return cleanup;
+  }, [currentUser?.id]);
 
   useEffect(() => {
     if (!currentUser) {
@@ -331,11 +378,14 @@ export function useDeviceNotifications() {
     const unseen = events.filter((ev) => !seen.has(ev.key));
     if (unseen.length === 0) return;
 
-    const { enabled } = getDeviceNotifState();
-    const shouldPlaySound = localStorage.getItem(PREF_KEY) !== 'false';
-    if (shouldPlaySound) {
-      playNotificationSound();
+    if (localStorage.getItem(PREF_KEY) === 'false') {
+      unseen.forEach((ev) => seen.add(ev.key));
+      saveSeenSet(userKey, seen);
+      return;
     }
+
+    const { enabled } = getDeviceNotifState();
+    playNotificationSound();
     unseen.forEach((ev) => {
       seen.add(ev.key);
       if (enabled && isDeviceNotifSupported() && Notification.permission === 'granted') {

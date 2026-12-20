@@ -10,9 +10,20 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.11.0';
+export const APP_VERSION = 'v1.11.1';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.11.1',
+    date: '21 Des 2026',
+    title: 'Notification Device Aktif Secara Default',
+    changes: [
+      {
+        type: 'improve',
+        text: 'Fitur Notification Device kini aktif (ON) secara default saat pertama kali login dengan permintaan izin notifikasi browser otomatis sekali per sesi dan fallback toast in-app + suara.',
+      },
+    ],
+  },
   {
     version: 'v1.11.0',
     date: '20 Des 2026',
