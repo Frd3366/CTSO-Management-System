@@ -5,6 +5,7 @@ import { Modal } from '../components/common/Modal';
 import { User, UserRole, UserStatus, EmployeeItem } from '../types';
 import { apiClient } from '../api/client';
 import { getTodayIso } from '../utils/dateUtils';
+import { getEmployeeAvatarColor, getAvatarInitials } from '../utils/avatarColors';
 import {
   UserCog,
   Plus,
@@ -585,12 +586,12 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
       </div>
 
       {/* Filter Strip */}
-      <div className="bg-white dark:bg-[#18181A] p-3.5 rounded-2xl border border-slate-200/90 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-        <div className="flex items-center gap-2">
+      <div className="bg-white dark:bg-[#18181A] p-3.5 rounded-2xl border border-slate-200/90 dark:border-white/10 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A] focus:outline-none"
+            className="flex-1 sm:flex-none min-w-[125px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A] focus:outline-none"
           >
             <option value="All">Semua Role</option>
             <option value="Admin">Admin</option>
@@ -601,7 +602,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A] focus:outline-none"
+            className="flex-1 sm:flex-none min-w-[125px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A] focus:outline-none"
           >
             <option value="All">Semua Status</option>
             <option value="pending">
@@ -611,7 +612,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
             <option value="inactive">Inactive</option>
           </select>
 
-          <div className="relative">
+          <div className="relative w-full sm:w-64">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
@@ -620,7 +621,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
               placeholder="Cari user, email, atau Employee ID..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-[#E7F0FE]/50 dark:bg-white/5 text-xs text-[#111111] dark:text-white placeholder-[#647084] dark:placeholder-gray-400 w-64 focus:outline-none focus:border-[#F9C900]"
+              className="pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-[#E7F0FE]/50 dark:bg-white/5 text-xs text-[#111111] dark:text-white placeholder-[#647084] dark:placeholder-gray-400 w-full focus:outline-none focus:border-[#F9C900]"
             />
             {searchTerm && (
               <button
@@ -748,9 +749,17 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                   )}
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-slate-900 text-[#F9C900] font-bold text-xs flex items-center justify-center">
-                        {acc.avatarText || 'US'}
-                      </div>
+                      {(() => {
+                        const av = getEmployeeAvatarColor(acc.employeeId || acc.name, employees);
+                        return (
+                          <div
+                            style={{ backgroundColor: av.bg, color: av.text }}
+                            className="w-7 h-7 rounded-lg font-bold text-xs flex items-center justify-center shrink-0"
+                          >
+                            {getAvatarInitials(acc.name, acc.avatarText || 'US')}
+                          </div>
+                        );
+                      })()}
                       <div>
                         <div className="font-bold text-slate-900 dark:text-white">
                           {acc.name}

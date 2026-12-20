@@ -34,6 +34,7 @@ const Analytics = lazyNamed(() => import('./pages/Analytics'), 'Analytics');
 const SettingsProfile = lazyNamed(() => import('./pages/SettingsProfile'), 'SettingsProfile');
 const WhatsNew = lazyNamed(() => import('./pages/WhatsNew'), 'WhatsNew');
 const ApiKeyManager = lazyNamed(() => import('./pages/ApiKeyManager'), 'ApiKeyManager');
+const BackupRestore = lazyNamed(() => import('./pages/BackupRestore'), 'BackupRestore');
 
 const PageLoader: React.FC = () => (
   <div className="min-h-[50vh] flex items-center justify-center">
@@ -195,6 +196,7 @@ export const App: React.FC = () => {
                     }
                   />
                   <Route path="settings/profile" element={<ProtectedRoute pageKey="profile"><SettingsProfile /></ProtectedRoute>} />
+                  <Route path="system/backup-restore" element={<ProtectedRoute pageKey="backup-restore"><BackupRestore /></ProtectedRoute>} />
                   <Route path="system/api-keys" element={<ProtectedRoute pageKey="api-keys"><ApiKeyManager /></ProtectedRoute>} />
                   <Route path="whats-new" element={<WhatsNew />} />
                 </Route>

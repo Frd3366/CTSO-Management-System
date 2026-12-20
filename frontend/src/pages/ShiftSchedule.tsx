@@ -4,13 +4,11 @@ import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/common/Modal';
 import { DateMarkerModal, DateMarkerInfo } from '../components/common/DateMarkerModal';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
-import { GoogleSheetsBackupModal } from '../components/common/GoogleSheetsBackupModal';
 import { EmployeeMultiSelectFilter, SelectedEmployeeChips } from '../components/common/EmployeeMultiSelectFilter';
 import {
   ScheduleApprovalPreview,
   computeApprovalSchedulePreview
 } from '../components/requests/ScheduleApprovalPreview';
-import { getGoogleSheetsConfig, GoogleSheetsBackupConfig } from '../utils/googleSheetsBackup';
 import { LeaveRecord, RosterChangeRequest, ScheduleAssignment, WorkLocation } from '../types';
 import { apiClient } from '../api/client';
 import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, toCssSlug, isOffShiftCode } from '../utils/codeStyles';
@@ -48,7 +46,6 @@ import {
   Send,
   CheckCircle2,
   AlertTriangle,
-  FileSpreadsheet,
   Check,
   StickyNote,
   X,
@@ -120,14 +117,6 @@ export const ShiftSchedule: React.FC = () => {
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [isGSheetsModalOpen, setIsGSheetsModalOpen] = useState(false);
-  const [gsheetsConfig, setGsheetsConfig] = useState<GoogleSheetsBackupConfig>(getGoogleSheetsConfig);
-
-  useEffect(() => {
-    const refreshGSheets = () => setGsheetsConfig(getGoogleSheetsConfig());
-    window.addEventListener('cms_gsheets_config_updated', refreshGSheets);
-    return () => window.removeEventListener('cms_gsheets_config_updated', refreshGSheets);
-  }, []);
 
   // Manual Form State
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -826,22 +815,6 @@ export const ShiftSchedule: React.FC = () => {
               >
                 <Layers className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" aria-hidden="true" />
                 <span>Bulk Deploy</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsGSheetsModalOpen(true)}
-                className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-[#202020] hover:bg-[#FFE160]/20 text-[#202020] dark:text-gray-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-                title="Auto Backup Roster ke Google Sheets (Setiap 1 Jam)"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" aria-hidden="true" />
-                <span>Auto Backup Sheets</span>
-                {gsheetsConfig.enabled && (
-                  <span
-                    className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#202020]"
-                    title="Auto Backup Active"
-                  />
-                )}
               </button>
 
               <button
@@ -2304,12 +2277,6 @@ export const ShiftSchedule: React.FC = () => {
       <DateMarkerModal
         marker={viewingDateMarker}
         onClose={() => setViewingDateMarker(null)}
-      />
-
-      {/* Google Sheets Auto Backup Modal */}
-      <GoogleSheetsBackupModal
-        isOpen={isGSheetsModalOpen}
-        onClose={() => setIsGSheetsModalOpen(false)}
       />
 
       {/* Detail & Approval Preview Modal directly from Schedule */}

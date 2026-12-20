@@ -10,9 +10,32 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.10.0';
+export const APP_VERSION = 'v1.11.0';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.11.0',
+    date: '20 Des 2026',
+    title: 'Kalender Requests & Leaves, Backup & Restore 2 Tahun, Avatar Unik & Riwayat Login',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Halaman Calendar (tampilan Per Bulan & 1 Tahun) pada Requests & Leaves dengan avatar stack khusus pengajuan Approved, penanda Hari Minggu, Hari Libur Nasional, Hari Penting, dan kontras mode dark yang lebih terang.',
+      },
+      {
+        type: 'feat',
+        text: 'Halaman khusus Backup & Restore di menu System (memindahkan tombol Auto-Backup dari Schedule) dengan sinkronisasi 9 tab penting Google Sheets, fitur Restore ke PostgreSQL, serta retensi otomatis maksimal 2 tahun untuk Database dan Sheet (Master Data tetap permanen).',
+      },
+      {
+        type: 'feat',
+        text: 'Warna avatar unik per karyawan di seluruh halaman dan daftar Riwayat Login (20 terakhir) di menu Profile.',
+      },
+      {
+        type: 'fix',
+        text: 'Perbaikan layout kotak pencarian User Accounts pada tampilan mobile agar tidak keluar dari frame.',
+      },
+    ],
+  },
   {
     version: 'v1.10.0',
     date: '19 Des 2026',

@@ -29,6 +29,8 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
 public_router = APIRouter()
 
 MAX_LOG_ROWS = 1000
+RETENTION_YEARS = 2
+_ISO_DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
 
 
 def _prune_oldest_rows(db: Session, model, order_col, max_rows: int = MAX_LOG_ROWS):
@@ -48,6 +50,171 @@ def _prune_oldest_rows(db: Session, model, order_col, max_rows: int = MAX_LOG_RO
                 db.commit()
     except Exception:
         db.rollback()
+
+
+def _two_year_cutoff_wita(years: int = RETENTION_YEARS) -> tuple[str, datetime]:
+    """Return (cutoff_iso_date, cutoff_utc_naive) representing `years` calendar years ago in WITA."""
+    now_utc = datetime.utcnow()
+    now_wita = now_utc + timedelta(hours=8)
+    try:
+        cutoff_wita = now_wita.replace(year=now_wita.year - years, hour=0, minute=0, second=0, microsecond=0)
+    except ValueError:
+        cutoff_wita = now_wita.replace(year=now_wita.year - years, month=2, day=28, hour=0, minute=0, second=0, microsecond=0)
+    return cutoff_wita.strftime("%Y-%m-%d"), cutoff_wita - timedelta(hours=8)
+
+
+def _extract_iso_date(value) -> Optional[str]:
+    if value is None:
+        return None
+    m = _ISO_DATE_RE.match(str(value).strip())
+    return m.group(1) if m else None
+
+
+def _is_within_retention(date_val, cutoff_iso: str) -> bool:
+    iso = _extract_iso_date(date_val)
+    if iso and iso < cutoff_iso:
+        return False
+    return True
+
+
+def _filter_gsheets_payload_retention(payload: dict, cutoff_iso: str) -> dict:
+    """Drop time-series rows older than cutoff_iso from a Google Sheets backup payload."""
+    out = dict(payload)
+    out["retentionYears"] = RETENTION_YEARS
+    out["retentionCutoffDate"] = cutoff_iso
+
+    if isinstance(payload.get("schedules"), list):
+        out["schedules"] = [
+            row for row in payload["schedules"]
+            if not (isinstance(row, list) and len(row) > 1) or _is_within_retention(row[1], cutoff_iso)
+        ]
+
+    if isinstance(payload.get("requests"), list):
+        filtered_reqs = []
+        for row in payload["requests"]:
+            if not isinstance(row, list):
+                filtered_reqs.append(row)
+                continue
+            primary = row[7] if len(row) > 7 and str(row[7] or "").strip() else (row[6] if len(row) > 6 else "")
+            swap_d = row[9] if len(row) > 9 else ""
+            if _is_within_retention(primary, cutoff_iso) or (
+                str(swap_d or "").strip() and _is_within_retention(swap_d, cutoff_iso)
+            ):
+                filtered_reqs.append(row)
+        out["requests"] = filtered_reqs
+
+    if isinstance(payload.get("leaves"), list):
+        filtered_leaves = []
+        for row in payload["leaves"]:
+            if not isinstance(row, list):
+                filtered_leaves.append(row)
+                continue
+            eff = row[5] if len(row) > 5 and str(row[5] or "").strip() else (row[4] if len(row) > 4 else "")
+            if _is_within_retention(eff, cutoff_iso):
+                filtered_leaves.append(row)
+        out["leaves"] = filtered_leaves
+
+    if isinstance(payload.get("announcements"), list):
+        out["announcements"] = [
+            row for row in payload["announcements"]
+            if not (isinstance(row, list) and len(row) > 6) or _is_within_retention(row[6], cutoff_iso)
+        ]
+
+    if isinstance(payload.get("holidays"), list):
+        out["holidays"] = [
+            row for row in payload["holidays"]
+            if not (isinstance(row, list) and len(row) > 0) or _is_within_retention(row[0], cutoff_iso)
+        ]
+
+    return out
+
+
+def purge_expired_operational_data(
+    db: Session,
+    actor_name: str = "System",
+    actor_role: str = "System",
+    log_if_deleted: bool = True,
+) -> dict:
+    """Delete operational/historical records older than RETENTION_YEARS. Master tables are untouched."""
+    cutoff_iso, cutoff_utc = _two_year_cutoff_wita(RETENTION_YEARS)
+    counts: dict[str, int] = {}
+    try:
+        counts["schedules"] = (
+            db.query(ScheduleModel)
+            .filter(func.length(ScheduleModel.date) == 10, ScheduleModel.date < cutoff_iso)
+            .delete(synchronize_session=False)
+        )
+
+        req_eff_end = func.coalesce(func.nullif(RosterRequestModel.end_date, ""), RosterRequestModel.work_date)
+        counts["requests"] = (
+            db.query(RosterRequestModel)
+            .filter(
+                func.length(req_eff_end) == 10,
+                req_eff_end < cutoff_iso,
+                or_(
+                    RosterRequestModel.swap_date.is_(None),
+                    RosterRequestModel.swap_date == "",
+                    (func.length(RosterRequestModel.swap_date) == 10) & (RosterRequestModel.swap_date < cutoff_iso),
+                ),
+            )
+            .delete(synchronize_session=False)
+        )
+
+        leave_eff_end = func.coalesce(func.nullif(LeaveModel.end_date, ""), LeaveModel.start_date)
+        counts["leaves"] = (
+            db.query(LeaveModel)
+            .filter(func.length(leave_eff_end) == 10, leave_eff_end < cutoff_iso)
+            .delete(synchronize_session=False)
+        )
+
+        counts["holidays"] = (
+            db.query(HolidayModel)
+            .filter(func.length(HolidayModel.date) == 10, HolidayModel.date < cutoff_iso)
+            .delete(synchronize_session=False)
+        )
+
+        counts["announcements"] = (
+            db.query(AnnouncementModel)
+            .filter(AnnouncementModel.created_at.isnot(None), AnnouncementModel.created_at < cutoff_utc)
+            .delete(synchronize_session=False)
+        )
+
+        counts["schedule_histories"] = (
+            db.query(ScheduleHistoryModel)
+            .filter(ScheduleHistoryModel.timestamp.isnot(None), ScheduleHistoryModel.timestamp < cutoff_utc)
+            .delete(synchronize_session=False)
+        )
+
+        counts["activity_logs"] = (
+            db.query(ActivityLogModel)
+            .filter(ActivityLogModel.timestamp.isnot(None), ActivityLogModel.timestamp < cutoff_utc)
+            .delete(synchronize_session=False)
+        )
+
+        total_deleted = sum(counts.values())
+        db.commit()
+
+        if total_deleted > 0 and log_if_deleted:
+            summary = ", ".join(f"{k}={v}" for k, v in counts.items() if v > 0)
+            db.add(ActivityLogModel(
+                user_name=actor_name,
+                user_role=actor_role,
+                action="RETENTION_PURGE",
+                details=f"Auto-delete data > {RETENTION_YEARS} tahun (sebelum {cutoff_iso}): {summary}",
+                ip_address="server",
+                timestamp=datetime.utcnow(),
+            ))
+            db.commit()
+
+        return {
+            "cutoffDate": cutoff_iso,
+            "retentionYears": RETENTION_YEARS,
+            "deleted": counts,
+            "totalDeleted": total_deleted,
+        }
+    except Exception:
+        db.rollback()
+        raise
 
 
 def _parse_json_safe(raw: Optional[str]):
@@ -1760,7 +1927,8 @@ def save_gsheets_config(
 @router.post("/gsheets/backup")
 def execute_gsheets_backup(
     data: dict,
-    _: UserModel = Depends(require_admin_or_spv)
+    db: Session = Depends(get_db),
+    actor: UserModel = Depends(require_admin_or_spv),
 ):
     import urllib.request
     import json
@@ -1778,7 +1946,14 @@ def execute_gsheets_backup(
             detail="scriptUrl harus menggunakan HTTPS dengan domain resmi Google Apps Script (script.google.com)."
         )
 
-    body = json.dumps(payload).encode("utf-8")
+    try:
+        purge_expired_operational_data(db, actor_name=actor.name, actor_role=actor.role)
+    except Exception:
+        pass
+
+    cutoff_iso, _ = _two_year_cutoff_wita(RETENTION_YEARS)
+    filtered_payload = _filter_gsheets_payload_retention(payload, cutoff_iso)
+    body = json.dumps(filtered_payload).encode("utf-8")
     req = urllib.request.Request(script_url, data=body, headers={"Content-Type": "application/json"})
 
     try:
@@ -1787,6 +1962,385 @@ def execute_gsheets_backup(
             return {"success": True, "result": res_text}
     except Exception as e:
         return {"success": False, "error": str(e)}
+
+
+@router.post("/gsheets/restore")
+def fetch_gsheets_restore(
+    data: dict,
+    _: UserModel = Depends(require_admin_or_spv)
+):
+    import urllib.request
+
+    script_url = (data.get("scriptUrl") or "").strip()
+    if not script_url:
+        raise HTTPException(status_code=400, detail="scriptUrl wajib diisi.")
+
+    parsed = urlparse(script_url)
+    if parsed.scheme != "https" or (parsed.hostname or "").lower() not in _ALLOWED_GSHEETS_HOSTS:
+        raise HTTPException(
+            status_code=400,
+            detail="scriptUrl harus menggunakan HTTPS dengan domain resmi Google Apps Script (script.google.com)."
+        )
+
+    body = json.dumps({
+        "action": "restore",
+        "sheetUrl": (data.get("sheetUrl") or "").strip(),
+        "spreadsheetId": (data.get("spreadsheetId") or "").strip(),
+    }).encode("utf-8")
+    req = urllib.request.Request(script_url, data=body, headers={"Content-Type": "application/json"})
+
+    try:
+        with urllib.request.urlopen(req, timeout=25) as response:
+            res_text = response.read().decode("utf-8", errors="ignore")
+            parsed_json = json.loads(res_text)
+            if not isinstance(parsed_json, dict) or parsed_json.get("ok") is False:
+                return {
+                    "success": False,
+                    "error": (parsed_json.get("error") if isinstance(parsed_json, dict) else None)
+                    or "Apps Script tidak mengembalikan data restore yang valid. Pastikan script sudah di-update & redeploy.",
+                }
+            return {"success": True, "data": parsed_json}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+_ALLOWED_RESTORE_SECTIONS = {
+    "employees",
+    "shifts",
+    "jobdesks",
+    "schedules",
+    "requests",
+    "leaves",
+    "announcements",
+    "holidays",
+    "customAgents",
+}
+
+
+@router.post("/backup/restore")
+def restore_from_snapshot(
+    payload: dict,
+    db: Session = Depends(get_db),
+    admin: UserModel = Depends(require_admin),
+):
+    snapshot = payload.get("snapshot") if isinstance(payload, dict) else None
+    if not isinstance(snapshot, dict):
+        raise HTTPException(status_code=400, detail="Snapshot restore tidak valid.")
+
+    requested_sections = payload.get("sections")
+    if isinstance(requested_sections, list) and requested_sections:
+        sections = [s for s in requested_sections if s in _ALLOWED_RESTORE_SECTIONS]
+    else:
+        sections = sorted(_ALLOWED_RESTORE_SECTIONS)
+
+    cutoff_iso, _ = _two_year_cutoff_wita(RETENTION_YEARS)
+    counts: dict[str, int] = {}
+    try:
+        if "employees" in sections and isinstance(snapshot.get("employees"), list):
+            c = 0
+            for e in snapshot["employees"]:
+                emp_no = str(e.get("employeeNo") or "").strip()
+                name = str(e.get("name") or "").strip()
+                if not emp_no and not name:
+                    continue
+                exist = None
+                if e.get("id"):
+                    exist = db.query(EmployeeModel).filter(EmployeeModel.id == str(e["id"])).first()
+                if not exist and emp_no:
+                    exist = db.query(EmployeeModel).filter(EmployeeModel.employee_no == emp_no).first()
+                lvl = str(e.get("level") or "Junior").strip()
+                if lvl.lower() == "intership":
+                    lvl = "Internship"
+                if exist:
+                    exist.employee_no = emp_no or exist.employee_no
+                    exist.name = name or exist.name
+                    exist.nickname = e.get("nickname") or None
+                    exist.gender = str(e.get("gender") or exist.gender or "male")
+                    exist.religion = e.get("religion") or None
+                    exist.level = lvl
+                    exist.role = str(e.get("role") or exist.role or "Employee")
+                    exist.email = str(e.get("email") or exist.email or "")
+                    exist.default_location = str(e.get("defaultLocation") or exist.default_location or "Badung")
+                    exist.status = str(e.get("status") or exist.status or "active")
+                else:
+                    db.add(EmployeeModel(
+                        id=str(e["id"]) if e.get("id") else None,
+                        employee_no=emp_no or name,
+                        name=name or emp_no,
+                        nickname=e.get("nickname") or None,
+                        gender=str(e.get("gender") or "male"),
+                        religion=e.get("religion") or None,
+                        level=lvl,
+                        role=str(e.get("role") or "Employee"),
+                        email=str(e.get("email") or ""),
+                        default_location=str(e.get("defaultLocation") or "Badung"),
+                        status=str(e.get("status") or "active"),
+                    ))
+                c += 1
+            counts["employees"] = c
+
+        if "shifts" in sections and isinstance(snapshot.get("shifts"), list):
+            c = 0
+            for s in snapshot["shifts"]:
+                code = str(s.get("code") or "").strip()
+                if not code:
+                    continue
+                exist = db.query(ShiftModel).filter(ShiftModel.code == code).first()
+                is_active = str(s.get("status") or "active").lower() != "inactive"
+                if exist:
+                    exist.name = str(s.get("name") or exist.name)
+                    exist.start_time = str(s.get("startTime") or exist.start_time)
+                    exist.end_time = str(s.get("endTime") or exist.end_time)
+                    exist.end_day_offset = int(s.get("endDayOffset") or 0)
+                    exist.color = str(s.get("color") or exist.color or "#F9C900")
+                    exist.is_off = bool(s.get("isOff", exist.is_off))
+                    exist.is_active = is_active
+                else:
+                    db.add(ShiftModel(
+                        id=str(s["id"]) if s.get("id") else None,
+                        code=code,
+                        name=str(s.get("name") or code),
+                        start_time=str(s.get("startTime") or "08:00"),
+                        end_time=str(s.get("endTime") or "16:00"),
+                        end_day_offset=int(s.get("endDayOffset") or 0),
+                        color=str(s.get("color") or "#F9C900"),
+                        is_off=bool(s.get("isOff", False)),
+                        is_active=is_active,
+                    ))
+                c += 1
+            counts["shifts"] = c
+
+        if "jobdesks" in sections and isinstance(snapshot.get("jobdesks"), list):
+            c = 0
+            for j in snapshot["jobdesks"]:
+                code = str(j.get("code") or "").strip()
+                if not code:
+                    continue
+                exist = db.query(JobdeskModel).filter(JobdeskModel.code == code).first()
+                is_active = str(j.get("status") or "active").lower() != "inactive"
+                if exist:
+                    exist.name = str(j.get("name") or exist.name)
+                    exist.description = str(j.get("description") or "")
+                    exist.color = str(j.get("color") or exist.color or "#38BDF8")
+                    exist.is_active = is_active
+                else:
+                    db.add(JobdeskModel(
+                        id=str(j["id"]) if j.get("id") else None,
+                        code=code,
+                        name=str(j.get("name") or code),
+                        description=str(j.get("description") or ""),
+                        color=str(j.get("color") or "#38BDF8"),
+                        is_active=is_active,
+                    ))
+                c += 1
+            counts["jobdesks"] = c
+
+        if "schedules" in sections and isinstance(snapshot.get("schedules"), list):
+            c = 0
+            for sc in snapshot["schedules"]:
+                dt = str(sc.get("date") or "").strip()
+                emp_id = str(sc.get("employeeId") or "").strip()
+                emp_code = str(sc.get("employeeCode") or "").strip()
+                if not dt or (not emp_id and not emp_code):
+                    continue
+                if not _is_within_retention(dt, cutoff_iso):
+                    continue
+                exist = None
+                if sc.get("id"):
+                    exist = db.query(ScheduleModel).filter(ScheduleModel.id == str(sc["id"])).first()
+                if not exist and emp_id:
+                    exist = db.query(ScheduleModel).filter(
+                        ScheduleModel.employee_id == emp_id,
+                        ScheduleModel.date == dt,
+                    ).first()
+                if exist:
+                    exist.employee_name = str(sc.get("employeeName") or exist.employee_name)
+                    exist.employee_code = emp_code or exist.employee_code
+                    exist.shift_code = str(sc.get("shiftCode") or exist.shift_code)
+                    exist.jobdesk_code = sc.get("jobdeskCode") or None
+                    exist.agent = sc.get("agent") or None
+                    exist.location = sc.get("location") or None
+                    exist.publication_status = str(sc.get("publicationStatus") or "Published")
+                    exist.note = sc.get("note") or None
+                else:
+                    db.add(ScheduleModel(
+                        id=str(sc["id"]) if sc.get("id") else None,
+                        employee_id=emp_id or emp_code,
+                        employee_name=str(sc.get("employeeName") or ""),
+                        employee_code=emp_code or emp_id,
+                        date=dt,
+                        shift_code=str(sc.get("shiftCode") or "OFF"),
+                        jobdesk_code=sc.get("jobdeskCode") or None,
+                        agent=sc.get("agent") or None,
+                        location=sc.get("location") or None,
+                        publication_status=str(sc.get("publicationStatus") or "Published"),
+                        note=sc.get("note") or None,
+                    ))
+                c += 1
+            counts["schedules"] = c
+
+        if "requests" in sections and isinstance(snapshot.get("requests"), list):
+            c = 0
+            for r in snapshot["requests"]:
+                rid = str(r.get("id") or "").strip()
+                work_date = str(r.get("workDate") or "").strip()
+                req_type = str(r.get("requestType") or "").strip()
+                if not rid or not work_date or not req_type:
+                    continue
+                eff_end = str(r.get("endDate") or "").strip() or work_date
+                swap_d = str(r.get("swapDate") or "").strip()
+                if not _is_within_retention(eff_end, cutoff_iso) and (not swap_d or not _is_within_retention(swap_d, cutoff_iso)):
+                    continue
+                exist = db.query(RosterRequestModel).filter(RosterRequestModel.id == rid).first()
+                dow_val = r.get("daysOfWeek")
+                dow_str = _serialize_days_of_week(dow_val) if isinstance(dow_val, list) else (str(dow_val).strip() or None if dow_val else None)
+                if exist:
+                    exist.request_type = req_type
+                    exist.requester_employee_id = str(r.get("requesterEmployeeId") or exist.requester_employee_id)
+                    exist.requester_name = str(r.get("requesterName") or exist.requester_name)
+                    exist.replacement_employee_id = r.get("replacementEmployeeId") or None
+                    exist.replacement_name = r.get("replacementName") or None
+                    exist.work_date = work_date
+                    exist.end_date = r.get("endDate") or None
+                    exist.days_of_week = dow_str
+                    exist.swap_date = r.get("swapDate") or None
+                    exist.current_shift = r.get("currentShift") or None
+                    exist.requested_shift = r.get("requestedShift") or None
+                    exist.requested_jobdesk = r.get("requestedJobdesk") or None
+                    exist.status = str(r.get("status") or exist.status)
+                    exist.reason = str(r.get("reason") or "")
+                    exist.rejection_reason = r.get("rejectionReason") or None
+                    exist.need_review_reason = r.get("needReviewReason") or None
+                else:
+                    db.add(RosterRequestModel(
+                        id=rid,
+                        request_type=req_type,
+                        requester_employee_id=str(r.get("requesterEmployeeId") or ""),
+                        requester_name=str(r.get("requesterName") or ""),
+                        replacement_employee_id=r.get("replacementEmployeeId") or None,
+                        replacement_name=r.get("replacementName") or None,
+                        work_date=work_date,
+                        end_date=r.get("endDate") or None,
+                        days_of_week=dow_str,
+                        swap_date=r.get("swapDate") or None,
+                        current_shift=r.get("currentShift") or None,
+                        requested_shift=r.get("requestedShift") or None,
+                        requested_jobdesk=r.get("requestedJobdesk") or None,
+                        status=str(r.get("status") or "Pending Approval"),
+                        reason=str(r.get("reason") or ""),
+                        rejection_reason=r.get("rejectionReason") or None,
+                        need_review_reason=r.get("needReviewReason") or None,
+                    ))
+                c += 1
+            counts["requests"] = c
+
+        if "leaves" in sections and isinstance(snapshot.get("leaves"), list):
+            c = 0
+            for l in snapshot["leaves"]:
+                lid = str(l.get("id") or "").strip()
+                start_d = str(l.get("startDate") or "").strip()
+                if not lid or not start_d:
+                    continue
+                end_d = str(l.get("endDate") or "").strip() or start_d
+                if not _is_within_retention(end_d, cutoff_iso):
+                    continue
+                exist = db.query(LeaveModel).filter(LeaveModel.id == lid).first()
+                if exist:
+                    exist.employee_id = str(l.get("employeeId") or exist.employee_id)
+                    exist.employee_name = str(l.get("employeeName") or exist.employee_name)
+                    exist.type = str(l.get("type") or exist.type)
+                    exist.start_date = start_d
+                    exist.end_date = str(l.get("endDate") or start_d)
+                    exist.status = str(l.get("status") or exist.status)
+                    exist.reason = str(l.get("reason") or "")
+                    exist.rejection_reason = l.get("rejectionReason") or None
+                    exist.need_review_reason = l.get("needReviewReason") or None
+                else:
+                    db.add(LeaveModel(
+                        id=lid,
+                        employee_id=str(l.get("employeeId") or ""),
+                        employee_name=str(l.get("employeeName") or ""),
+                        type=str(l.get("type") or "Cuti Tahunan"),
+                        start_date=start_d,
+                        end_date=str(l.get("endDate") or start_d),
+                        status=str(l.get("status") or "Pending"),
+                        reason=str(l.get("reason") or ""),
+                        rejection_reason=l.get("rejectionReason") or None,
+                        need_review_reason=l.get("needReviewReason") or None,
+                    ))
+                c += 1
+            counts["leaves"] = c
+
+        if "announcements" in sections and isinstance(snapshot.get("announcements"), list):
+            c = 0
+            for a in snapshot["announcements"]:
+                title = str(a.get("title") or "").strip()
+                if not title:
+                    continue
+                if not _is_within_retention(a.get("publishDate"), cutoff_iso):
+                    continue
+                aid = str(a.get("id") or "").strip()
+                exist = db.query(AnnouncementModel).filter(AnnouncementModel.id == aid).first() if aid else None
+                if exist:
+                    exist.title = title
+                    exist.content = str(a.get("content") or "")
+                    exist.priority = str(a.get("priority") or "Normal")
+                    exist.status = str(a.get("status") or "Published")
+                    exist.author_name = str(a.get("authorName") or exist.author_name)
+                else:
+                    db.add(AnnouncementModel(
+                        id=aid or None,
+                        title=title,
+                        content=str(a.get("content") or ""),
+                        priority=str(a.get("priority") or "Normal"),
+                        status=str(a.get("status") or "Published"),
+                        author_name=str(a.get("authorName") or admin.name or "Administrator"),
+                    ))
+                c += 1
+            counts["announcements"] = c
+
+        if "holidays" in sections and isinstance(snapshot.get("holidays"), list):
+            c = 0
+            for h in snapshot["holidays"]:
+                h_date = str(h.get("date") or "").strip()
+                h_name = str(h.get("name") or "").strip()
+                if not h_date or not h_name:
+                    continue
+                if not _is_within_retention(h_date, cutoff_iso):
+                    continue
+                kind = "important" if str(h.get("kind") or "").lower() == "important" else "holiday"
+                exist = db.query(HolidayModel).filter(HolidayModel.date == h_date).first()
+                if exist:
+                    exist.name = h_name
+                    exist.kind = kind
+                else:
+                    db.add(HolidayModel(date=h_date, name=h_name, kind=kind))
+                c += 1
+            counts["holidays"] = c
+
+        if "customAgents" in sections and isinstance(snapshot.get("customAgents"), list):
+            clean = _clean_agent_list(snapshot["customAgents"])
+            p = db.query(PermissionModel).filter(PermissionModel.role == "custom_agents").first()
+            if p:
+                p.permissions_json = json.dumps(clean)
+            else:
+                db.add(PermissionModel(role="custom_agents", permissions_json=json.dumps(clean)))
+            counts["customAgents"] = len(clean)
+
+        summary = ", ".join(f"{k}={v}" for k, v in counts.items()) or "kosong"
+        db.add(ActivityLogModel(
+            user_name=admin.name,
+            user_role=admin.role,
+            action="RESTORE_BACKUP",
+            details=f"Restore data dari Google Sheets ({summary})",
+            ip_address="server",
+            timestamp=datetime.utcnow(),
+        ))
+        db.commit()
+        return {"success": True, "counts": counts}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Restore gagal dan di-rollback: {str(e)}")
 
 
 # ==========================================

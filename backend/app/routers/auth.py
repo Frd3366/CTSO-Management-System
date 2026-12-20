@@ -9,7 +9,7 @@ import time
 import uuid
 from ..config import settings
 from ..database import get_db
-from ..models import UserModel, EmployeeModel, ScheduleModel
+from ..models import UserModel, EmployeeModel, ScheduleModel, ActivityLogModel
 from ..schemas import LoginRequest, SsoCallbackRequest, TokenResponse, UserCreate, UserUpdate, PasswordUpdate
 from ..security import (
     verify_password,
@@ -116,10 +116,11 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
             detail="Akun Anda saat ini tidak aktif. Silakan hubungi Admin."
         )
 
-    # Record real-time login timestamp
+    # Record real-time login timestamp & login history entry
     user.last_login = datetime.utcnow()
     db.commit()
     db.refresh(user)
+    _record_login_log(db, user, request, "Password")
 
     token = create_access_token({
         "sub": user.id,
@@ -142,6 +143,22 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
             "lastLogin": user.last_login.isoformat() + "Z" if user.last_login else None
         }
     }
+
+
+def _record_login_log(db: Session, user: UserModel, request: Request, method: str = "Password") -> None:
+    try:
+        log = ActivityLogModel(
+            user_name=user.name,
+            user_role=user.role,
+            action="USER_LOGIN",
+            details=f"uid:{user.id} | Login via {method}",
+            ip_address=_client_ip(request),
+            timestamp=datetime.utcnow(),
+        )
+        db.add(log)
+        db.commit()
+    except Exception:
+        db.rollback()
 
 
 def _map_workspace_role(ws_user: dict, sso_role: str, existing_role: Optional[str] = None) -> str:
@@ -352,7 +369,7 @@ def get_sso_config():
 
 
 @router.post("/sso/callback")
-def sso_callback(req: SsoCallbackRequest, db: Session = Depends(get_db)):
+def sso_callback(req: SsoCallbackRequest, request: Request, db: Session = Depends(get_db)):
     if not settings.sso_enabled:
         raise HTTPException(status_code=503, detail="SSO CTSO WorkSpace belum dikonfigurasi di server.")
     code = (req.code or "").strip()
@@ -375,6 +392,7 @@ def sso_callback(req: SsoCallbackRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=502, detail="Respons grant SSO dari CTSO WorkSpace tidak valid.")
 
     user = _resolve_or_provision_sso_user(db, ws_user, sso_role)
+    _record_login_log(db, user, request, "SSO")
     token = create_access_token({
         "sub": user.id,
         "email": user.email,
@@ -399,6 +417,36 @@ def sso_callback(req: SsoCallbackRequest, db: Session = Depends(get_db)):
             "ctsoName": ws_user.get("ctsoName"),
         },
     }
+
+
+@router.get("/me/login-history")
+def get_my_login_history(
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user),
+):
+    rows = (
+        db.query(ActivityLogModel)
+        .filter(
+            ActivityLogModel.action == "USER_LOGIN",
+            or_(
+                ActivityLogModel.details.like(f"uid:{current_user.id} |%"),
+                func.lower(func.trim(ActivityLogModel.user_name)) == (current_user.name or "").strip().lower(),
+            ),
+        )
+        .order_by(ActivityLogModel.timestamp.desc())
+        .limit(20)
+        .all()
+    )
+    items = [
+        {
+            "id": r.id,
+            "timestamp": (r.timestamp.isoformat() + "Z") if r.timestamp else None,
+            "ipAddress": r.ip_address or "-",
+            "method": "SSO" if "SSO" in (r.details or "") else "Password",
+        }
+        for r in rows
+    ]
+    return {"success": True, "items": items}
 
 
 @router.post("/sso/verify")

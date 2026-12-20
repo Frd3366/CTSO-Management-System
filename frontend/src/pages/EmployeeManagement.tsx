@@ -5,6 +5,7 @@ import { Modal } from '../components/common/Modal';
 import { EmployeeItem, WorkLocation } from '../types';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getTodayIso } from '../utils/dateUtils';
+import { getEmployeeAvatarColor, getAvatarInitials } from '../utils/avatarColors';
 import {
   Users,
   Search,
@@ -444,7 +445,20 @@ export const EmployeeManagement: React.FC = () => {
                       {emp.employeeNo}
                     </td>
                     <td className="py-3 px-4">
-                      <div className="font-bold text-slate-900 dark:text-white">{emp.name}</div>
+                      {(() => {
+                        const av = getEmployeeAvatarColor(emp.id || emp.employeeNo || emp.name, employees);
+                        return (
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              style={{ backgroundColor: av.bg, color: av.text }}
+                              className="w-8 h-8 rounded-xl font-black text-[11px] flex items-center justify-center shrink-0 shadow-2xs"
+                            >
+                              {getAvatarInitials(emp.name, 'EM')}
+                            </span>
+                            <div className="font-bold text-slate-900 dark:text-white">{emp.name}</div>
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="py-3 px-4 text-slate-700 dark:text-gray-300 font-medium">
                       {emp.nickname?.trim() || <span className="text-slate-400 dark:text-gray-600">-</span>}

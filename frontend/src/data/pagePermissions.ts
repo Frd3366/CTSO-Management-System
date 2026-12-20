@@ -108,6 +108,13 @@ export const APP_PERMISSION_PAGES: PagePermissionMeta[] = [
     group: 'Management & Pengaturan',
   },
   {
+    key: 'backup-restore',
+    label: 'Backup & Restore',
+    path: '/system/backup-restore',
+    description: 'Backup otomatis & restore data penting dari/ke Google Sheets.',
+    group: 'Management & Pengaturan',
+  },
+  {
     key: 'api-keys',
     label: 'API Manager',
     path: '/system/api-keys',
@@ -135,6 +142,7 @@ export const DEFAULT_ROLE_ACCESS_MATRIX: RoleAccessMatrix = {
     users: 'no_access',
     logging: 'no_access',
     profile: 'view',
+    'backup-restore': 'no_access',
     'api-keys': 'no_access',
   },
   SPV: {
@@ -152,6 +160,7 @@ export const DEFAULT_ROLE_ACCESS_MATRIX: RoleAccessMatrix = {
     users: 'no_access',
     logging: 'view',
     profile: 'view',
+    'backup-restore': 'edit',
     'api-keys': 'no_access',
   },
   Admin: buildAdminFullAccess(),

@@ -7,6 +7,7 @@ import { RosterChangeRequest, LeaveRecord, RequestType, LeaveType } from '../typ
 import { getShiftBadgeStyle, getJobdeskBadgeStyle } from '../utils/codeStyles';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { ScheduleApprovalPreview } from '../components/requests/ScheduleApprovalPreview';
+import { RequestLeaveCalendar } from '../components/requests/RequestLeaveCalendar';
 import { getTodayIso, expandDateRangeIso, formatDaysOfWeekIndo } from '../utils/dateUtils';
 import {
   getTelegramConfig,
@@ -118,8 +119,8 @@ export const RequestsAndLeaves: React.FC = () => {
   } = useAuth();
   const { showToast } = useToast();
 
-  // Active Main Section: 'shifts' (Shift & Roster Changes) or 'leaves' (Time Off & Leaves)
-  const [activeSection, setActiveSection] = useState<'shifts' | 'leaves'>('shifts');
+  // Active Main Section: 'shifts', 'leaves', or 'calendar'
+  const [activeSection, setActiveSection] = useState<'shifts' | 'leaves' | 'calendar'>('shifts');
 
   // Sub-filters for Shifts: 'all' | RequestType
   const [shiftFilter, setShiftFilter] = useState<'all' | RequestType>('all');
@@ -790,7 +791,7 @@ export const RequestsAndLeaves: React.FC = () => {
 
       {/* Main Section Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 w-fit">
+        <div className="flex flex-wrap items-center p-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 w-fit max-w-full">
           <button
             type="button"
             onClick={() => setActiveSection('shifts')}
@@ -852,35 +853,71 @@ export const RequestsAndLeaves: React.FC = () => {
               </span>
             )}
           </button>
-        </div>
 
-        {/* Global Search and Status Filter */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#647084] absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search employee, reason..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 pr-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-white/10 bg-[#E7F0FE]/50 dark:bg-white/5 text-xs text-[#111111] dark:text-white placeholder-[#647084] focus:outline-none focus:bg-white dark:focus:bg-[#18181A] focus:border-[#F9C900]"
-            />
-          </div>
-
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-white/15 bg-[#E7F0FE]/50 dark:bg-[#18181A] text-xs font-semibold text-[#111111] dark:text-white focus:outline-none focus:border-[#F9C900]"
+          <button
+            type="button"
+            onClick={() => setActiveSection('calendar')}
+            className={`flex items-center gap-2 px-5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              activeSection === 'calendar'
+                ? 'bg-[#111111] text-[#F9C900] shadow-2xs dark:bg-white dark:text-[#111111]'
+                : 'text-[#647084] dark:text-gray-400 hover:text-[#111111] dark:hover:text-white'
+            }`}
           >
-            <option value="all" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">All Status</option>
-            <option value="Pending Approval" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Pending Approval</option>
-            <option value="Pending Replacement" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Pending Replacement</option>
-            <option value="Approved" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Approved</option>
-            <option value="Rejected" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Rejected</option>
-            <option value="Cancelled" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Cancelled</option>
-          </select>
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Calendar</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                activeSection === 'calendar'
+                  ? 'bg-white text-[#202020] dark:bg-[#202020] dark:text-[#FFD416]'
+                  : 'bg-slate-200 text-[#202020] dark:bg-white/10 dark:text-gray-300'
+              }`}
+            >
+              {requests.filter((r) => r.status === 'Approved').length +
+                leaves.filter((l) => l.status === 'Approved').length}
+            </span>
+          </button>
         </div>
+
+        {/* Global Search and Status Filter (hidden on Calendar tab) */}
+        {activeSection !== 'calendar' && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#647084] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search employee, reason..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-8 pr-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-white/10 bg-[#E7F0FE]/50 dark:bg-white/5 text-xs text-[#111111] dark:text-white placeholder-[#647084] focus:outline-none focus:bg-white dark:focus:bg-[#18181A] focus:border-[#F9C900]"
+              />
+            </div>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-white/15 bg-[#E7F0FE]/50 dark:bg-[#18181A] text-xs font-semibold text-[#111111] dark:text-white focus:outline-none focus:border-[#F9C900]"
+            >
+              <option value="all" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">All Status</option>
+              <option value="Pending Approval" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Pending Approval</option>
+              <option value="Pending Replacement" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Pending Replacement</option>
+              <option value="Approved" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Approved</option>
+              <option value="Rejected" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Rejected</option>
+              <option value="Cancelled" className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">Cancelled</option>
+            </select>
+          </div>
+        )}
       </div>
+
+      {/* SECTION 3: 1-YEAR & MONTHLY APPROVED CALENDAR */}
+      {activeSection === 'calendar' && (
+        <RequestLeaveCalendar
+          requests={requests}
+          leaves={leaves}
+          employees={employees}
+          onSelectRequest={setSelectedShiftReview}
+          onSelectLeave={setSelectedLeaveReview}
+        />
+      )}
 
       {/* SECTION 1: SHIFT & ROSTER CHANGES */}
       {activeSection === 'shifts' && (
@@ -1190,7 +1227,7 @@ export const RequestsAndLeaves: React.FC = () => {
       )}
 
       {/* Pagination Bar (50 rows per page) */}
-      {totalPages > 1 && (
+      {activeSection !== 'calendar' && totalPages > 1 && (
         <div className="bg-white dark:bg-[#18181A] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-slate-500 dark:text-gray-400 font-mono text-[11px]">
             Halaman <strong className="text-slate-900 dark:text-white">{safePage}</strong> / {totalPages}

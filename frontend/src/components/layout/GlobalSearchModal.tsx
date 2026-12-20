@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { getEmployeeAvatarColor, getAvatarInitials } from '../../utils/avatarColors';
 import {
   Search,
   X,
@@ -298,9 +299,17 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
                     className="p-2.5 rounded-xl hover:bg-[#F5F6F8] dark:hover:bg-white/5 cursor-pointer flex items-center justify-between border border-transparent hover:border-[#E2E8F0] dark:hover:border-white/10 transition-all group"
                   >
                     <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-[#111111] dark:bg-white text-[#F9C900] dark:text-[#111111] font-black text-xs flex items-center justify-center flex-shrink-0">
-                        {emp.avatarText || 'EM'}
-                      </div>
+                      {(() => {
+                        const av = getEmployeeAvatarColor(emp.id || emp.employeeNo || emp.name, employees);
+                        return (
+                          <div
+                            style={{ backgroundColor: av.bg, color: av.text }}
+                            className="w-7 h-7 rounded-lg font-black text-xs flex items-center justify-center flex-shrink-0"
+                          >
+                            {getAvatarInitials(emp.name, emp.avatarText || 'EM')}
+                          </div>
+                        );
+                      })()}
                       <div>
                         <div className="text-xs font-bold text-[#111111] dark:text-white">
                           {emp.name}

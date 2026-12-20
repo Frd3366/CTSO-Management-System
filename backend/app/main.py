@@ -119,6 +119,41 @@ def start_workspace_sync_worker():
     threading.Thread(target=_run, name="workspace-sync", daemon=True).start()
 
 
+@app.on_event("startup")
+def start_retention_worker():
+    def _run():
+        time.sleep(5)
+        while True:
+            try:
+                with engine.connect() as conn:
+                    # Advisory lock prevents duplicate purge across multiple uvicorn workers
+                    acquired = conn.execute(text("SELECT pg_try_advisory_lock(5202027)")).scalar()
+                    if not acquired:
+                        return
+                    while True:
+                        conn.execute(text("SELECT 1"))
+                        db = SessionLocal()
+                        try:
+                            res = api_router.purge_expired_operational_data(db)
+                            if res.get("totalDeleted", 0) > 0:
+                                logger.info(
+                                    "[retention-purge] deleted %s rows older than %s: %s",
+                                    res["totalDeleted"],
+                                    res["cutoffDate"],
+                                    res["deleted"],
+                                )
+                        except Exception as e:
+                            logger.warning("[retention-purge] %s", e)
+                        finally:
+                            db.close()
+                        time.sleep(86400)
+            except Exception as e:
+                logger.warning("[retention-purge] reconnecting after error: %s", e)
+                time.sleep(300)
+
+    threading.Thread(target=_run, name="retention-purge", daemon=True).start()
+
+
 @app.get("/api/health")
 def health_check():
     return {

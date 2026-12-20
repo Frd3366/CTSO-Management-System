@@ -46,8 +46,8 @@ import {
 import { syncDynamicStyles, isOffShiftCode } from '../utils/codeStyles';
 import { getGoogleSheetsConfig, executeGoogleSheetsBackup } from '../utils/googleSheetsBackup';
 import { parseLocalDate, formatLocalDateIso, expandDateRangeIso } from '../utils/dateUtils';
-import { syncServerSpecialDays } from '../utils/holidayUtils';
-import { syncServerAgents } from '../utils/agentStorage';
+import { syncServerSpecialDays, getStoredHolidays, getStoredImportantDays } from '../utils/holidayUtils';
+import { syncServerAgents, getStoredAgents } from '../utils/agentStorage';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -697,7 +697,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           shifts,
           jobdesks,
           requests,
-          leaves
+          leaves,
+          announcements,
+          holidays: getStoredHolidays(),
+          importantDays: getStoredImportantDays(),
+          customAgents: getStoredAgents()
         });
       }
     };
@@ -708,7 +712,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearInterval(timer);
       window.removeEventListener('cms_gsheets_config_updated', checkAndRunBackup);
     };
-  }, [schedules, employees, shifts, jobdesks, requests, leaves]);
+  }, [schedules, employees, shifts, jobdesks, requests, leaves, announcements]);
 
   // WITA Formatted Date Helper
   const getNowWITAString = useCallback(() => {

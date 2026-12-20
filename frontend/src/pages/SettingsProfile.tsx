@@ -1,14 +1,45 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { apiClient } from '../api/client';
+import { getEmployeeAvatarColor, getAvatarInitials } from '../utils/avatarColors';
 import {
   User as UserIcon,
   KeyRound,
   Save,
   Camera,
   ShieldCheck,
-  Lock
+  Lock,
+  History,
+  RefreshCw
 } from 'lucide-react';
+
+interface LoginHistoryItem {
+  id: string;
+  timestamp: string | null;
+  ipAddress: string;
+  method: string;
+}
+
+function formatLoginTimestamp(raw?: string | null): string {
+  if (!raw) return '-';
+  const s = raw.trim();
+  const isNaiveIso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(s) && !/(Z|[+-]\d{2}:?\d{2})$/i.test(s);
+  const d = new Date(isNaiveIso ? `${s}Z` : s);
+  if (Number.isNaN(d.getTime())) return s;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Makassar',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
+  }).formatToParts(d);
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return `${map.year}-${map.month}-${map.day}, ${map.hour}:${map.minute}:${map.second} WITA`;
+}
 
 export const SettingsProfile: React.FC = () => {
   const { currentUser, employees, changeOwnPassword, updateOwnProfile } = useAuth();
@@ -31,6 +62,45 @@ export const SettingsProfile: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [loginHistory, setLoginHistory] = useState<LoginHistoryItem[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+
+  const loadLoginHistory = useCallback(async () => {
+    setIsLoadingHistory(true);
+    try {
+      const res = await apiClient.get<{ success?: boolean; items?: LoginHistoryItem[] } | null>(
+        '/auth/me/login-history',
+        null
+      );
+      if (res && Array.isArray(res.items)) {
+        setLoginHistory(res.items.slice(0, 20));
+      } else if (currentUser?.lastLogin) {
+        setLoginHistory([
+          {
+            id: 'last-local',
+            timestamp: currentUser.lastLogin,
+            ipAddress: '-',
+            method: 'Password'
+          }
+        ]);
+      } else {
+        setLoginHistory([]);
+      }
+    } catch {
+      setLoginHistory([]);
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  }, [currentUser?.lastLogin]);
+
+  useEffect(() => {
+    loadLoginHistory();
+  }, [loadLoginHistory]);
+
+  const profileAvatarColor = getEmployeeAvatarColor(
+    currentUser?.employeeId || currentUser?.name,
+    employees
+  );
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,8 +173,11 @@ export const SettingsProfile: React.FC = () => {
         {/* User Card */}
         <div className="bg-white dark:bg-[#18181A] p-6 rounded-2xl border border-slate-200/90 dark:border-white/10 shadow-xs flex flex-col items-center text-center space-y-3">
           <div className="relative">
-            <div className="w-16 h-16 rounded-2xl bg-[#111111] dark:bg-white text-[#F9C900] dark:text-[#111111] font-black text-lg flex items-center justify-center shadow-md ring-1 ring-black/10 dark:ring-white/20">
-              {currentUser?.avatarText || 'US'}
+            <div
+              style={{ backgroundColor: profileAvatarColor.bg, color: profileAvatarColor.text }}
+              className="w-16 h-16 rounded-2xl font-black text-lg flex items-center justify-center shadow-md ring-1 ring-black/10 dark:ring-white/20"
+            >
+              {getAvatarInitials(currentUser?.name, currentUser?.avatarText || 'US')}
             </div>
             {isAdmin && (
               <button
@@ -283,6 +356,67 @@ export const SettingsProfile: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+
+          {/* Login Time History (Limit 20) */}
+          <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/90 dark:border-white/10 shadow-xs space-y-3">
+            <div className="border-b border-slate-100 dark:border-white/10 pb-2 flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
+                <History className="w-4 h-4 text-[#111111] dark:text-[#F9C900]" />
+                <span>Riwayat Login (20 Terakhir)</span>
+              </h3>
+              <button
+                type="button"
+                onClick={loadLoginHistory}
+                disabled={isLoadingHistory}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/10 disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${isLoadingHistory ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            {isLoadingHistory ? (
+              <p className="text-xs text-slate-400 dark:text-slate-500 py-4 text-center">
+                Memuat riwayat login...
+              </p>
+            ) : loginHistory.length === 0 ? (
+              <p className="text-xs text-slate-400 dark:text-slate-500 py-4 text-center">
+                Belum ada riwayat login tercatat.
+              </p>
+            ) : (
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
+                {loginHistory.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    className="py-2 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-6 text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500 shrink-0">
+                        #{idx + 1}
+                      </span>
+                      <span className="font-mono text-slate-800 dark:text-slate-200 truncate">
+                        {formatLoginTimestamp(item.timestamp)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                          item.method === 'SSO'
+                            ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300'
+                            : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {item.method}
+                      </span>
+                      <span className="hidden sm:inline font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                        {item.ipAddress}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

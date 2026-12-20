@@ -6,6 +6,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { APP_VERSION } from '../../data/changelog';
 import { getDeviceNotifState, toggleDeviceNotifications } from '../../hooks/useDeviceNotifications';
+import { getEmployeeAvatarColor, getAvatarInitials } from '../../utils/avatarColors';
 import cmsLogo from '../../assets/cms-logo.jpeg';
 import {
   LayoutDashboard,
@@ -35,7 +36,8 @@ import {
   Gift,
   Bell,
   BellOff,
-  KeyRound
+  KeyRound,
+  Database
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -331,6 +333,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   );
 
   const allSystemItems = [
+    { key: 'backup-restore', label: 'Backup & Restore', path: '/system/backup-restore', icon: Database },
     { key: 'api-keys', label: 'API Manager', path: '/system/api-keys', icon: KeyRound },
   ];
 
@@ -626,9 +629,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }`}
             >
               <div className="flex items-center gap-2 overflow-hidden">
-                <div className="w-7 h-7 rounded-full bg-[#F9C900] text-[#111111] font-black text-[10px] flex items-center justify-center shrink-0 ring-1 ring-white/15">
-                  {currentUser?.avatarText || 'US'}
-                </div>
+                {(() => {
+                  const av = getEmployeeAvatarColor(currentUser?.employeeId || currentUser?.name, employees);
+                  return (
+                    <div
+                      style={{ backgroundColor: av.bg, color: av.text }}
+                      className="w-7 h-7 rounded-full font-black text-[10px] flex items-center justify-center shrink-0 ring-1 ring-white/25"
+                    >
+                      {getAvatarInitials(currentUser?.name, currentUser?.avatarText || 'US')}
+                    </div>
+                  );
+                })()}
                 {!isCollapsed && (
                   <div className="flex flex-col text-left truncate">
                     <span className="text-xs font-bold text-white truncate">
