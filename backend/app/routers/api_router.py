@@ -1379,6 +1379,7 @@ def pull_all_data(request: Request, db: Session = Depends(get_db)):
         "announcements": announcements,
         "holidays": holidays,
         "importantDays": important_days,
+        "customAgents": _get_custom_agents(db),
         "requests": requests_list,
         "leaves": leaves_list,
         "activityLogs": activity_logs,
@@ -1563,6 +1564,66 @@ def push_all_data(
 
     db.commit()
     return {"success": True, "message": "All data synchronized to PostgreSQL database."}
+
+# ==========================================
+# CUSTOM AGENTS (shared across all devices)
+# ==========================================
+def _clean_agent_list(items: list) -> list[str]:
+    seen = set()
+    out: list[str] = []
+    for item in items:
+        if not isinstance(item, str):
+            continue
+        name = item.strip()
+        if not name:
+            continue
+        key = name.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(name)
+    return out
+
+
+def _get_custom_agents(db: Session) -> list[str]:
+    p = db.query(PermissionModel).filter(PermissionModel.role == "custom_agents").first()
+    if p and p.permissions_json:
+        try:
+            loaded = json.loads(p.permissions_json)
+            if isinstance(loaded, list):
+                return _clean_agent_list(loaded)
+        except Exception:
+            pass
+    # Fallback: derive from actual assigned agents in schedules (no dummy defaults)
+    rows = db.query(ScheduleModel.agent).filter(ScheduleModel.agent.isnot(None)).distinct().all()
+    raw = [r[0] for r in rows if r[0] and str(r[0]).strip()]
+    return sorted(_clean_agent_list(raw), key=_natural_code_key)
+
+
+@router.get("/custom-agents")
+def get_custom_agents(db: Session = Depends(get_db)):
+    return {"success": True, "agents": _get_custom_agents(db)}
+
+
+@router.put("/custom-agents")
+def save_custom_agents(
+    payload: dict,
+    db: Session = Depends(get_db),
+    _: UserModel = Depends(require_admin_or_spv),
+):
+    raw = payload.get("agents") if isinstance(payload, dict) else None
+    if not isinstance(raw, list):
+        raise HTTPException(status_code=400, detail="Field 'agents' harus berupa array string.")
+    clean = _clean_agent_list(raw)
+    p = db.query(PermissionModel).filter(PermissionModel.role == "custom_agents").first()
+    if p:
+        p.permissions_json = json.dumps(clean)
+    else:
+        p = PermissionModel(role="custom_agents", permissions_json=json.dumps(clean))
+        db.add(p)
+    db.commit()
+    return {"success": True, "agents": clean}
+
 
 # ==========================================
 # TELEGRAM ALERT NOTIFICATIONS

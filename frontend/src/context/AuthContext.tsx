@@ -47,6 +47,7 @@ import { syncDynamicStyles, isOffShiftCode } from '../utils/codeStyles';
 import { getGoogleSheetsConfig, executeGoogleSheetsBackup } from '../utils/googleSheetsBackup';
 import { parseLocalDate, formatLocalDateIso, expandDateRangeIso } from '../utils/dateUtils';
 import { syncServerSpecialDays } from '../utils/holidayUtils';
+import { syncServerAgents } from '../utils/agentStorage';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -629,6 +630,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             res.holidays && typeof res.holidays === 'object' ? res.holidays : {},
             res.importantDays && typeof res.importantDays === 'object' ? res.importantDays : {}
           );
+        }
+        if (Array.isArray(res.customAgents)) {
+          syncServerAgents(res.customAgents);
         }
       }
     } catch (err) {
