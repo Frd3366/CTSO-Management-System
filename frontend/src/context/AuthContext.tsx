@@ -50,6 +50,28 @@ import { syncServerSpecialDays, getStoredHolidays, getStoredImportantDays } from
 import { syncServerAgents, getStoredAgents } from '../utils/agentStorage';
 import { pickUnusedAvatarColor } from '../utils/avatarColors';
 
+export type ScheduleUndoScope = 'schedule' | 'jobdesk' | 'agent';
+
+export interface ScheduleUndoChange {
+  id: string;
+  before: ScheduleAssignment | null;
+  after: ScheduleAssignment | null;
+}
+
+export interface ScheduleUndoEntry {
+  id: string;
+  scope: ScheduleUndoScope;
+  label: string;
+  changes: ScheduleUndoChange[];
+  createdAt: number;
+}
+
+export interface ScheduleMutationOptions {
+  skipUndo?: boolean;
+  undoScope?: ScheduleUndoScope;
+  undoLabel?: string;
+}
+
 interface AuthContextType {
   currentUser: User | null;
   sessionId: string | null;
@@ -80,9 +102,23 @@ interface AuthContextType {
   announcements: AnnouncementItem[];
 
   // Mutators & Operations
-  addSchedule: (assignment: Omit<ScheduleAssignment, 'id'>) => { success: boolean; error?: string };
-  updateSchedule: (id: string, assignment: Partial<ScheduleAssignment>) => { success: boolean; error?: string };
-  deleteSchedule: (id: string) => boolean;
+  addSchedule: (
+    assignment: Omit<ScheduleAssignment, 'id'>,
+    options?: ScheduleMutationOptions
+  ) => { success: boolean; error?: string; record?: ScheduleAssignment };
+  updateSchedule: (
+    id: string,
+    assignment: Partial<ScheduleAssignment>,
+    options?: ScheduleMutationOptions
+  ) => { success: boolean; error?: string; before?: ScheduleAssignment; after?: ScheduleAssignment };
+  deleteSchedule: (id: string, options?: ScheduleMutationOptions) => boolean;
+  scheduleUndoStacks: Record<ScheduleUndoScope, ScheduleUndoEntry[]>;
+  undoScheduleAction: (scope: ScheduleUndoScope) => {
+    success: boolean;
+    label?: string;
+    count?: number;
+    error?: string;
+  };
   publishSchedule: (targetDate?: string, targetId?: string) => { count: number };
   bulkAssignSchedule: (
     employeeIds: string[],
@@ -387,6 +423,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       publicationStatus: 'Published' as const
     }));
   });
+  const [scheduleUndoStacks, setScheduleUndoStacks] = useState<
+    Record<ScheduleUndoScope, ScheduleUndoEntry[]>
+  >({
+    schedule: [],
+    jobdesk: [],
+    agent: []
+  });
+  const pushScheduleUndo = useCallback(
+    (scope: ScheduleUndoScope, label: string, changes: ScheduleUndoChange[]) => {
+      if (changes.length === 0) return;
+      const entry: ScheduleUndoEntry = {
+        id: `undo_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        scope,
+        label,
+        changes,
+        createdAt: Date.now()
+      };
+      setScheduleUndoStacks((prev) => ({
+        ...prev,
+        [scope]: [entry, ...prev[scope]].slice(0, 20)
+      }));
+    },
+    []
+  );
   const [scheduleHistories, setScheduleHistories] = useState<ScheduleHistoryItem[]>(() =>
     loadState<ScheduleHistoryItem[]>('schedule_histories', INITIAL_SCHEDULE_HISTORIES)
   );
@@ -1768,7 +1828,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Add Schedule Assignment
   const addSchedule = useCallback(
-    (assignment: Omit<ScheduleAssignment, 'id'>) => {
+    (assignment: Omit<ScheduleAssignment, 'id'>, options?: ScheduleMutationOptions) => {
       const isOff = isOffShiftCode(assignment.shiftCode, shifts);
       const normalizedJobdesk = isOff ? undefined : assignment.jobdeskCode;
       const normalizedLocation = isOff ? undefined : assignment.location;
@@ -1875,14 +1935,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         newId
       );
 
-      return { success: true };
+      if (!options?.skipUndo && options?.undoScope) {
+        pushScheduleUndo(
+          options.undoScope,
+          options.undoLabel || `Tambah ${newRecord.employeeName} (${newRecord.shiftCode}, ${newRecord.date})`,
+          [{ id: newRecord.id, before: null, after: { ...newRecord } }]
+        );
+      }
+
+      return { success: true, record: newRecord };
     },
-    [validateAssignment, employees, shifts, getNowWITAString, currentUser, addActivityLog]
+    [validateAssignment, employees, shifts, getNowWITAString, currentUser, addActivityLog, pushScheduleUndo]
   );
 
   // Update Schedule Assignment
   const updateSchedule = useCallback(
-    (id: string, updates: Partial<ScheduleAssignment>) => {
+    (id: string, updates: Partial<ScheduleAssignment>, options?: ScheduleMutationOptions) => {
       const current = schedules.find((s) => s.id === id);
       if (!current) return { success: false, error: 'Assignment tidak ditemukan.' };
 
@@ -1934,31 +2002,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         publicationStatus
       };
 
+      const beforeRecord: ScheduleAssignment = { ...current };
+      const nextRecord: ScheduleAssignment = {
+        ...current,
+        ...updates,
+        shiftCode,
+        jobdeskCode: afterSnapshot.jobdeskCode,
+        location: afterSnapshot.location,
+        agent: resolvedAgent,
+        publicationStatus,
+        updatedAt: getNowWITAString(),
+        updatedBy: currentUser?.name
+      };
+      if (!afterSnapshot.jobdeskCode) {
+        delete nextRecord.jobdeskCode;
+      }
+      if (!afterSnapshot.location) {
+        delete nextRecord.location;
+      }
+      if (!nextRecord.agent) {
+        delete nextRecord.agent;
+      }
+
       setSchedules((prev) =>
-        prev.map((s) => {
-          if (s.id !== id) return s;
-          const updated: ScheduleAssignment = {
-            ...s,
-            ...updates,
-            shiftCode,
-            jobdeskCode: afterSnapshot.jobdeskCode,
-            location: afterSnapshot.location,
-            agent: resolvedAgent,
-            publicationStatus,
-            updatedAt: getNowWITAString(),
-            updatedBy: currentUser?.name
-          };
-          if (!afterSnapshot.jobdeskCode) {
-            delete updated.jobdeskCode;
-          }
-          if (!afterSnapshot.location) {
-            delete updated.location;
-          }
-          if (!updated.agent) {
-            delete updated.agent;
-          }
-          return updated;
-        })
+        prev.map((s) => (s.id !== id ? s : nextRecord))
       );
 
       // Asynchronously update on server (with identity fallback & POST upsert fallback)
@@ -2051,14 +2118,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         id
       );
 
-      return { success: true };
+      if (!options?.skipUndo && options?.undoScope) {
+        pushScheduleUndo(
+          options.undoScope,
+          options.undoLabel || `Ubah ${current.employeeName} (${date})`,
+          [{ id: current.id, before: beforeRecord, after: { ...nextRecord } }]
+        );
+      }
+
+      return { success: true, before: beforeRecord, after: nextRecord };
     },
-    [schedules, validateAssignment, getNowWITAString, currentUser, addActivityLog]
+    [schedules, validateAssignment, getNowWITAString, currentUser, addActivityLog, pushScheduleUndo]
   );
 
   // Delete Schedule Assignment
   const deleteSchedule = useCallback(
-    (id: string) => {
+    (id: string, options?: ScheduleMutationOptions) => {
       const current = schedules.find((s) => s.id === id);
       if (!current) return false;
 
@@ -2104,9 +2179,264 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         `Menghapus jadwal ${current.employeeName} pada tanggal ${current.date}`,
         id
       );
+
+      if (!options?.skipUndo && options?.undoScope) {
+        pushScheduleUndo(
+          options.undoScope,
+          options.undoLabel || `Hapus ${current.employeeName} (${current.date})`,
+          [{ id: current.id, before: { ...current }, after: null }]
+        );
+      }
+
       return true;
     },
-    [schedules, getNowWITAString, currentUser, addActivityLog]
+    [schedules, getNowWITAString, currentUser, addActivityLog, pushScheduleUndo]
+  );
+
+  // Undo last schedule/jobdesk/agent deployment action for a given scope
+  const undoScheduleAction = useCallback(
+    (scope: ScheduleUndoScope) => {
+      const stack = scheduleUndoStacks[scope];
+      if (!stack || stack.length === 0) {
+        return { success: false, error: 'Tidak ada perubahan yang dapat di-undo.' };
+      }
+
+      const [entry, ...rest] = stack;
+      setScheduleUndoStacks((prev) => ({
+        ...prev,
+        [scope]: rest
+      }));
+
+      const nowWita = getNowWITAString();
+      const nowTs = Date.now();
+      const newHistItems: ScheduleHistoryItem[] = [];
+
+      const findLiveMatch = (list: ScheduleAssignment[], change: ScheduleUndoChange) => {
+        const ref = change.after || change.before;
+        return list.find(
+          (s) =>
+            s.id === change.id ||
+            (ref &&
+              s.date === ref.date &&
+              (s.employeeId === ref.employeeId ||
+                (ref.employeeCode && s.employeeCode === ref.employeeCode)))
+        );
+      };
+
+      const toSyncPayload = (rec: ScheduleAssignment, targetId: string) => ({
+        id: targetId,
+        employee_id: rec.employeeId,
+        employee_name: rec.employeeName,
+        employee_code: rec.employeeCode,
+        date: rec.date,
+        shift_code: rec.shiftCode,
+        jobdesk_code: rec.jobdeskCode || null,
+        location: rec.location || null,
+        agent: rec.agent || null,
+        publication_status: rec.publicationStatus || 'Published',
+        note: rec.note || null
+      });
+
+      const reversedChanges = [...entry.changes].reverse();
+
+      reversedChanges.forEach((change, idx) => {
+        const live = findLiveMatch(schedules, change);
+        const liveId = live?.id || change.id;
+
+        if (!change.before && change.after) {
+          // Undo CREATE -> delete the created record
+          const created = change.after;
+          setSchedules((prev) =>
+            prev.filter(
+              (s) =>
+                s.id !== liveId &&
+                !(
+                  s.date === created.date &&
+                  (s.employeeId === created.employeeId ||
+                    (created.employeeCode && s.employeeCode === created.employeeCode))
+                )
+            )
+          );
+          apiClient.delete(`/schedules/${liveId}`).catch((err) => {
+            console.warn('Backend undo delete error:', err);
+          });
+          newHistItems.push({
+            id: `hist_${nowTs}_u${idx}_${Math.random().toString(36).substring(2, 5)}`,
+            assignmentId: liveId,
+            employeeId: created.employeeId,
+            employeeName: created.employeeName,
+            workDate: created.date,
+            action: 'DELETE',
+            beforeData: {
+              shiftCode: created.shiftCode,
+              jobdeskCode: created.jobdeskCode,
+              agent: created.agent,
+              location: created.location,
+              publicationStatus: created.publicationStatus
+            },
+            afterData: null,
+            changedByUserId: currentUser?.id || 'sys',
+            changedByName: `${currentUser?.name || 'Administrator'} (Undo)`,
+            changedAt: nowWita,
+            timestamp: nowTs
+          });
+        } else if (change.before && !change.after) {
+          // Undo DELETE -> restore deleted record
+          const restored: ScheduleAssignment = {
+            ...change.before,
+            updatedAt: nowWita,
+            updatedBy: currentUser?.name
+          };
+          setSchedules((prev) => {
+            const exists = prev.some(
+              (s) =>
+                s.id === restored.id ||
+                (s.date === restored.date &&
+                  (s.employeeId === restored.employeeId ||
+                    (restored.employeeCode && s.employeeCode === restored.employeeCode)))
+            );
+            if (exists) {
+              return prev.map((s) =>
+                s.id === restored.id ||
+                (s.date === restored.date &&
+                  (s.employeeId === restored.employeeId ||
+                    (restored.employeeCode && s.employeeCode === restored.employeeCode)))
+                  ? restored
+                  : s
+              );
+            }
+            return [...prev, restored];
+          });
+          apiClient.isBackendAvailable().then((isUp) => {
+            if (!isUp) return;
+            apiClient
+              .post<{ success: boolean; data?: { id?: string } }>(
+                '/schedules',
+                toSyncPayload(restored, restored.id)
+              )
+              .then((res) => {
+                const backendId = res.data?.data?.id;
+                if (res.success && backendId && backendId !== restored.id) {
+                  setSchedules((prev) =>
+                    prev.map((s) => (s.id === restored.id ? { ...s, id: backendId } : s))
+                  );
+                }
+              })
+              .catch((err) => console.warn('Backend undo restore error:', err));
+          });
+          newHistItems.push({
+            id: `hist_${nowTs}_u${idx}_${Math.random().toString(36).substring(2, 5)}`,
+            assignmentId: restored.id,
+            employeeId: restored.employeeId,
+            employeeName: restored.employeeName,
+            workDate: restored.date,
+            action: 'CREATE',
+            beforeData: null,
+            afterData: {
+              shiftCode: restored.shiftCode,
+              jobdeskCode: restored.jobdeskCode,
+              agent: restored.agent,
+              location: restored.location,
+              publicationStatus: restored.publicationStatus
+            },
+            changedByUserId: currentUser?.id || 'sys',
+            changedByName: `${currentUser?.name || 'Administrator'} (Undo)`,
+            changedAt: nowWita,
+            timestamp: nowTs
+          });
+        } else if (change.before && change.after) {
+          // Undo UPDATE -> revert record to before snapshot
+          const reverted: ScheduleAssignment = {
+            ...change.before,
+            id: liveId,
+            updatedAt: nowWita,
+            updatedBy: currentUser?.name
+          };
+          setSchedules((prev) => {
+            const exists = prev.some(
+              (s) =>
+                s.id === liveId ||
+                (s.date === reverted.date &&
+                  (s.employeeId === reverted.employeeId ||
+                    (reverted.employeeCode && s.employeeCode === reverted.employeeCode)))
+            );
+            if (!exists) return [...prev, reverted];
+            return prev.map((s) =>
+              s.id === liveId ||
+              (s.date === reverted.date &&
+                (s.employeeId === reverted.employeeId ||
+                  (reverted.employeeCode && s.employeeCode === reverted.employeeCode)))
+                ? reverted
+                : s
+            );
+          });
+          const payload = toSyncPayload(reverted, liveId);
+          apiClient
+            .put<{ success: boolean; data?: { id?: string } }>(`/schedules/${liveId}`, payload)
+            .then(async (res) => {
+              if (res.success) return;
+              const postRes = await apiClient.post<{ success: boolean; data?: { id?: string } }>(
+                '/schedules',
+                payload
+              );
+              const backendId = postRes.data?.data?.id;
+              if (postRes.success && backendId && backendId !== liveId) {
+                setSchedules((prev) =>
+                  prev.map((s) => (s.id === liveId ? { ...s, id: backendId } : s))
+                );
+              }
+            })
+            .catch((err) => console.warn('Backend undo update error:', err));
+          newHistItems.push({
+            id: `hist_${nowTs}_u${idx}_${Math.random().toString(36).substring(2, 5)}`,
+            assignmentId: liveId,
+            employeeId: reverted.employeeId,
+            employeeName: reverted.employeeName,
+            workDate: reverted.date,
+            action: 'UPDATE',
+            beforeData: {
+              shiftCode: change.after.shiftCode,
+              jobdeskCode: change.after.jobdeskCode,
+              agent: change.after.agent,
+              location: change.after.location,
+              publicationStatus: change.after.publicationStatus
+            },
+            afterData: {
+              shiftCode: reverted.shiftCode,
+              jobdeskCode: reverted.jobdeskCode,
+              agent: reverted.agent,
+              location: reverted.location,
+              publicationStatus: reverted.publicationStatus
+            },
+            changedByUserId: currentUser?.id || 'sys',
+            changedByName: `${currentUser?.name || 'Administrator'} (Undo)`,
+            changedAt: nowWita,
+            timestamp: nowTs
+          });
+        }
+      });
+
+      if (newHistItems.length > 0) {
+        setScheduleHistories((prev) => [...newHistItems, ...prev].slice(0, 1000));
+        apiClient.isBackendAvailable().then((isUp) => {
+          if (isUp) {
+            apiClient
+              .post('/schedule-histories', { items: newHistItems })
+              .catch((e) => console.warn('Failed to persist undo schedule history', e));
+          }
+        });
+      }
+
+      addActivityLog(
+        'UNDO_ROSTER',
+        'schedule',
+        `Undo [${scope}]: ${entry.label} (${entry.changes.length} slot dikembalikan)`,
+        entry.id
+      );
+
+      return { success: true, label: entry.label, count: entry.changes.length };
+    },
+    [scheduleUndoStacks, schedules, getNowWITAString, currentUser, addActivityLog]
   );
 
   // Publish Schedule (PRD Section 5.8)
@@ -2162,6 +2492,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       let createdCount = 0;
       let overwrittenCount = 0;
       const overwrittenEmployeeSet = new Set<string>();
+      const undoChanges: ScheduleUndoChange[] = [];
 
       const isOff = isOffShiftCode(shiftCode, shifts);
 
@@ -2185,40 +2516,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           );
 
           if (existing) {
-            const res = updateSchedule(existing.id, {
-              employeeId: empId,
-              employeeName: empName,
-              employeeCode: empCode,
-              date,
-              shiftCode,
-              jobdeskCode: isOff
-                ? undefined
-                : jobdeskCode !== undefined
-                ? jobdeskCode
-                : existing.jobdeskCode,
-              location: isOff ? undefined : location,
-              publicationStatus: 'Published'
-            });
+            const res = updateSchedule(
+              existing.id,
+              {
+                employeeId: empId,
+                employeeName: empName,
+                employeeCode: empCode,
+                date,
+                shiftCode,
+                jobdeskCode: isOff
+                  ? undefined
+                  : jobdeskCode !== undefined
+                  ? jobdeskCode
+                  : existing.jobdeskCode,
+                location: isOff ? undefined : location,
+                publicationStatus: 'Published'
+              },
+              { skipUndo: true }
+            );
             if (res.success) {
               overwrittenCount++;
               overwrittenEmployeeSet.add(empName);
+              if (res.before && res.after) {
+                undoChanges.push({ id: existing.id, before: res.before, after: res.after });
+              }
             } else if (res.error) {
               errors.push(res.error);
             }
           } else {
-            const res = addSchedule({
-              employeeId: empId,
-              employeeName: empName,
-              employeeCode: empCode,
-              date,
-              shiftCode,
-              jobdeskCode: isOff ? undefined : jobdeskCode,
-              location: isOff ? undefined : location,
-              publicationStatus: 'Published'
-            });
+            const res = addSchedule(
+              {
+                employeeId: empId,
+                employeeName: empName,
+                employeeCode: empCode,
+                date,
+                shiftCode,
+                jobdeskCode: isOff ? undefined : jobdeskCode,
+                location: isOff ? undefined : location,
+                publicationStatus: 'Published'
+              },
+              { skipUndo: true }
+            );
 
             if (res.success) {
               createdCount++;
+              if (res.record) {
+                undoChanges.push({ id: res.record.id, before: null, after: res.record });
+              }
             } else if (res.error) {
               errors.push(res.error);
             }
@@ -2227,6 +2571,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
 
       const totalCount = createdCount + overwrittenCount;
+      if (undoChanges.length > 0) {
+        pushScheduleUndo('schedule', `Bulk Deploy ${shiftCode} (${totalCount} slot)`, undoChanges);
+      }
       return {
         success: totalCount > 0,
         count: totalCount,
@@ -2236,7 +2583,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         errors
       };
     },
-    [addSchedule, updateSchedule, schedules, employees, shifts]
+    [addSchedule, updateSchedule, schedules, employees, shifts, pushScheduleUndo]
   );
 
   // Copy Previous Schedule (PRD Section 5.6)
@@ -2250,20 +2597,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const sourceItems = schedules.filter((s) => s.date === sourceDateStr);
       let count = 0;
+      const undoChanges: ScheduleUndoChange[] = [];
 
       sourceItems.forEach((src) => {
-        const res = addSchedule({
-          employeeId: src.employeeId,
-          employeeName: src.employeeName,
-          employeeCode: src.employeeCode,
-          date: targetDate,
-          shiftCode: src.shiftCode,
-          jobdeskCode: src.jobdeskCode,
-          location: src.location,
-          publicationStatus: 'Published'
-        });
-        if (res.success) count++;
+        const res = addSchedule(
+          {
+            employeeId: src.employeeId,
+            employeeName: src.employeeName,
+            employeeCode: src.employeeCode,
+            date: targetDate,
+            shiftCode: src.shiftCode,
+            jobdeskCode: src.jobdeskCode,
+            location: src.location,
+            publicationStatus: 'Published'
+          },
+          { skipUndo: true }
+        );
+        if (res.success) {
+          count++;
+          if (res.record) {
+            undoChanges.push({ id: res.record.id, before: null, after: res.record });
+          }
+        }
       });
+
+      if (undoChanges.length > 0) {
+        pushScheduleUndo('schedule', `Copy Schedule (${count} slot)`, undoChanges);
+      }
 
       addActivityLog(
         'COPY_SCHEDULE',
@@ -2272,7 +2632,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
       return { count };
     },
-    [schedules, addSchedule, addActivityLog]
+    [schedules, addSchedule, addActivityLog, pushScheduleUndo]
   );
 
   // Auto Generate Schedule (PRD Section 5.6 & 18.5)
@@ -4565,6 +4925,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         addSchedule,
         updateSchedule,
         deleteSchedule,
+        scheduleUndoStacks,
+        undoScheduleAction,
         publishSchedule,
         bulkAssignSchedule,
         copyPreviousSchedule,

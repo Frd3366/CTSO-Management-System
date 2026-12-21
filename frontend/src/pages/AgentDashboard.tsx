@@ -10,7 +10,8 @@ import {
   Plus,
   StickyNote,
   Tag,
-  Bookmark
+  Bookmark,
+  Undo2
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -61,7 +62,9 @@ export const AgentDashboard: React.FC = () => {
     shifts,
     jobdesks,
     currentUser,
-    updateSchedule
+    updateSchedule,
+    scheduleUndoStacks,
+    undoScheduleAction
   } = useAuth();
   const { showToast } = useToast();
 
@@ -365,10 +368,19 @@ export const AgentDashboard: React.FC = () => {
       return;
     }
 
-    const res = updateSchedule(editingItem.id, {
-      agent: assignedAgent,
-      note: trimmedNote
-    });
+    const res = updateSchedule(
+      editingItem.id,
+      {
+        agent: assignedAgent,
+        note: trimmedNote
+      },
+      {
+        undoScope: 'agent',
+        undoLabel: assignedAgent
+          ? `Alokasi Agent ${assignedAgent} untuk ${editingItem.employeeName} (${editingItem.date})`
+          : `Kosongkan Agent ${editingItem.employeeName} (${editingItem.date})`
+      }
+    );
 
     if (!res.success) {
       showToast(res.error || 'Gagal memperbarui alokasi Agent.', 'error');
@@ -386,10 +398,17 @@ export const AgentDashboard: React.FC = () => {
 
   const handleClearAgentOnly = () => {
     if (!editingItem) return;
-    const res = updateSchedule(editingItem.id, {
-      agent: undefined,
-      note: formNote.trim() || undefined
-    });
+    const res = updateSchedule(
+      editingItem.id,
+      {
+        agent: undefined,
+        note: formNote.trim() || undefined
+      },
+      {
+        undoScope: 'agent',
+        undoLabel: `Kosongkan Agent ${editingItem.employeeName} (${editingItem.date})`
+      }
+    );
     if (!res.success) {
       showToast(res.error || 'Gagal mengosongkan Agent.', 'error');
       return;
@@ -397,6 +416,32 @@ export const AgentDashboard: React.FC = () => {
     showToast(`Tag Agent untuk ${editingItem.employeeName} berhasil dikosongkan.`, 'info');
     setEditingItem(null);
   };
+
+  const agentUndoList = scheduleUndoStacks.agent;
+  const handleUndoAgent = () => {
+    if (!canManageAgent || agentUndoList.length === 0) return;
+    const res = undoScheduleAction('agent');
+    if (res.success) {
+      showToast(`Undo berhasil: ${res.label}.`, 'info');
+    } else if (res.error) {
+      showToast(res.error, 'warning');
+    }
+  };
+
+  useEffect(() => {
+    if (!canManageAgent) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target as HTMLElement | null)?.isContentEditable) return;
+      if (editingItem || isAddAgentModalOpen) return;
+      if (agentUndoList.length === 0) return;
+      e.preventDefault();
+      handleUndoAgent();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canManageAgent, editingItem, isAddAgentModalOpen, agentUndoList, undoScheduleAction]);
 
   return (
     <div className="space-y-6">
@@ -414,6 +459,22 @@ export const AgentDashboard: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {canManageAgent && (
+            <button
+              type="button"
+              onClick={handleUndoAgent}
+              disabled={agentUndoList.length === 0}
+              className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-[#202020] hover:bg-slate-50 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-slate-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+              title={
+                agentUndoList.length > 0
+                  ? `Undo: ${agentUndoList[0].label} (Ctrl+Z / ⌘Z)`
+                  : 'Belum ada perubahan agent untuk di-undo'
+              }
+            >
+              <Undo2 className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" aria-hidden="true" />
+              <span>{agentUndoList.length > 0 ? `Undo (${agentUndoList.length})` : 'Undo'}</span>
+            </button>
+          )}
           {canManageAgent && (
             <button
               type="button"

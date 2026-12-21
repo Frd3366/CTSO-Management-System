@@ -50,7 +50,8 @@ import {
   Check,
   StickyNote,
   X,
-  Bookmark
+  Bookmark,
+  Undo2
 } from 'lucide-react';
 
 export const ShiftSchedule: React.FC = () => {
@@ -65,6 +66,8 @@ export const ShiftSchedule: React.FC = () => {
     addSchedule,
     updateSchedule,
     deleteSchedule,
+    scheduleUndoStacks,
+    undoScheduleAction,
     publishSchedule,
     bulkAssignSchedule,
     copyPreviousSchedule,
@@ -584,18 +587,22 @@ export const ShiftSchedule: React.FC = () => {
     const fridayWarning = getFridayMiddayWarning(formDate, formShiftCode, emp, shifts);
 
     if (editingId) {
-      const res = updateSchedule(editingId, {
-        employeeId: emp.id,
-        employeeName: emp.name,
-        employeeCode: emp.employeeNo,
-        date: formDate,
-        shiftCode: formShiftCode,
-        jobdeskCode: isOff ? undefined : existing?.jobdeskCode,
-        agent: isOff ? undefined : existing?.agent,
-        location: isOff ? undefined : formLocation,
-        publicationStatus: 'Published',
-        note: formNote.trim() || undefined
-      });
+      const res = updateSchedule(
+        editingId,
+        {
+          employeeId: emp.id,
+          employeeName: emp.name,
+          employeeCode: emp.employeeNo,
+          date: formDate,
+          shiftCode: formShiftCode,
+          jobdeskCode: isOff ? undefined : existing?.jobdeskCode,
+          agent: isOff ? undefined : existing?.agent,
+          location: isOff ? undefined : formLocation,
+          publicationStatus: 'Published',
+          note: formNote.trim() || undefined
+        },
+        { undoScope: 'schedule', undoLabel: `Ubah shift ${emp.name} (${formDate})` }
+      );
 
       if (!res.success) {
         showToast(res.error || 'Gagal menyimpan perubahan.', 'error');
@@ -607,16 +614,19 @@ export const ShiftSchedule: React.FC = () => {
         showToast('Perubahan jadwal berhasil disimpan.', 'success');
       }
     } else {
-      const res = addSchedule({
-        employeeId: emp.id,
-        employeeName: emp.name,
-        employeeCode: emp.employeeNo,
-        date: formDate,
-        shiftCode: formShiftCode,
-        location: isOff ? undefined : formLocation,
-        publicationStatus: 'Published',
-        note: formNote.trim() || undefined
-      });
+      const res = addSchedule(
+        {
+          employeeId: emp.id,
+          employeeName: emp.name,
+          employeeCode: emp.employeeNo,
+          date: formDate,
+          shiftCode: formShiftCode,
+          location: isOff ? undefined : formLocation,
+          publicationStatus: 'Published',
+          note: formNote.trim() || undefined
+        },
+        { undoScope: 'schedule', undoLabel: `Tambah shift ${emp.name} (${formShiftCode}, ${formDate})` }
+      );
 
       if (!res.success) {
         showToast(res.error || 'Validasi jadwal gagal.', 'error');
@@ -639,11 +649,37 @@ export const ShiftSchedule: React.FC = () => {
       return;
     }
     if (window.confirm('Apakah Anda yakin ingin menghapus jadwal ini? Snapshot akan disimpan ke Schedule History.')) {
-      deleteSchedule(id);
+      deleteSchedule(id, { undoScope: 'schedule' });
       showToast('Assignment jadwal telah dihapus.', 'info');
       setIsManualModalOpen(false);
     }
   };
+
+  const scheduleUndoList = scheduleUndoStacks.schedule;
+  const handleUndoSchedule = () => {
+    if (!canManageSchedule || scheduleUndoList.length === 0) return;
+    const res = undoScheduleAction('schedule');
+    if (res.success) {
+      showToast(`Undo berhasil: ${res.label}.`, 'info');
+    } else if (res.error) {
+      showToast(res.error, 'warning');
+    }
+  };
+
+  useEffect(() => {
+    if (!canManageSchedule) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target as HTMLElement | null)?.isContentEditable) return;
+      if (isManualModalOpen || isBulkModalOpen || isCopyModalOpen) return;
+      if (scheduleUndoList.length === 0) return;
+      e.preventDefault();
+      handleUndoSchedule();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canManageSchedule, isManualModalOpen, isBulkModalOpen, isCopyModalOpen, scheduleUndoList, undoScheduleAction]);
 
   // Publish Current Schedule Action (PRD 5.8)
   const handlePublishAll = () => {
@@ -857,6 +893,21 @@ export const ShiftSchedule: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           {canManageSchedule && (
             <>
+              <button
+                type="button"
+                onClick={handleUndoSchedule}
+                disabled={scheduleUndoList.length === 0}
+                className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-[#202020] hover:bg-slate-50 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed text-[#202020] dark:text-gray-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                title={
+                  scheduleUndoList.length > 0
+                    ? `Undo: ${scheduleUndoList[0].label} (Ctrl+Z / ⌘Z)`
+                    : 'Belum ada perubahan schedule untuk di-undo'
+                }
+              >
+                <Undo2 className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" aria-hidden="true" />
+                <span>{scheduleUndoList.length > 0 ? `Undo (${scheduleUndoList.length})` : 'Undo'}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => {

@@ -27,7 +27,8 @@ import {
   FileText,
   StickyNote,
   X,
-  Bookmark
+  Bookmark,
+  Undo2
 } from 'lucide-react';
 import { ScheduleAssignment, WorkLocation } from '../types';
 import {
@@ -58,8 +59,19 @@ import {
 } from '../utils/scheduleRules';
 
 export const JobdeskView: React.FC = () => {
-  const { schedules, jobdesks, shifts, employees, currentUser, addSchedule, updateSchedule, deleteSchedule, updateJobdesk } =
-    useAuth();
+  const {
+    schedules,
+    jobdesks,
+    shifts,
+    employees,
+    currentUser,
+    addSchedule,
+    updateSchedule,
+    deleteSchedule,
+    scheduleUndoStacks,
+    undoScheduleAction,
+    updateJobdesk
+  } = useAuth();
   const { showToast } = useToast();
 
   const [viewMode, setViewMode] = useState<'daily' | 'weekly' | 'monthly'>('daily');
@@ -455,10 +467,19 @@ export const JobdeskView: React.FC = () => {
       return;
     }
 
-    const res = updateSchedule(existing.id, {
-      jobdeskCode: assignedCode,
-      note: formNote.trim() || undefined
-    });
+    const res = updateSchedule(
+      existing.id,
+      {
+        jobdeskCode: assignedCode,
+        note: formNote.trim() || undefined
+      },
+      {
+        undoScope: 'jobdesk',
+        undoLabel: assignedCode
+          ? `Alokasi jobdesk ${assignedCode} untuk ${emp.name} (${formDate})`
+          : `Kosongkan jobdesk ${emp.name} (${formDate})`
+      }
+    );
     if (!res.success) {
       showToast(res.error || 'Gagal mengalokasikan jobdesk.', 'error');
       return;
@@ -502,9 +523,19 @@ export const JobdeskView: React.FC = () => {
   };
 
   const handleDeleteJobdesk = (scheduleId: string) => {
-    const res = updateSchedule(scheduleId, {
-      jobdeskCode: undefined
-    });
+    const target = schedules.find((s) => s.id === scheduleId);
+    const res = updateSchedule(
+      scheduleId,
+      {
+        jobdeskCode: undefined
+      },
+      {
+        undoScope: 'jobdesk',
+        undoLabel: target
+          ? `Hapus jobdesk ${target.employeeName} (${target.date})`
+          : 'Hapus alokasi jobdesk'
+      }
+    );
     if (res.success) {
       showToast('Alokasi jobdesk berhasil dihapus (personel dipindahkan ke belum ditugaskan).', 'success');
       setIsAddModalOpen(false);
@@ -518,7 +549,7 @@ export const JobdeskView: React.FC = () => {
       showToast('Akses ditolak: Hanya Admin/SPV yang dapat menghapus roster.', 'error');
       return;
     }
-    const success = deleteSchedule(scheduleId);
+    const success = deleteSchedule(scheduleId, { undoScope: 'jobdesk' });
     if (success) {
       showToast('Block event jadwal berhasil dihapus dari sistem.', 'info');
       setIsAddModalOpen(false);
@@ -526,6 +557,32 @@ export const JobdeskView: React.FC = () => {
       showToast('Gagal menghapus jadwal.', 'error');
     }
   };
+
+  const jobdeskUndoList = scheduleUndoStacks.jobdesk;
+  const handleUndoJobdesk = () => {
+    if (!canManageJobdesk || jobdeskUndoList.length === 0) return;
+    const res = undoScheduleAction('jobdesk');
+    if (res.success) {
+      showToast(`Undo berhasil: ${res.label}.`, 'info');
+    } else if (res.error) {
+      showToast(res.error, 'warning');
+    }
+  };
+
+  useEffect(() => {
+    if (!canManageJobdesk) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target as HTMLElement | null)?.isContentEditable) return;
+      if (isAddModalOpen || isEditingJobdeskMaster) return;
+      if (jobdeskUndoList.length === 0) return;
+      e.preventDefault();
+      handleUndoJobdesk();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canManageJobdesk, isAddModalOpen, isEditingJobdeskMaster, jobdeskUndoList, undoScheduleAction]);
 
   return (
     <div className="space-y-6">
@@ -544,6 +601,22 @@ export const JobdeskView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {canManageJobdesk && (
+            <button
+              type="button"
+              onClick={handleUndoJobdesk}
+              disabled={jobdeskUndoList.length === 0}
+              className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-[#202020] hover:bg-slate-50 dark:hover:bg-white/5 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-slate-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+              title={
+                jobdeskUndoList.length > 0
+                  ? `Undo: ${jobdeskUndoList[0].label} (Ctrl+Z / ⌘Z)`
+                  : 'Belum ada perubahan jobdesk untuk di-undo'
+              }
+            >
+              <Undo2 className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" aria-hidden="true" />
+              <span>{jobdeskUndoList.length > 0 ? `Undo (${jobdeskUndoList.length})` : 'Undo'}</span>
+            </button>
+          )}
           {canManageJobdesk && (
             <button
               type="button"
