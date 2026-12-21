@@ -16,6 +16,7 @@ import {
   TelegramConfig
 } from '../utils/telegram';
 import { sortByEmployeeOrder } from '../utils/employeeSort';
+import { sortShiftsByOperationalOrder } from '../utils/scheduleRules';
 import {
   ArrowLeftRight,
   CalendarOff,
@@ -45,6 +46,9 @@ import {
 } from 'lucide-react';
 
 const PAGE_SIZE = 50;
+
+const isLeaveOnlyShiftOption = (code?: string | null, name?: string | null): boolean =>
+  /\b(cuti|leave|ijin|izin|permit|sakit|sick)\b/i.test(`${code || ''} ${name || ''}`);
 
 const ID_MONTH_MAP: Record<string, number> = {
   jan: 0, feb: 1, mar: 2, apr: 3, mei: 4, may: 4, jun: 5,
@@ -171,6 +175,15 @@ export const RequestsAndLeaves: React.FC = () => {
   const [swapDate, setSwapDate] = useState(() => getTodayIso());
   const [targetEmployeeId, setTargetEmployeeId] = useState('');
   const [requestedShift, setRequestedShift] = useState('Pagi 8');
+  const requestableShifts = sortShiftsByOperationalOrder(
+    shifts.filter((sh) => !isLeaveOnlyShiftOption(sh.code, sh.name))
+  );
+
+  useEffect(() => {
+    if (requestableShifts.length > 0 && !requestableShifts.some((s) => s.code === requestedShift)) {
+      setRequestedShift(requestableShifts[0].code);
+    }
+  }, [requestableShifts, requestedShift]);
   const [requestedJobdesk, setRequestedJobdesk] = useState('CT2');
   const [shiftReason, setShiftReason] = useState('');
 
@@ -648,6 +661,10 @@ export const RequestsAndLeaves: React.FC = () => {
         payload.daysOfWeek = [...shiftDaysOfWeek];
       }
       if (newShiftReqType === 'Change Shift') {
+        if (isLeaveOnlyShiftOption(requestedShift)) {
+          showToast('Pengajuan Cuti, Ijin, atau Sakit silakan melalui tab Time Off & Leaves.', 'warning');
+          return;
+        }
         payload.requestedShift = requestedShift;
       } else {
         payload.requestedJobdesk = requestedJobdesk;
@@ -1517,7 +1534,7 @@ export const RequestsAndLeaves: React.FC = () => {
                     onChange={(e) => setRequestedShift(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-white/15 bg-[#E7F0FE]/50 dark:bg-[#18181A] text-xs text-[#111111] dark:text-white focus:outline-none focus:border-[#F9C900]"
                   >
-                    {shifts.map((sh) => (
+                    {requestableShifts.map((sh) => (
                       <option key={sh.id} value={sh.code} className="bg-white dark:bg-[#18181A] text-slate-900 dark:text-white">
                         {sh.name} ({sh.startTime} - {sh.endTime})
                       </option>

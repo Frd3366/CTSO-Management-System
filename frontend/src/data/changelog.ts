@@ -10,9 +10,20 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.11.1';
+export const APP_VERSION = 'v1.11.2';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.11.2',
+    date: '21 Des 2026',
+    title: 'Penyederhanaan Pilihan Shift pada Request Shift',
+    changes: [
+      {
+        type: 'improve',
+        text: 'Menghilangkan opsi Leave (Cuti), Permit (Ijin), dan Sick (Sakit) dari dropdown Request Shift di tab Shift & Roster Changes serta validasi POST /requests agar hanya menyisakan shift kerja dan Off Day (OFF). Pengajuan cuti, izin, dan sakit diarahkan ke tab Time Off & Leaves.',
+      },
+    ],
+  },
   {
     version: 'v1.11.1',
     date: '21 Des 2026',

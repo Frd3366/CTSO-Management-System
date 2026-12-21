@@ -991,6 +991,15 @@ def create_request(
         data["days_of_week"] = _serialize_days_of_week(data.get("days_of_week"))
     if data.get("end_date") and data.get("work_date") and str(data["end_date"]) < str(data["work_date"]):
         raise HTTPException(status_code=400, detail="End Date tidak boleh lebih awal dari Start Date.")
+    if data.get("request_type") == "Change Shift" and re.search(
+        r"\b(cuti|leave|ijin|izin|permit|sakit|sick)\b",
+        str(data.get("requested_shift") or ""),
+        re.I,
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Pengajuan Cuti, Ijin, atau Sakit harus melalui menu Time Off & Leaves.",
+        )
     is_manager = current_user.role in ("Admin", "SPV", "Administrator")
     if not is_manager:
         linked = _resolve_linked_employee(db, current_user)
