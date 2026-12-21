@@ -179,7 +179,8 @@ export const formatBackupPayload = (snapshot: BackupDataSnapshot, sheetUrl: stri
       e.email || '',
       e.defaultLocation || 'Badung',
       e.status || 'active',
-      e.joinDate || ''
+      e.joinDate || '',
+      e.avatarColor || ''
     ]),
     shifts: (snapshot.shifts || []).map((sh) => [
       sh.id || '',
@@ -408,7 +409,8 @@ function normalizeRestoreTabs(raw: Record<string, any>): RestoreSnapshotData {
       email: str(r[8]) || '',
       defaultLocation: str(r[9]) || 'Badung',
       status: str(r[10]) || 'active',
-      joinDate: str(r[11]) || null
+      joinDate: str(r[11]) || null,
+      avatarColor: str(r[12]) || undefined
     }));
 
   const shifts = rowsOf('shifts')
@@ -653,7 +655,7 @@ export const GOOGLE_APPS_SCRIPT_TEMPLATE = `function doPost(e) {
     }
 
     syncTab("Jadwal_Shift", ["ID", "Tanggal", "ID Emp Internal", "ID Karyawan", "Nama Karyawan", "Kode Shift", "Jobdesk", "Agent", "Lokasi Hub", "Status", "Catatan", "Waktu Update"], filterRows(data.schedules, 1));
-    syncTab("Master_Karyawan", ["ID", "ID Karyawan", "Nama", "Nama Panggilan", "Gender", "Agama", "Level", "Role", "Email", "Lokasi Default", "Status", "Tgl Gabung"], data.employees);
+    syncTab("Master_Karyawan", ["ID", "ID Karyawan", "Nama", "Nama Panggilan", "Gender", "Agama", "Level", "Role", "Email", "Lokasi Default", "Status", "Tgl Gabung", "Warna Profil"], data.employees);
     syncTab("Master_Shift", ["ID", "Kode Shift", "Nama Shift", "Jam Mulai", "Jam Selesai", "Offset Hari", "Warna", "Is Off", "Status", "Catatan"], data.shifts);
     syncTab("Master_Jobdesk", ["ID", "Kode Jobdesk", "Nama Fungsi", "Deskripsi", "Warna", "Status"], data.jobdesks);
     syncTab("Requests_Shift", ["ID Request", "Jenis", "ID Pemohon", "Pemohon", "ID Pengganti", "Rekan Pengganti", "Start Date", "End Date", "Days Of Week", "Swap Date", "Shift Asal", "Shift Tujuan", "Jobdesk Tujuan", "Status", "Alasan", "Alasan Reject", "Alasan Need Review", "Waktu Dibuat"], filterRows(data.requests, 7, 6, 9));

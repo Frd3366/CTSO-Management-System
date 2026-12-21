@@ -20,6 +20,7 @@ import {
 import { sortByEmployeeOrder, EmployeeSortMode } from '../../utils/employeeSort';
 import { getScheduleNoteBadge } from '../../utils/scheduleNote';
 import { formatDateDMY } from '../../utils/dateUtils';
+import { getAvatarInitials, getEmployeeAvatarColor } from '../../utils/avatarColors';
 
 export interface AgentDashboardViewProps {
   visibleSchedules: ScheduleAssignment[];
@@ -446,15 +447,28 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                           )}
 
                           <div className="flex items-start justify-between gap-2 pr-3">
-                            <div className="min-w-0">
-                              <div className="text-xs font-extrabold text-white truncate">
-                                {item.employeeName}
-                              </div>
-                              <div className="text-[10px] font-mono text-white/85">
-                                {item.employeeCode}
-                                {agentScope !== 'daily' ? ` • ${formatDateDMY(item.date)}` : ''}
-                              </div>
-                            </div>
+                            {(() => {
+                              const av = getEmployeeAvatarColor([item.employeeId, item.employeeCode, item.employeeName], employees);
+                              return (
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span
+                                    style={{ backgroundColor: av.bg, color: av.text }}
+                                    className="w-5 h-5 rounded-full text-[9px] font-black inline-flex items-center justify-center ring-1 ring-white/40 shrink-0"
+                                  >
+                                    {getAvatarInitials(item.employeeName, 'EM')}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-extrabold text-white truncate">
+                                      {item.employeeName}
+                                    </div>
+                                    <div className="text-[10px] font-mono text-white/85">
+                                      {item.employeeCode}
+                                      {agentScope !== 'daily' ? ` • ${formatDateDMY(item.date)}` : ''}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </div>
 
                           <div className="grid grid-cols-3 items-center gap-1 pt-1.5 border-t border-white/25">
@@ -532,15 +546,28 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                       )}
 
                       <div className="flex items-start justify-between gap-2 pr-3">
-                        <div className="min-w-0">
-                          <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                            {item.employeeName}
-                          </div>
-                          <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
-                            {item.employeeCode}
-                            {agentScope !== 'daily' ? ` • ${formatDateDMY(item.date)}` : ''}
-                          </div>
-                        </div>
+                        {(() => {
+                          const av = getEmployeeAvatarColor([item.employeeId, item.employeeCode, item.employeeName], employees);
+                          return (
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                style={{ backgroundColor: av.bg, color: av.text }}
+                                className="w-5 h-5 rounded-full text-[9px] font-black inline-flex items-center justify-center ring-1 ring-white/40 shrink-0"
+                              >
+                                {getAvatarInitials(item.employeeName, 'EM')}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                                  {item.employeeName}
+                                </div>
+                                <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
+                                  {item.employeeCode}
+                                  {agentScope !== 'daily' ? ` • ${formatDateDMY(item.date)}` : ''}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       <div className="grid grid-cols-3 items-center gap-1 pt-1.5 border-t border-slate-200/70 dark:border-white/10">

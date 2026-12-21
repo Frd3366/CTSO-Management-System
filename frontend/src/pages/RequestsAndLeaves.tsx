@@ -17,6 +17,7 @@ import {
 } from '../utils/telegram';
 import { sortByEmployeeOrder } from '../utils/employeeSort';
 import { sortShiftsByOperationalOrder } from '../utils/scheduleRules';
+import { getAvatarInitials, getEmployeeAvatarColor } from '../utils/avatarColors';
 import {
   ArrowLeftRight,
   CalendarOff,
@@ -1053,11 +1054,38 @@ export const RequestsAndLeaves: React.FC = () => {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs min-w-0">
-                        <div>
-                          <span className="text-[11px] text-[#647084] dark:text-slate-400">Dari: </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[11px] text-[#647084] dark:text-slate-400">Dari:</span>
+                          {(() => {
+                            const avReq = getEmployeeAvatarColor([req.requesterEmployeeId, req.requesterName], employees);
+                            return (
+                              <span
+                                style={{ backgroundColor: avReq.bg, color: avReq.text }}
+                                className="w-6 h-6 rounded-full text-[9px] font-black inline-flex items-center justify-center shrink-0"
+                                title={req.requesterName}
+                              >
+                                {getAvatarInitials(req.requesterName, 'EM')}
+                              </span>
+                            );
+                          })()}
                           <strong className="text-slate-900 dark:text-white">{req.requesterName}</strong>
                           {req.replacementName && (
-                            <span className="text-slate-700 dark:text-slate-300"> &rarr; <strong className="text-slate-900 dark:text-white">{req.replacementName}</strong></span>
+                            <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                              <span>&rarr;</span>
+                              {(() => {
+                                const avRep = getEmployeeAvatarColor([req.replacementEmployeeId, req.replacementName], employees);
+                                return (
+                                  <span
+                                    style={{ backgroundColor: avRep.bg, color: avRep.text }}
+                                    className="w-6 h-6 rounded-full text-[9px] font-black inline-flex items-center justify-center shrink-0"
+                                    title={req.replacementName}
+                                  >
+                                    {getAvatarInitials(req.replacementName, 'EM')}
+                                  </span>
+                                );
+                              })()}
+                              <strong className="text-slate-900 dark:text-white">{req.replacementName}</strong>
+                            </span>
                           )}
                         </div>
 
@@ -1209,8 +1237,20 @@ export const RequestsAndLeaves: React.FC = () => {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs min-w-0">
-                        <div>
-                          <span className="text-[11px] text-[#647084] dark:text-slate-400">Pemohon: </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-[#647084] dark:text-slate-400">Pemohon:</span>
+                          {(() => {
+                            const avLeave = getEmployeeAvatarColor([leave.employeeId, leave.employeeName], employees);
+                            return (
+                              <span
+                                style={{ backgroundColor: avLeave.bg, color: avLeave.text }}
+                                className="w-6 h-6 rounded-full text-[9px] font-black inline-flex items-center justify-center shrink-0"
+                                title={leave.employeeName}
+                              >
+                                {getAvatarInitials(leave.employeeName, 'EM')}
+                              </span>
+                            );
+                          })()}
                           <strong className="text-slate-900 dark:text-white">{leave.employeeName}</strong>
                         </div>
 
@@ -1894,7 +1934,20 @@ export const RequestsAndLeaves: React.FC = () => {
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
                   Pemohon
                 </span>
-                <p className="font-bold text-slate-900 dark:text-white mt-0.5">{selectedShiftReview.requesterName}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  {(() => {
+                    const av = getEmployeeAvatarColor([selectedShiftReview.requesterEmployeeId, selectedShiftReview.requesterName], employees);
+                    return (
+                      <span
+                        style={{ backgroundColor: av.bg, color: av.text }}
+                        className="w-7 h-7 rounded-full text-[10px] font-black inline-flex items-center justify-center shrink-0"
+                      >
+                        {getAvatarInitials(selectedShiftReview.requesterName, 'EM')}
+                      </span>
+                    );
+                  })()}
+                  <p className="font-bold text-slate-900 dark:text-white">{selectedShiftReview.requesterName}</p>
+                </div>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
@@ -2327,7 +2380,20 @@ export const RequestsAndLeaves: React.FC = () => {
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
                   Pemohon
                 </span>
-                <p className="font-bold text-slate-900 dark:text-white mt-0.5">{selectedLeaveReview.employeeName}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  {(() => {
+                    const av = getEmployeeAvatarColor([selectedLeaveReview.employeeId, selectedLeaveReview.employeeName], employees);
+                    return (
+                      <span
+                        style={{ backgroundColor: av.bg, color: av.text }}
+                        className="w-7 h-7 rounded-full text-[10px] font-black inline-flex items-center justify-center shrink-0"
+                      >
+                        {getAvatarInitials(selectedLeaveReview.employeeName, 'EM')}
+                      </span>
+                    );
+                  })()}
+                  <p className="font-bold text-slate-900 dark:text-white">{selectedLeaveReview.employeeName}</p>
+                </div>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">

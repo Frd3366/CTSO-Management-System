@@ -117,6 +117,7 @@ export interface EmployeeItem {
   role: 'Admin' | 'SPV' | 'Employee';
   joinDate: string;
   avatarText?: string;
+  avatarColor?: string;
 }
 
 // Schedule History (PRD Section 11.2 & 11.3)

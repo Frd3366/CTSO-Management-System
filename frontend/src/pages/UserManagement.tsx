@@ -750,7 +750,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-2.5">
                       {(() => {
-                        const av = getEmployeeAvatarColor(acc.employeeId || acc.name, employees);
+                        const av = getEmployeeAvatarColor([acc.employeeId, acc.userId, acc.email, acc.name], employees);
                         return (
                           <div
                             style={{ backgroundColor: av.bg, color: av.text }}

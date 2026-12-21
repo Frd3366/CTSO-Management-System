@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { PersonalStatusView } from '../components/analytics/PersonalStatusView';
 import { getStoredHolidays, getStoredImportantDays, syncIndonesianHolidaysForYear } from '../utils/holidayUtils';
 import { formatLocalDateIso, getTodayIso, parseLocalDate } from '../utils/dateUtils';
+import { getAvatarInitials, getEmployeeAvatarColor } from '../utils/avatarColors';
 
 export const MyStatus: React.FC = () => {
   const { currentUser, employees, schedules, shifts, jobdesks, requests, leaves } = useAuth();
@@ -54,18 +55,34 @@ export const MyStatus: React.FC = () => {
     <div className="space-y-5 animate-fade-in pb-10">
       {/* Header & Month Navigator */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#0F172A] dark:text-white tracking-tight">
-            My Status
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-gray-300 mt-0.5">
-            {myEmployee?.name || currentUser?.name || 'Akun Saya'}
-            {(myEmployee?.employeeNo || currentUser?.employeeId) && (
-              <span className="font-mono text-slate-500 dark:text-gray-400">
-                {' '}• {myEmployee?.employeeNo || currentUser?.employeeId}
-              </span>
-            )}
-          </p>
+        <div className="flex items-center gap-3">
+          {(() => {
+            const av = getEmployeeAvatarColor(
+              [myEmployee?.id, myEmployee?.employeeNo, myEmployee?.email, myEmployee?.name, currentUser?.employeeId, currentUser?.userId, currentUser?.email, currentUser?.name],
+              employees
+            );
+            return (
+              <div
+                style={{ backgroundColor: av.bg, color: av.text }}
+                className="w-10 h-10 rounded-xl text-sm font-black flex items-center justify-center shadow-2xs shrink-0"
+              >
+                {getAvatarInitials(myEmployee?.name || currentUser?.name, currentUser?.avatarText || 'EM')}
+              </div>
+            );
+          })()}
+          <div>
+            <h1 className="text-xl sm:text-2xl font-black text-[#0F172A] dark:text-white tracking-tight">
+              My Status
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-gray-300 mt-0.5">
+              {myEmployee?.name || currentUser?.name || 'Akun Saya'}
+              {(myEmployee?.employeeNo || currentUser?.employeeId) && (
+                <span className="font-mono text-slate-500 dark:text-gray-400">
+                  {' '}• {myEmployee?.employeeNo || currentUser?.employeeId}
+                </span>
+              )}
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 bg-white dark:bg-[#18181A] p-1 rounded-xl border border-slate-200 dark:border-white/10 shadow-2xs self-start md:self-auto">

@@ -630,7 +630,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <div className="flex items-center gap-2 overflow-hidden">
                 {(() => {
-                  const av = getEmployeeAvatarColor(currentUser?.employeeId || currentUser?.name, employees);
+                  const av = getEmployeeAvatarColor([currentUser?.employeeId, currentUser?.userId, currentUser?.email, currentUser?.name], employees);
                   return (
                     <div
                       style={{ backgroundColor: av.bg, color: av.text }}

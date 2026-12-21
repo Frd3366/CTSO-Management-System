@@ -600,6 +600,8 @@ def register(req: UserCreate, request: Request, db: Session = Depends(get_db)):
     safe_role = "Employee"
     safe_level = "Training"
 
+    from .api_router import pick_next_avatar_color
+
     emp = EmployeeModel(
         employee_no=emp_no,
         name=clean_name,
@@ -610,7 +612,8 @@ def register(req: UserCreate, request: Request, db: Session = Depends(get_db)):
         level=safe_level,
         status="inactive",
         default_location="Badung",
-        email=clean_email
+        email=clean_email,
+        avatar_color=pick_next_avatar_color(db),
     )
     db.add(emp)
     db.commit()

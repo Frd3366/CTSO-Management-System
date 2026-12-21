@@ -10,9 +10,28 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.11.2';
+export const APP_VERSION = 'v1.12.0';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.12.0',
+    date: '21 Des 2026',
+    title: 'Warna Profil Tetap Karyawan & Integrasi Lintas Halaman',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Warna profil setiap karyawan (avatar_color) kini ditetapkan secara permanen di database PostgreSQL dengan auto-migration & backfill otomatis sehingga tidak berubah saat ada karyawan baru atau dihapus.',
+      },
+      {
+        type: 'feat',
+        text: 'Menambahkan pemilih Warna Profil (24 swatch + preview) di modal Tambah/Edit Employee serta kolom Warna Profil pada Backup & Restore Google Sheets.',
+      },
+      {
+        type: 'improve',
+        text: 'Integrasi avatar warna profil tetap ke seluruh halaman: Dashboard, My Status, Schedule, Jobdesk, Agents, Requests & Leaves, Analytics, Profile, User Accounts, Employees, dan Sidebar dengan pencocokan multi-key.',
+      },
+    ],
+  },
   {
     version: 'v1.11.2',
     date: '21 Des 2026',

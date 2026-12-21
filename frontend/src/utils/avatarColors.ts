@@ -1,7 +1,9 @@
 export interface AvatarEmployeeLike {
   id?: string;
   employeeNo?: string;
+  email?: string;
   name?: string;
+  avatarColor?: string;
 }
 
 // 24 distinct, high-contrast background colors paired with crisp white text
@@ -52,29 +54,67 @@ function hashString(input: string): number {
   return h >>> 0;
 }
 
-export function getEmployeeAvatarColor(
-  identifier?: string | null,
-  employees?: AvatarEmployeeLike[]
-): { bg: string; text: string } {
-  const key = (identifier || '').trim().toLowerCase();
-  if (employees && employees.length > 0 && key) {
-    const sorted = [...employees].sort((a, b) => {
-      const aKey = (a.employeeNo || a.id || a.name || '').toLowerCase();
-      const bKey = (b.employeeNo || b.id || b.name || '').toLowerCase();
-      return aKey.localeCompare(bKey);
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function normalizeHexColor(val?: string | null): string | null {
+  const clean = (val || '').trim();
+  return HEX_COLOR_RE.test(clean) ? clean.toUpperCase() : null;
+}
+
+export function pickUnusedAvatarColor(employees?: AvatarEmployeeLike[]): string {
+  const counts = new Map<string, number>();
+  AVATAR_PALETTE.forEach((c) => counts.set(c, 0));
+  if (employees) {
+    employees.forEach((e) => {
+      const nc = normalizeHexColor(e.avatarColor);
+      if (nc && counts.has(nc)) {
+        counts.set(nc, (counts.get(nc) || 0) + 1);
+      }
     });
-    const idx = sorted.findIndex(
-      (e) =>
-        (e.id && e.id.trim().toLowerCase() === key) ||
-        (e.employeeNo && e.employeeNo.trim().toLowerCase() === key) ||
-        (e.name && e.name.trim().toLowerCase() === key)
-    );
-    if (idx >= 0) {
-      return { bg: AVATAR_PALETTE[idx % AVATAR_PALETTE.length], text: '#FFFFFF' };
+  }
+  let best = AVATAR_PALETTE[0];
+  let bestCount = counts.get(best) || 0;
+  for (let i = 1; i < AVATAR_PALETTE.length; i += 1) {
+    const c = AVATAR_PALETTE[i];
+    const cnt = counts.get(c) || 0;
+    if (cnt < bestCount) {
+      best = c;
+      bestCount = cnt;
     }
   }
-  if (!key) {
+  return best;
+}
+
+export function getEmployeeAvatarColor(
+  identifier?: string | Array<string | null | undefined> | null,
+  employees?: AvatarEmployeeLike[]
+): { bg: string; text: string } {
+  const rawList = Array.isArray(identifier) ? identifier : [identifier];
+  const keys = rawList
+    .map((k) => (k || '').trim().toLowerCase())
+    .filter(Boolean);
+
+  if (employees && employees.length > 0 && keys.length > 0) {
+    const matched = employees.find((e) => {
+      const empKeys = [e.id, e.employeeNo, e.email, e.name]
+        .map((v) => (v || '').trim().toLowerCase())
+        .filter(Boolean);
+      return keys.some((k) => empKeys.includes(k));
+    });
+    if (matched) {
+      const saved = normalizeHexColor(matched.avatarColor);
+      if (saved) {
+        return { bg: saved, text: '#FFFFFF' };
+      }
+      const stableKey = (matched.employeeNo || matched.id || matched.name || keys[0])
+        .trim()
+        .toLowerCase();
+      return { bg: AVATAR_PALETTE[hashString(stableKey) % AVATAR_PALETTE.length], text: '#FFFFFF' };
+    }
+  }
+
+  if (keys.length === 0) {
     return { bg: AVATAR_PALETTE[0], text: '#FFFFFF' };
   }
-  return { bg: AVATAR_PALETTE[hashString(key) % AVATAR_PALETTE.length], text: '#FFFFFF' };
+  return { bg: AVATAR_PALETTE[hashString(keys[0]) % AVATAR_PALETTE.length], text: '#FFFFFF' };
 }

@@ -5,7 +5,7 @@ import { Modal } from '../components/common/Modal';
 import { EmployeeItem, WorkLocation } from '../types';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getTodayIso } from '../utils/dateUtils';
-import { getEmployeeAvatarColor, getAvatarInitials } from '../utils/avatarColors';
+import { AVATAR_PALETTE, getEmployeeAvatarColor, getAvatarInitials, pickUnusedAvatarColor } from '../utils/avatarColors';
 import {
   Users,
   Search,
@@ -76,6 +76,7 @@ export const EmployeeManagement: React.FC = () => {
   const [formRole, setFormRole] = useState<'Admin' | 'SPV' | 'Employee'>('Employee');
   const [formStatus, setFormStatus] = useState<'active' | 'inactive'>('active');
   const [formJoinDate, setFormJoinDate] = useState(() => getTodayIso());
+  const [formAvatarColor, setFormAvatarColor] = useState<string>(AVATAR_PALETTE[0]);
 
   // Permission: PRD 2.4 & 7.1 (Only Admin can mutate; SPV can view if authorized)
   const isAdmin = currentUser?.role === 'Admin';
@@ -114,6 +115,7 @@ export const EmployeeManagement: React.FC = () => {
     setFormRole('Employee');
     setFormStatus('active');
     setFormJoinDate(getTodayIso());
+    setFormAvatarColor(pickUnusedAvatarColor(employees));
     setIsModalOpen(true);
   };
 
@@ -137,6 +139,10 @@ export const EmployeeManagement: React.FC = () => {
     setFormRole(emp.role || 'Employee');
     setFormStatus(emp.status);
     setFormJoinDate(emp.joinDate);
+    setFormAvatarColor(
+      emp.avatarColor ||
+        getEmployeeAvatarColor([emp.id, emp.employeeNo, emp.email, emp.name], employees).bg
+    );
     setIsModalOpen(true);
   };
 
@@ -236,7 +242,8 @@ export const EmployeeManagement: React.FC = () => {
         defaultLocation: formLocation,
         role: formRole,
         status: formStatus,
-        joinDate: formJoinDate
+        joinDate: formJoinDate,
+        avatarColor: formAvatarColor
       });
 
       // Synchronize role and profile with linked user account
@@ -271,7 +278,8 @@ export const EmployeeManagement: React.FC = () => {
         status: formStatus,
         role: formRole,
         joinDate: formJoinDate,
-        avatarText: formName.split(' ').map((n) => n[0]).join('').substring(0, 2).toUpperCase()
+        avatarText: formName.split(' ').map((n) => n[0]).join('').substring(0, 2).toUpperCase(),
+        avatarColor: formAvatarColor
       });
 
       // Auto-create & synchronize user account (8+ chars to satisfy backend password policy)
@@ -446,7 +454,7 @@ export const EmployeeManagement: React.FC = () => {
                     </td>
                     <td className="py-3 px-4">
                       {(() => {
-                        const av = getEmployeeAvatarColor(emp.id || emp.employeeNo || emp.name, employees);
+                        const av = getEmployeeAvatarColor([emp.id, emp.employeeNo, emp.email, emp.name], employees);
                         return (
                           <div className="flex items-center gap-2.5">
                             <span
@@ -673,6 +681,44 @@ export const EmployeeManagement: React.FC = () => {
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
               </select>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 dark:border-white/10">
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold text-slate-700 dark:text-gray-300">
+                Warna Profil (Tetap)
+              </label>
+              <div className="flex items-center gap-2">
+                <span
+                  style={{ backgroundColor: formAvatarColor, color: '#FFFFFF' }}
+                  className="w-6 h-6 rounded-full text-[9px] font-black flex items-center justify-center shadow-2xs"
+                >
+                  {getAvatarInitials(formName, 'EM')}
+                </span>
+                <span className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
+                  {formAvatarColor}
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-8 sm:grid-cols-12 gap-1.5">
+              {AVATAR_PALETTE.map((hex) => {
+                const selected = formAvatarColor.toUpperCase() === hex.toUpperCase();
+                return (
+                  <button
+                    key={hex}
+                    type="button"
+                    aria-label={`Pilih warna profil ${hex}`}
+                    onClick={() => setFormAvatarColor(hex)}
+                    style={{ backgroundColor: hex }}
+                    className={`w-6 h-6 rounded-full transition-transform cursor-pointer ${
+                      selected
+                        ? 'ring-2 ring-offset-2 ring-[#111111] dark:ring-white dark:ring-offset-[#18181A] scale-110'
+                        : 'hover:scale-105 opacity-90 hover:opacity-100'
+                    }`}
+                  />
+                );
+              })}
             </div>
           </div>
 

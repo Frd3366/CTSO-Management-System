@@ -23,6 +23,7 @@ import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { getTodayIso } from '../utils/dateUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getShiftOperationalRank } from '../utils/scheduleRules';
+import { getAvatarInitials, getEmployeeAvatarColor } from '../utils/avatarColors';
 
 const getDashboardShiftDistRank = (code?: string): number => {
   const c = (code || '').trim().toLowerCase();
@@ -567,6 +568,7 @@ export const Dashboard: React.FC = () => {
                     ) : (
                       col.items.map((item) => {
                         const emp = empMap.get(item.employeeId) || empMap.get(item.employeeCode);
+                        const av = getEmployeeAvatarColor([item.employeeId, item.employeeCode, emp?.email, item.employeeName], employees);
                         return (
                           <button
                             key={item.id}
@@ -576,8 +578,16 @@ export const Dashboard: React.FC = () => {
                               getJobdeskBadgeStyle(col.code).card
                             }`}
                           >
-                            <div className="text-xs font-extrabold text-white truncate">
-                              {item.employeeName}
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                style={{ backgroundColor: av.bg, color: av.text }}
+                                className="w-5 h-5 rounded-full text-[9px] font-black flex items-center justify-center ring-1 ring-white/50 shrink-0"
+                              >
+                                {getAvatarInitials(item.employeeName, 'EM')}
+                              </span>
+                              <div className="text-xs font-extrabold text-white truncate">
+                                {item.employeeName}
+                              </div>
                             </div>
 
                             <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-white/25">
@@ -714,10 +724,25 @@ export const Dashboard: React.FC = () => {
                           className="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
                         >
                           <td className="py-3 px-4">
-                            <div className="font-bold text-[#0F172A] dark:text-white">{item.employeeName}</div>
-                            <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono mt-0.5">
-                              {item.employeeCode}
-                            </div>
+                            {(() => {
+                              const av = getEmployeeAvatarColor([item.employeeId, item.employeeCode, emp?.email, item.employeeName], employees);
+                              return (
+                                <div className="flex items-center gap-2.5">
+                                  <span
+                                    style={{ backgroundColor: av.bg, color: av.text }}
+                                    className="w-7 h-7 rounded-full text-[10px] font-black flex items-center justify-center shrink-0"
+                                  >
+                                    {getAvatarInitials(item.employeeName, 'EM')}
+                                  </span>
+                                  <div>
+                                    <div className="font-bold text-[#0F172A] dark:text-white">{item.employeeName}</div>
+                                    <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono mt-0.5">
+                                      {item.employeeCode}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td className="py-3 px-4">
                             <div className="text-[11px] font-semibold text-slate-700 dark:text-gray-200">
@@ -891,26 +916,35 @@ export const Dashboard: React.FC = () => {
                   modalAssignments.map((item, idx) => {
                     const emp = empMap.get(item.employeeId) || empMap.get(item.employeeCode);
                     const isOff = isOffShift(item.shiftCode);
+                    const av = getEmployeeAvatarColor([item.employeeId, item.employeeCode, emp?.email, item.employeeName], employees);
                     return (
                       <div key={idx} className="py-3 flex items-center justify-between text-xs gap-3">
-                        <div className="min-w-0">
-                          <div className="font-bold text-[#111111] dark:text-white truncate">
-                            {item.employeeName}
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-gray-400 font-mono mt-0.5">
-                            {item.employeeCode}
-                            {!isOff && (
-                              <>
-                                {' • '}
-                                <span>{item.location || emp?.defaultLocation || 'Hub'}</span>
-                              </>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            style={{ backgroundColor: av.bg, color: av.text }}
+                            className="w-7 h-7 rounded-full text-[10px] font-black flex items-center justify-center shrink-0"
+                          >
+                            {getAvatarInitials(item.employeeName, 'EM')}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-[#111111] dark:text-white truncate">
+                              {item.employeeName}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-gray-400 font-mono mt-0.5">
+                              {item.employeeCode}
+                              {!isOff && (
+                                <>
+                                  {' • '}
+                                  <span>{item.location || emp?.defaultLocation || 'Hub'}</span>
+                                </>
+                              )}
+                            </div>
+                            {(item.role || emp?.role || emp?.level) && (
+                              <div className="text-[10px] text-slate-400 dark:text-gray-500 mt-0.5">
+                                {item.role || emp?.role || emp?.level} &bull; {item.teamName || emp?.teamName || 'CTSO'}
+                              </div>
                             )}
                           </div>
-                          {(item.role || emp?.role || emp?.level) && (
-                            <div className="text-[10px] text-slate-400 dark:text-gray-500 mt-0.5">
-                              {item.role || emp?.role || emp?.level} &bull; {item.teamName || emp?.teamName || 'CTSO'}
-                            </div>
-                          )}
                         </div>
                         <div className="text-right shrink-0 flex items-center gap-2">
                           <div>

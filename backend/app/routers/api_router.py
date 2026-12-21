@@ -249,6 +249,32 @@ def _serialize_schedule_history(h: ScheduleHistoryModel) -> dict:
 _TELEGRAM_TOKEN_REGEX = re.compile(r"^[0-9]{6,15}:[A-Za-z0-9_-]{20,64}$")
 _ALLOWED_GSHEETS_HOSTS = {"script.google.com", "script.googleusercontent.com"}
 
+AVATAR_PALETTE = [
+    "#2563EB", "#DC2626", "#059669", "#7C3AED", "#EA580C", "#0891B2",
+    "#DB2777", "#4F46E5", "#65A30D", "#0D9488", "#9333EA", "#B45309",
+    "#1D4ED8", "#BE123C", "#15803D", "#6D28D9", "#C2410C", "#0E7490",
+    "#A21CAF", "#334155", "#047857", "#4338CA", "#9F1239", "#0369A1",
+]
+_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _normalize_avatar_color(val: Optional[str]) -> Optional[str]:
+    clean = str(val or "").strip()
+    return clean.upper() if _HEX_COLOR_RE.match(clean) else None
+
+
+def pick_next_avatar_color(db: Session, requested: Optional[str] = None) -> str:
+    norm = _normalize_avatar_color(requested)
+    if norm:
+        return norm
+    counts = {c: 0 for c in AVATAR_PALETTE}
+    for (raw,) in db.query(EmployeeModel.avatar_color).all():
+        nc = _normalize_avatar_color(raw)
+        if nc in counts:
+            counts[nc] += 1
+    return min(AVATAR_PALETTE, key=lambda c: counts[c])
+
+
 def _natural_code_key(code: str):
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", (code or "").strip())]
 
@@ -270,7 +296,8 @@ def get_employees(db: Session = Depends(get_db)):
             "level": e.level or "Junior",
             "status": e.status,
             "defaultLocation": e.default_location,
-            "email": e.email
+            "email": e.email,
+            "avatarColor": e.avatar_color or ""
         }
         for e in items
     ]
@@ -303,6 +330,7 @@ def create_employee(
     data["religion"] = (req.religion or "").strip() or None
     if clean_email:
         data["email"] = clean_email
+    data["avatar_color"] = pick_next_avatar_color(db, req.avatar_color)
     emp = EmployeeModel(**data)
     db.add(emp)
     db.commit()
@@ -356,6 +384,13 @@ def update_employee(
         if dup_email:
             raise HTTPException(status_code=400, detail="Email sudah digunakan oleh karyawan lain.")
         updates["email"] = clean_email
+
+    if "avatar_color" in updates:
+        norm_color = _normalize_avatar_color(updates["avatar_color"])
+        if norm_color:
+            updates["avatar_color"] = norm_color
+        else:
+            updates["avatar_color"] = emp.avatar_color or pick_next_avatar_color(db)
 
     for k, v in updates.items():
         setattr(emp, k, v)
@@ -1413,7 +1448,8 @@ def pull_all_data(request: Request, db: Session = Depends(get_db)):
             "level": e.level or "Junior",
             "status": e.status,
             "defaultLocation": e.default_location,
-            "email": e.email or ""
+            "email": e.email or "",
+            "avatarColor": e.avatar_color or ""
         }
         for e in db.query(EmployeeModel).all()
     ]
@@ -1616,6 +1652,12 @@ def push_all_data(
                 exist.status = emp_data.get("status", exist.status)
                 exist.default_location = emp_data.get("defaultLocation", exist.default_location)
                 exist.email = emp_email or exist.email
+                if "avatarColor" in emp_data:
+                    nc = _normalize_avatar_color(emp_data.get("avatarColor"))
+                    if nc:
+                        exist.avatar_color = nc
+                elif not _normalize_avatar_color(exist.avatar_color):
+                    exist.avatar_color = pick_next_avatar_color(db)
             else:
                 new_emp = EmployeeModel(
                     id=emp_data.get("id"),
@@ -1628,7 +1670,8 @@ def push_all_data(
                     level=emp_data.get("level", "Junior"),
                     status=emp_data.get("status", "active"),
                     default_location=emp_data.get("defaultLocation", "Badung"),
-                    email=emp_email
+                    email=emp_email,
+                    avatar_color=pick_next_avatar_color(db, emp_data.get("avatarColor")),
                 )
                 db.add(new_emp)
 
@@ -2071,6 +2114,11 @@ def restore_from_snapshot(
                     exist.email = str(e.get("email") or exist.email or "")
                     exist.default_location = str(e.get("defaultLocation") or exist.default_location or "Badung")
                     exist.status = str(e.get("status") or exist.status or "active")
+                    nc = _normalize_avatar_color(e.get("avatarColor"))
+                    if nc:
+                        exist.avatar_color = nc
+                    elif not _normalize_avatar_color(exist.avatar_color):
+                        exist.avatar_color = pick_next_avatar_color(db)
                 else:
                     db.add(EmployeeModel(
                         id=str(e["id"]) if e.get("id") else None,
@@ -2084,6 +2132,7 @@ def restore_from_snapshot(
                         email=str(e.get("email") or ""),
                         default_location=str(e.get("defaultLocation") or "Badung"),
                         status=str(e.get("status") or "active"),
+                        avatar_color=pick_next_avatar_color(db, e.get("avatarColor")),
                     ))
                 c += 1
             counts["employees"] = c

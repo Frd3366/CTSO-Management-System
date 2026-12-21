@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { getAvatarInitials, getEmployeeAvatarColor } from '../utils/avatarColors';
 import {
   BarChart3,
   Users,
@@ -1497,16 +1498,31 @@ export const Analytics: React.FC = () => {
                             className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
                           >
                             <td className="py-3 px-4">
-                              <div className="font-bold text-[#0F172A] dark:text-white">{emp.name}</div>
-                              <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400 flex items-center gap-1.5">
-                                <span>{emp.employeeNo}</span>
-                                {(emp.role || emp.level) && (
-                                  <>
-                                    <span>&bull;</span>
-                                    <span>{emp.role || emp.level}</span>
-                                  </>
-                                )}
-                              </div>
+                              {(() => {
+                                const av = getEmployeeAvatarColor([emp.id, emp.employeeNo, emp.email, emp.name], employees);
+                                return (
+                                  <div className="flex items-center gap-2.5">
+                                    <span
+                                      style={{ backgroundColor: av.bg, color: av.text }}
+                                      className="w-7 h-7 rounded-full text-[10px] font-black flex items-center justify-center shrink-0"
+                                    >
+                                      {getAvatarInitials(emp.name, 'EM')}
+                                    </span>
+                                    <div>
+                                      <div className="font-bold text-[#0F172A] dark:text-white">{emp.name}</div>
+                                      <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400 flex items-center gap-1.5">
+                                        <span>{emp.employeeNo}</span>
+                                        {(emp.role || emp.level) && (
+                                          <>
+                                            <span>&bull;</span>
+                                            <span>{emp.role || emp.level}</span>
+                                          </>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td className="py-3 px-3 text-center font-mono font-black text-[#0F172A] dark:text-white">
                               {d.totalWorkingShifts}
@@ -1575,20 +1591,33 @@ export const Analytics: React.FC = () => {
                     >
                       {/* Card Header */}
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="text-sm font-black text-[#0F172A] dark:text-white truncate">
-                            {emp.name}
-                          </h3>
-                          <div className="text-[11px] font-mono text-slate-500 dark:text-gray-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                            <span>{emp.employeeNo}</span>
-                            {(emp.role || emp.level) && (
-                              <>
-                                <span>&bull;</span>
-                                <span>{emp.role || emp.level}</span>
-                              </>
-                            )}
-                          </div>
-                        </div>
+                        {(() => {
+                          const av = getEmployeeAvatarColor([emp.id, emp.employeeNo, emp.email, emp.name], employees);
+                          return (
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                style={{ backgroundColor: av.bg, color: av.text }}
+                                className="w-8 h-8 rounded-full text-[10px] font-black flex items-center justify-center shrink-0"
+                              >
+                                {getAvatarInitials(emp.name, 'EM')}
+                              </span>
+                              <div className="min-w-0">
+                                <h3 className="text-sm font-black text-[#0F172A] dark:text-white truncate">
+                                  {emp.name}
+                                </h3>
+                                <div className="text-[11px] font-mono text-slate-500 dark:text-gray-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                                  <span>{emp.employeeNo}</span>
+                                  {(emp.role || emp.level) && (
+                                    <>
+                                      <span>&bull;</span>
+                                      <span>{emp.role || emp.level}</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })()}
                         <button
                           type="button"
                           onClick={() => setSelectedEmpModal(d)}
@@ -2270,13 +2299,27 @@ export const Analytics: React.FC = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-6 py-4 bg-white dark:bg-[#18181A] border-b border-slate-200/80 dark:border-white/10 shrink-0">
-              <div>
-                <h3 className="text-base font-black text-[#111111] dark:text-white">
-                  Status & Rincian Karyawan: {selectedEmpModal.employee.name}
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-gray-300 font-mono mt-0.5">
-                  {selectedEmpModal.employee.employeeNo} &bull; Periode: {monthName}
-                </p>
+              <div className="flex items-center gap-3 min-w-0">
+                {(() => {
+                  const emp = selectedEmpModal.employee;
+                  const av = getEmployeeAvatarColor([emp.id, emp.employeeNo, emp.email, emp.name], employees);
+                  return (
+                    <span
+                      style={{ backgroundColor: av.bg, color: av.text }}
+                      className="w-8 h-8 rounded-full text-[11px] font-black flex items-center justify-center shrink-0"
+                    >
+                      {getAvatarInitials(emp.name, 'EM')}
+                    </span>
+                  );
+                })()}
+                <div className="min-w-0">
+                  <h3 className="text-base font-black text-[#111111] dark:text-white truncate">
+                    Status & Rincian Karyawan: {selectedEmpModal.employee.name}
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-gray-300 font-mono mt-0.5">
+                    {selectedEmpModal.employee.employeeNo} &bull; Periode: {monthName}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
@@ -2381,18 +2424,33 @@ export const Analytics: React.FC = () => {
                             className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors"
                           >
                             <td className="py-2.5 px-3">
-                              <div className="font-bold text-[#111111] dark:text-white">
-                                {item.employeeName}
-                              </div>
-                              <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono">
-                                {item.employeeCode}
-                                {!isOff && item.location && (
-                                  <>
-                                    {' • '}
-                                    <span>{item.location}</span>
-                                  </>
-                                )}
-                              </div>
+                              {(() => {
+                                const av = getEmployeeAvatarColor([item.employeeId, item.employeeCode, item.employeeName], employees);
+                                return (
+                                  <div className="flex items-center gap-2">
+                                    <span
+                                      style={{ backgroundColor: av.bg, color: av.text }}
+                                      className="w-6 h-6 rounded-full text-[9px] font-black flex items-center justify-center shrink-0"
+                                    >
+                                      {getAvatarInitials(item.employeeName, 'EM')}
+                                    </span>
+                                    <div>
+                                      <div className="font-bold text-[#111111] dark:text-white">
+                                        {item.employeeName}
+                                      </div>
+                                      <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono">
+                                        {item.employeeCode}
+                                        {!isOff && item.location && (
+                                          <>
+                                            {' • '}
+                                            <span>{item.location}</span>
+                                          </>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td className="py-2.5 px-3 whitespace-nowrap">
                               <span

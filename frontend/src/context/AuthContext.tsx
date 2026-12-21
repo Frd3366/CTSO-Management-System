@@ -48,6 +48,7 @@ import { getGoogleSheetsConfig, executeGoogleSheetsBackup } from '../utils/googl
 import { parseLocalDate, formatLocalDateIso, expandDateRangeIso } from '../utils/dateUtils';
 import { syncServerSpecialDays, getStoredHolidays, getStoredImportantDays } from '../utils/holidayUtils';
 import { syncServerAgents, getStoredAgents } from '../utils/agentStorage';
+import { pickUnusedAvatarColor } from '../utils/avatarColors';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -535,7 +536,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     nickname: se.nickname ?? localMatch?.nickname ?? '',
                     gender: se.gender || localMatch?.gender || 'male',
                     religion: se.religion ?? localMatch?.religion ?? '',
-                    level: se.level || localMatch?.level || 'Junior'
+                    level: se.level || localMatch?.level || 'Junior',
+                    avatarColor: se.avatarColor || localMatch?.avatarColor || undefined
                   };
                 })
               )
@@ -1356,7 +1358,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         status: 'inactive',
         role: 'Employee',
         joinDate: new Date().toISOString().split('T')[0],
-        avatarText: initials
+        avatarText: initials,
+        avatarColor: pickUnusedAvatarColor(employees)
       };
       setEmployees((prev) => [newEmp, ...prev]);
 
@@ -4071,7 +4074,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const addEmployee = useCallback(
     (employee: Omit<EmployeeItem, 'id'>) => {
-      const newEmp: EmployeeItem = { ...employee, id: `emp_${Date.now()}` };
+      const assignedColor = employee.avatarColor || pickUnusedAvatarColor(employees);
+      const newEmp: EmployeeItem = { ...employee, avatarColor: assignedColor, id: `emp_${Date.now()}` };
       setEmployees((prev) => dedupeEmployees([...prev, newEmp]));
 
       apiClient.isBackendAvailable().then((isUp) => {
@@ -4086,14 +4090,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             level: employee.level || 'Junior',
             status: employee.status || 'active',
             default_location: employee.defaultLocation || 'Badung',
-            email: employee.email || null
+            email: employee.email || null,
+            avatar_color: assignedColor
           }).catch((e) => console.warn('Failed to persist employee to backend', e));
         }
       });
 
       addActivityLog('CREATE_EMPLOYEE', 'employee', `Menambah karyawan baru ${employee.name} (${employee.employeeNo})`);
     },
-    [addActivityLog]
+    [employees, addActivityLog]
   );
 
   const updateEmployee = useCallback(
@@ -4198,7 +4203,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             level: employee.level,
             status: employee.status,
             default_location: employee.defaultLocation,
-            email: employee.email
+            email: employee.email,
+            ...(employee.avatarColor !== undefined ? { avatar_color: employee.avatarColor } : {})
           }).catch((e) => console.warn('Failed to update employee on backend', e));
         }
       });

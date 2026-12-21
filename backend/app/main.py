@@ -42,6 +42,7 @@ try:
             "ALTER TABLE leave_records ADD COLUMN IF NOT EXISTS rejection_reason TEXT;",
             "ALTER TABLE leave_records ADD COLUMN IF NOT EXISTS need_review_reason TEXT;",
             "ALTER TABLE holidays ADD COLUMN IF NOT EXISTS kind VARCHAR DEFAULT 'holiday';",
+            "ALTER TABLE employees ADD COLUMN IF NOT EXISTS avatar_color VARCHAR;",
         ):
             try:
                 conn.execute(text(col_sql))
@@ -51,6 +52,30 @@ try:
         conn.execute(text("DELETE FROM users WHERE LOWER(TRIM(email)) LIKE '%@ctso.net';"))
         conn.execute(text("UPDATE employees SET level = 'Internship' WHERE LOWER(TRIM(level)) = 'intership';"))
         conn.commit()
+except Exception:
+    pass
+
+# Backfill permanent avatar_color for any existing employee missing one
+try:
+    from sqlalchemy import or_
+    from .models import EmployeeModel
+    _db = SessionLocal()
+    try:
+        missing = (
+            _db.query(EmployeeModel)
+            .filter(or_(EmployeeModel.avatar_color.is_(None), EmployeeModel.avatar_color == ""))
+            .order_by(EmployeeModel.created_at.asc(), EmployeeModel.employee_no.asc(), EmployeeModel.id.asc())
+            .all()
+        )
+        if missing:
+            for _emp in missing:
+                _emp.avatar_color = api_router.pick_next_avatar_color(_db)
+                _db.flush()
+            _db.commit()
+    except Exception:
+        _db.rollback()
+    finally:
+        _db.close()
 except Exception:
     pass
 

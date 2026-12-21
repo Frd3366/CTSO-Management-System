@@ -52,6 +52,7 @@ class EmployeeCreate(BaseModel):
     status: str = "active"
     default_location: str = "Badung"
     email: Optional[str] = None
+    avatar_color: Optional[str] = None
 
 class EmployeeUpdate(BaseModel):
     employee_no: Optional[str] = None
@@ -64,6 +65,7 @@ class EmployeeUpdate(BaseModel):
     status: Optional[str] = None
     default_location: Optional[str] = None
     email: Optional[str] = None
+    avatar_color: Optional[str] = None
 
 # Shift
 class ShiftCreate(BaseModel):

@@ -98,7 +98,7 @@ export const SettingsProfile: React.FC = () => {
   }, [loadLoginHistory]);
 
   const profileAvatarColor = getEmployeeAvatarColor(
-    currentUser?.employeeId || currentUser?.name,
+    [currentUser?.employeeId, currentUser?.userId, currentUser?.email, currentUser?.name],
     employees
   );
 
