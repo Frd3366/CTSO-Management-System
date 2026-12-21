@@ -90,7 +90,14 @@ interface AuthContextType {
     shiftCode: string,
     jobdeskCode?: string,
     location?: WorkLocation
-  ) => { success: boolean; count: number; errors: string[] };
+  ) => {
+    success: boolean;
+    count: number;
+    createdCount: number;
+    overwrittenCount: number;
+    overwrittenEmployees: string[];
+    errors: string[];
+  };
   copyPreviousSchedule: (sourceRange: 'yesterday' | 'last_week', targetDate: string) => { count: number };
   autoGenerateSchedule: (startDate: string, daysCount: number) => { count: number };
 
@@ -2152,34 +2159,84 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       location?: WorkLocation
     ) => {
       const errors: string[] = [];
-      let successCount = 0;
+      let createdCount = 0;
+      let overwrittenCount = 0;
+      const overwrittenEmployeeSet = new Set<string>();
 
       const isOff = isOffShiftCode(shiftCode, shifts);
 
       employeeIds.forEach((empId) => {
-        dates.forEach((date) => {
-          const res = addSchedule({
-            employeeId: empId,
-            employeeName: employees.find((e) => e.id === empId)?.name || 'Karyawan',
-            employeeCode: employees.find((e) => e.id === empId)?.employeeNo || 'CTSO',
-            date,
-            shiftCode,
-            jobdeskCode: isOff ? undefined : jobdeskCode,
-            location: isOff ? undefined : location,
-            publicationStatus: 'Published'
-          });
+        const emp = employees.find((e) => e.id === empId);
+        const empName = emp?.name || 'Karyawan';
+        const empCode = emp?.employeeNo || 'CTSO';
+        const empIdLower = empId.trim().toLowerCase();
+        const empCodeLower = empCode.trim().toLowerCase();
+        const empNameLower = empName.trim().toLowerCase();
 
-          if (res.success) {
-            successCount++;
-          } else if (res.error) {
-            errors.push(res.error);
+        dates.forEach((date) => {
+          const existing = schedules.find(
+            (s) =>
+              s.date === date &&
+              ((s.employeeId || '').trim().toLowerCase() === empIdLower ||
+                (emp?.employeeNo &&
+                  ((s.employeeId || '').trim().toLowerCase() === empCodeLower ||
+                    (s.employeeCode || '').trim().toLowerCase() === empCodeLower)) ||
+                (s.employeeName || '').trim().toLowerCase() === empNameLower)
+          );
+
+          if (existing) {
+            const res = updateSchedule(existing.id, {
+              employeeId: empId,
+              employeeName: empName,
+              employeeCode: empCode,
+              date,
+              shiftCode,
+              jobdeskCode: isOff
+                ? undefined
+                : jobdeskCode !== undefined
+                ? jobdeskCode
+                : existing.jobdeskCode,
+              location: isOff ? undefined : location,
+              publicationStatus: 'Published'
+            });
+            if (res.success) {
+              overwrittenCount++;
+              overwrittenEmployeeSet.add(empName);
+            } else if (res.error) {
+              errors.push(res.error);
+            }
+          } else {
+            const res = addSchedule({
+              employeeId: empId,
+              employeeName: empName,
+              employeeCode: empCode,
+              date,
+              shiftCode,
+              jobdeskCode: isOff ? undefined : jobdeskCode,
+              location: isOff ? undefined : location,
+              publicationStatus: 'Published'
+            });
+
+            if (res.success) {
+              createdCount++;
+            } else if (res.error) {
+              errors.push(res.error);
+            }
           }
         });
       });
 
-      return { success: successCount > 0, count: successCount, errors };
+      const totalCount = createdCount + overwrittenCount;
+      return {
+        success: totalCount > 0,
+        count: totalCount,
+        createdCount,
+        overwrittenCount,
+        overwrittenEmployees: Array.from(overwrittenEmployeeSet),
+        errors
+      };
     },
-    [addSchedule, employees, shifts]
+    [addSchedule, updateSchedule, schedules, employees, shifts]
   );
 
   // Copy Previous Schedule (PRD Section 5.6)

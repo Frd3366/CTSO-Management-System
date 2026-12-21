@@ -669,20 +669,60 @@ export const ShiftSchedule: React.FC = () => {
     { value: 0, label: 'Min' }
   ];
 
-  const bulkMatchedDatesCount = useMemo(() => {
-    if (!bulkStartDate || !bulkEndDate || bulkDaysOfWeek.length === 0) return 0;
+  const bulkMatchedDates = useMemo(() => {
+    if (!bulkStartDate || !bulkEndDate || bulkDaysOfWeek.length === 0) return [] as string[];
     const [sY, sM, sD] = bulkStartDate.split('-').map(Number);
     const [eY, eM, eD] = bulkEndDate.split('-').map(Number);
     const cur = new Date(sY, sM - 1, sD);
     const end = new Date(eY, eM - 1, eD);
-    if (cur > end) return 0;
-    let count = 0;
+    if (cur > end) return [] as string[];
+    const out: string[] = [];
     while (cur <= end) {
-      if (bulkDaysOfWeek.includes(cur.getDay())) count += 1;
+      if (bulkDaysOfWeek.includes(cur.getDay())) {
+        const y = cur.getFullYear();
+        const m = String(cur.getMonth() + 1).padStart(2, '0');
+        const d = String(cur.getDate()).padStart(2, '0');
+        out.push(`${y}-${m}-${d}`);
+      }
       cur.setDate(cur.getDate() + 1);
     }
-    return count;
+    return out;
   }, [bulkStartDate, bulkEndDate, bulkDaysOfWeek]);
+
+  const bulkMatchedDatesCount = bulkMatchedDates.length;
+
+  const bulkExistingConflictSummary = useMemo(() => {
+    if (bulkEmployeeIds.length === 0 || bulkMatchedDates.length === 0) {
+      return { slotCount: 0, employeeNames: [] as string[] };
+    }
+    const dateSet = new Set(bulkMatchedDates);
+    const names = new Set<string>();
+    let slotCount = 0;
+
+    bulkEmployeeIds.forEach((empId) => {
+      const emp = employees.find((e) => e.id === empId);
+      const empIdLower = empId.trim().toLowerCase();
+      const empCodeLower = (emp?.employeeNo || '').trim().toLowerCase();
+      const empNameLower = (emp?.name || '').trim().toLowerCase();
+
+      const matched = schedules.filter(
+        (s) =>
+          dateSet.has(s.date) &&
+          ((s.employeeId || '').trim().toLowerCase() === empIdLower ||
+            (empCodeLower &&
+              ((s.employeeId || '').trim().toLowerCase() === empCodeLower ||
+                (s.employeeCode || '').trim().toLowerCase() === empCodeLower)) ||
+            (empNameLower && (s.employeeName || '').trim().toLowerCase() === empNameLower))
+      );
+
+      if (matched.length > 0) {
+        slotCount += matched.length;
+        names.add(emp?.name || matched[0].employeeName);
+      }
+    });
+
+    return { slotCount, employeeNames: Array.from(names) };
+  }, [bulkEmployeeIds, bulkMatchedDates, employees, schedules]);
 
   // Bulk Deploy Handler
   const handleApplyBulk = (e: React.FormEvent) => {
@@ -733,7 +773,22 @@ export const ShiftSchedule: React.FC = () => {
     );
 
     if (res.count > 0) {
-      if (bulkAffectedMuslimMales.length > 0) {
+      const overwrittenNames =
+        res.overwrittenEmployees.length > 3
+          ? `${res.overwrittenEmployees.slice(0, 3).join(', ')} +${res.overwrittenEmployees.length - 3} lainnya`
+          : res.overwrittenEmployees.join(', ');
+
+      if (res.overwrittenCount > 0 && bulkAffectedMuslimMales.length > 0) {
+        showToast(
+          `Bulk Deploy menyimpan ${res.count} slot (${res.overwrittenCount} jadwal yang sudah ada untuk ${overwrittenNames} diperbarui). Peringatan Hari Jumat: ${bulkAffectedMuslimMales.map((e) => e.name).join(', ')} mendapat shift Siang di hari Jumat.`,
+          'warning'
+        );
+      } else if (res.overwrittenCount > 0) {
+        showToast(
+          `Bulk Deploy berhasil (${res.count} slot). Perhatian: ${res.overwrittenCount} jadwal yang sudah ada (${overwrittenNames}) telah diperbarui.`,
+          'warning'
+        );
+      } else if (bulkAffectedMuslimMales.length > 0) {
         showToast(
           `Bulk Deploy menyimpan ${res.count} slot. Peringatan Hari Jumat: ${bulkAffectedMuslimMales.map((e) => e.name).join(', ')} (Muslim, Laki-laki) mendapat shift Siang / Midday di hari Jumat.`,
           'warning'
@@ -2099,6 +2154,19 @@ export const ShiftSchedule: React.FC = () => {
               </div>
             );
           })()}
+
+          {bulkExistingConflictSummary.slotCount > 0 && (
+            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="leading-relaxed">
+                <span className="font-bold">Jadwal Sudah Terisi ({bulkExistingConflictSummary.slotCount} slot):</span>{' '}
+                {bulkExistingConflictSummary.employeeNames.length > 3
+                  ? `${bulkExistingConflictSummary.employeeNames.slice(0, 3).join(', ')} +${bulkExistingConflictSummary.employeeNames.length - 3} lainnya`
+                  : bulkExistingConflictSummary.employeeNames.join(', ')}{' '}
+                sudah memiliki jadwal di rentang tanggal ini. Bulk Deploy tetap dapat dijalankan dan akan menimpa jadwal lama.
+              </div>
+            </div>
+          )}
 
           {(() => {
             if (!bulkDaysOfWeek.includes(5) || !isMiddayOrSiangShift(bulkShiftCode, shifts) || bulkEmployeeIds.length === 0) {
