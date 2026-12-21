@@ -6,7 +6,6 @@ import { DateMarkerModal, DateMarkerInfo } from '../components/common/DateMarker
 import { JobdeskTaskListEditor } from '../components/common/JobdeskTaskListEditor';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { EmployeeMultiSelectFilter, SelectedEmployeeChips } from '../components/common/EmployeeMultiSelectFilter';
-import { getAvatarInitials, getEmployeeAvatarColor } from '../utils/avatarColors';
 import { EmployeeAssignmentCard } from '../components/common/EmployeeAssignmentCard';
 import {
   Layers,
@@ -992,25 +991,10 @@ export const JobdeskView: React.FC = () => {
                 {filteredEmployees.map((emp) => (
                   <tr key={emp.id} className="group hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
                     <td className="py-2.5 px-4 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors">
-                      {(() => {
-                        const av = getEmployeeAvatarColor([emp.id, emp.employeeNo, emp.email, emp.name], employees);
-                        return (
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              style={{ backgroundColor: av.bg, color: av.text }}
-                              className="w-7 h-7 rounded-full text-[10px] font-black inline-flex items-center justify-center shrink-0"
-                            >
-                              {getAvatarInitials(emp.name, 'EM')}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="font-bold text-slate-900 dark:text-white truncate">{emp.name}</div>
-                              <div className="text-[10px] text-slate-400 dark:text-gray-400 font-mono">
-                                {emp.employeeNo}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })()}
+                      <div className="font-bold text-slate-900 dark:text-white">{emp.name}</div>
+                      <div className="text-[10px] text-slate-400 dark:text-gray-400 font-mono">
+                        {emp.employeeNo}
+                      </div>
                     </td>
 
                     {weeklyDays.map((day) => {
@@ -1190,25 +1174,10 @@ export const JobdeskView: React.FC = () => {
                 {filteredEmployees.map((emp) => (
                   <tr key={emp.id} className="group hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
                     <td className="py-1 px-3 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors min-w-[210px] max-w-[260px]">
-                      {(() => {
-                        const av = getEmployeeAvatarColor([emp.id, emp.employeeNo, emp.email, emp.name], employees);
-                        return (
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              style={{ backgroundColor: av.bg, color: av.text }}
-                              className="w-6 h-6 rounded-full text-[9px] font-black inline-flex items-center justify-center shrink-0"
-                            >
-                              {getAvatarInitials(emp.name, 'EM')}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="text-[11px] font-bold text-slate-900 dark:text-white leading-tight truncate" title={emp.name}>{emp.name}</div>
-                              <div className="text-[9px] text-slate-400 dark:text-gray-400 font-mono truncate">
-                                {emp.employeeNo}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })()}
+                      <div className="text-[11px] font-bold text-slate-900 dark:text-white leading-tight truncate" title={emp.name}>{emp.name}</div>
+                      <div className="text-[9px] text-slate-400 dark:text-gray-400 font-mono truncate">
+                        {emp.employeeNo}
+                      </div>
                     </td>
 
                     {monthlyDays.map((day) => {

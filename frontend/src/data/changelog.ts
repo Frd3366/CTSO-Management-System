@@ -10,9 +10,20 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.12.1';
+export const APP_VERSION = 'v1.12.2';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.12.2',
+    date: '21 Des 2026',
+    title: 'Tampilan Kolom Nama Ringkas di Weekly & Monthly',
+    changes: [
+      {
+        type: 'improve',
+        text: 'Menghilangkan avatar lingkaran di kolom nama karyawan pada tampilan Weekly & Monthly (Schedule, Jobdesk, dan Agents) agar tabel lebih ringkas dan fokus pada teks nama.',
+      },
+    ],
+  },
   {
     version: 'v1.12.1',
     date: '21 Des 2026',
