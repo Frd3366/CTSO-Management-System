@@ -10,9 +10,28 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.12.0';
+export const APP_VERSION = 'v1.12.1';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.12.1',
+    date: '21 Des 2026',
+    title: 'Redesign Layout Card View, Grid 5 Kolom Schedule & Lebar Kolom Monthly',
+    changes: [
+      {
+        type: 'improve',
+        text: 'Redesign layout Card View pada Dashboard, Schedule, Jobdesk, dan Agent dengan avatar bulat di kiri dan 3 baris info di kanan (Nama, ID · Shift, Jobdesk · Lokasi Hub) sambil mempertahankan warna background masing-masing kategori.',
+      },
+      {
+        type: 'improve',
+        text: 'Mengubah grid kode shift Daily Schedule menjadi 5 kolom per baris (5 shift kerja di baris pertama, OFF/Cuti/Ijin/Sakit di baris kedua).',
+      },
+      {
+        type: 'improve',
+        text: 'Menyamakan lebar kolom nama karyawan pada Monthly View Jobdesk dan Agent dengan Schedule (210–260px) beserta avatar warna profil tetap.',
+      },
+    ],
+  },
   {
     version: 'v1.12.0',
     date: '21 Des 2026',

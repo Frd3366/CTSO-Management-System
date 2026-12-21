@@ -24,6 +24,7 @@ import {
 import { parseLocalDate, formatLocalDateIso, getTodayIso, getWeekAheadIso, formatDateDMY, formatDateShortNoDayIndo } from '../utils/dateUtils';
 import { getScheduleNoteBadge } from '../utils/scheduleNote';
 import { getAvatarInitials, getEmployeeAvatarColor } from '../utils/avatarColors';
+import { EmployeeAssignmentCard } from '../components/common/EmployeeAssignmentCard';
 import {
   getFridayMiddayWarning,
   isFridayDate,
@@ -1079,7 +1080,7 @@ export const ShiftSchedule: React.FC = () => {
         });
 
         return (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
           {orderedDailyShifts.map((sh) => {
             const shIsOff = isOffShiftCode(sh.code, shifts);
             const hasEmpFilter = selectedEmployeeIds.length > 0;
@@ -1148,58 +1149,20 @@ export const ShiftSchedule: React.FC = () => {
                       {items.map((item) => {
                         const noteBadge = getScheduleNoteBadge(item.note);
                         return (
-                          <button
+                          <EmployeeAssignmentCard
                             key={item.id}
-                            type="button"
+                            employeeId={item.employeeId}
+                            employeeCode={item.employeeCode}
+                            employeeName={item.employeeName}
+                            shiftCode={item.shiftCode || sh.code}
+                            jobdeskCode={!shIsOff ? item.jobdeskCode : undefined}
+                            location={!shIsOff ? (item.location || 'Badung') : undefined}
+                            cardClassName={getShiftBadgeStyle(sh.code).card}
+                            isDraft={item.publicationStatus === 'Draft'}
+                            noteBadge={noteBadge}
+                            employees={employees}
                             onClick={() => handleOpenEdit(item)}
-                            className={`relative w-full text-left p-3 rounded-xl border-0 hover:opacity-95 transition-all space-y-1.5 ${
-                              getShiftBadgeStyle(sh.code).card
-                            } ${
-                              item.publicationStatus === 'Draft' ? 'ring-2 ring-amber-400/80 ring-offset-1' : ''
-                            }`}
-                          >
-                            {noteBadge && (
-                              <span
-                                className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
-                                title={noteBadge.cleanText}
-                                aria-label={noteBadge.cleanText}
-                              />
-                            )}
-                            <div className="flex items-center justify-between pr-3 pb-1.5 border-b border-current/15">
-                              {(() => {
-                                const av = getEmployeeAvatarColor([item.employeeId, item.employeeCode, item.employeeName], employees);
-                                return (
-                                  <div className="flex items-center gap-1.5 min-w-0">
-                                    <span
-                                      style={{ backgroundColor: av.bg, color: av.text }}
-                                      className="w-5 h-5 rounded-full text-[9px] font-black inline-flex items-center justify-center ring-1 ring-white/40 shrink-0"
-                                    >
-                                      {getAvatarInitials(item.employeeName, 'EM')}
-                                    </span>
-                                    <span className="text-xs font-semibold text-current truncate">
-                                      {item.employeeName}
-                                    </span>
-                                  </div>
-                                );
-                              })()}
-                              {item.publicationStatus === 'Draft' && (
-                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/20 text-amber-800 dark:text-amber-300 shrink-0 ml-2">
-                                  DRAFT
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex items-center justify-between gap-2 pt-0.5">
-                              <span className="text-[10px] text-current opacity-80 font-mono truncate">
-                                {item.employeeCode}
-                              </span>
-                              {!shIsOff && (
-                                <span className="text-[10px] font-bold shrink-0 text-current opacity-85">
-                                  {item.location || 'Badung'}
-                                </span>
-                              )}
-                            </div>
-                          </button>
+                          />
                         );
                       })}
 

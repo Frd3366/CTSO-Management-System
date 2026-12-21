@@ -20,7 +20,7 @@ import {
 import { sortByEmployeeOrder, EmployeeSortMode } from '../../utils/employeeSort';
 import { getScheduleNoteBadge } from '../../utils/scheduleNote';
 import { formatDateDMY } from '../../utils/dateUtils';
-import { getAvatarInitials, getEmployeeAvatarColor } from '../../utils/avatarColors';
+import { EmployeeAssignmentCard } from '../common/EmployeeAssignmentCard';
 
 export interface AgentDashboardViewProps {
   visibleSchedules: ScheduleAssignment[];
@@ -431,69 +431,22 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                       const noteBadge = getScheduleNoteBadge(item.note);
                       const loc = item.location || emp?.defaultLocation || 'Badung';
                       return (
-                        <button
+                        <EmployeeAssignmentCard
                           key={item.id}
-                          type="button"
-                          onClick={() => onClickAssignment(item)}
-                          className={`relative w-full text-left p-3 rounded-xl border-0 hover:opacity-95 transition-all space-y-2 cursor-pointer shadow-2xs ${pillStyle.bg}`}
+                          employeeId={item.employeeId}
+                          employeeCode={item.employeeCode}
+                          employeeEmail={emp?.email}
+                          employeeName={item.employeeName}
+                          shiftCode={item.shiftCode}
+                          dateLabel={agentScope !== 'daily' ? formatDateDMY(item.date) : undefined}
+                          jobdeskCode={item.jobdeskCode}
+                          location={loc}
+                          cardClassName={pillStyle.bg}
+                          noteBadge={noteBadge}
+                          employees={employees}
                           title={canManageJobdesk ? 'Klik untuk ubah Agent' : 'Klik untuk melihat detail'}
-                        >
-                          {noteBadge && (
-                            <span
-                              className={`absolute top-2 right-2 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
-                              title={noteBadge.cleanText}
-                              aria-label={noteBadge.cleanText}
-                            />
-                          )}
-
-                          <div className="flex items-start justify-between gap-2 pr-3">
-                            {(() => {
-                              const av = getEmployeeAvatarColor([item.employeeId, item.employeeCode, item.employeeName], employees);
-                              return (
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  <span
-                                    style={{ backgroundColor: av.bg, color: av.text }}
-                                    className="w-5 h-5 rounded-full text-[9px] font-black inline-flex items-center justify-center ring-1 ring-white/40 shrink-0"
-                                  >
-                                    {getAvatarInitials(item.employeeName, 'EM')}
-                                  </span>
-                                  <div className="min-w-0">
-                                    <div className="text-xs font-extrabold text-white truncate">
-                                      {item.employeeName}
-                                    </div>
-                                    <div className="text-[10px] font-mono text-white/85">
-                                      {item.employeeCode}
-                                      {agentScope !== 'daily' ? ` • ${formatDateDMY(item.date)}` : ''}
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })()}
-                          </div>
-
-                          <div className="grid grid-cols-3 items-center gap-1 pt-1.5 border-t border-white/25">
-                            <div className="justify-self-start">
-                              <span className="text-[10px] font-bold font-mono text-white/95">
-                                {item.shiftCode}
-                              </span>
-                            </div>
-
-                            <div className="justify-self-center">
-                              {item.jobdeskCode && (
-                                <span className="text-[10px] font-black font-mono text-white">
-                                  {item.jobdeskCode}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="justify-self-end min-w-0">
-                              <span className="inline-flex items-center gap-1 text-[10px] font-mono truncate text-white/95 font-semibold">
-                                <MapPin className="w-3 h-3 shrink-0 text-white/85" aria-hidden="true" />
-                                <span className="truncate">{loc}</span>
-                              </span>
-                            </div>
-                          </div>
-                        </button>
+                          onClick={() => onClickAssignment(item)}
+                        />
                       );
                     })
                   )}
@@ -530,69 +483,22 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                   const noteBadge = getScheduleNoteBadge(item.note);
                   const loc = item.location || emp?.defaultLocation || 'Badung';
                   return (
-                    <button
+                    <EmployeeAssignmentCard
                       key={item.id}
-                      type="button"
-                      onClick={() => onClickAssignment(item)}
-                      className="relative w-full text-left p-3 rounded-xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50/60 dark:bg-white/[0.03] hover:bg-slate-100/80 dark:hover:bg-white/[0.07] hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 transition-all space-y-2 cursor-pointer"
+                      employeeId={item.employeeId}
+                      employeeCode={item.employeeCode}
+                      employeeEmail={emp?.email}
+                      employeeName={item.employeeName}
+                      shiftCode={item.shiftCode}
+                      dateLabel={agentScope !== 'daily' ? formatDateDMY(item.date) : undefined}
+                      jobdeskCode={item.jobdeskCode}
+                      location={loc}
+                      noteBadge={noteBadge}
+                      dashed
+                      employees={employees}
                       title={canManageJobdesk ? 'Klik untuk menetapkan Agent' : 'Klik untuk melihat detail'}
-                    >
-                      {noteBadge && (
-                        <span
-                          className={`absolute top-2 right-2 w-2.5 h-2.5 rounded-full ${noteBadge.dotClass}`}
-                          title={noteBadge.cleanText}
-                          aria-label={noteBadge.cleanText}
-                        />
-                      )}
-
-                      <div className="flex items-start justify-between gap-2 pr-3">
-                        {(() => {
-                          const av = getEmployeeAvatarColor([item.employeeId, item.employeeCode, item.employeeName], employees);
-                          return (
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span
-                                style={{ backgroundColor: av.bg, color: av.text }}
-                                className="w-5 h-5 rounded-full text-[9px] font-black inline-flex items-center justify-center ring-1 ring-white/40 shrink-0"
-                              >
-                                {getAvatarInitials(item.employeeName, 'EM')}
-                              </span>
-                              <div className="min-w-0">
-                                <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                                  {item.employeeName}
-                                </div>
-                                <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
-                                  {item.employeeCode}
-                                  {agentScope !== 'daily' ? ` • ${formatDateDMY(item.date)}` : ''}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })()}
-                      </div>
-
-                      <div className="grid grid-cols-3 items-center gap-1 pt-1.5 border-t border-slate-200/70 dark:border-white/10">
-                        <div className="justify-self-start">
-                          <span className="text-[10px] font-bold font-mono text-slate-700 dark:text-slate-200">
-                            {item.shiftCode}
-                          </span>
-                        </div>
-
-                        <div className="justify-self-center">
-                          {item.jobdeskCode && (
-                            <span className="text-[10px] font-black font-mono text-slate-800 dark:text-white">
-                              {item.jobdeskCode}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="justify-self-end min-w-0">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold font-mono truncate text-slate-500 dark:text-gray-400">
-                            <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
-                            <span className="truncate">{loc}</span>
-                          </span>
-                        </div>
-                      </div>
-                    </button>
+                      onClick={() => onClickAssignment(item)}
+                    />
                   );
                 })
               )}

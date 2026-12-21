@@ -22,6 +22,7 @@ import {
   SelectedEmployeeChips
 } from '../components/common/EmployeeMultiSelectFilter';
 import { AgentDashboardView } from '../components/jobdesk/AgentDashboardView';
+import { getAvatarInitials, getEmployeeAvatarColor } from '../utils/avatarColors';
 import { ScheduleAssignment } from '../types';
 import {
   getAgentPillStyle,
@@ -668,7 +669,7 @@ export const AgentDashboard: React.FC = () => {
                     <tr>
                       <th
                         className={`${
-                          isMonthly ? 'py-2 px-3 min-w-[148px] max-w-[168px]' : 'py-3 px-4 min-w-[200px]'
+                          isMonthly ? 'py-2 px-3 min-w-[210px] max-w-[260px]' : 'py-3 px-4 min-w-[200px]'
                         } sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]`}
                       >
                         Karyawan CTSO ({filteredEmployees.length})
@@ -770,15 +771,35 @@ export const AgentDashboard: React.FC = () => {
                       >
                         <td
                           className={`${
-                            isMonthly ? 'py-1 px-3 max-w-[168px]' : 'py-2.5 px-4'
+                            isMonthly ? 'py-1 px-3 min-w-[210px] max-w-[260px]' : 'py-2.5 px-4'
                           } sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors`}
                         >
-                          <div className={`${isMonthly ? 'text-[11px] leading-tight truncate' : ''} font-bold text-slate-900 dark:text-white`}>
-                            {emp.name}
-                          </div>
-                          <div className={`${isMonthly ? 'text-[9px] truncate' : 'text-[10px]'} text-slate-400 dark:text-gray-400 font-mono`}>
-                            {emp.employeeNo}
-                          </div>
+                          {(() => {
+                            const av = getEmployeeAvatarColor([emp.id, emp.employeeNo, emp.email, emp.name], employees);
+                            return (
+                              <div className={`flex items-center ${isMonthly ? 'gap-2' : 'gap-2.5'} min-w-0`}>
+                                <span
+                                  style={{ backgroundColor: av.bg, color: av.text }}
+                                  className={`${
+                                    isMonthly ? 'w-6 h-6 text-[9px]' : 'w-7 h-7 text-[10px]'
+                                  } rounded-full font-black inline-flex items-center justify-center shrink-0`}
+                                >
+                                  {getAvatarInitials(emp.name, 'EM')}
+                                </span>
+                                <div className="min-w-0">
+                                  <div
+                                    className={`${isMonthly ? 'text-[11px] leading-tight truncate' : 'truncate'} font-bold text-slate-900 dark:text-white`}
+                                    title={emp.name}
+                                  >
+                                    {emp.name}
+                                  </div>
+                                  <div className={`${isMonthly ? 'text-[9px] truncate' : 'text-[10px]'} text-slate-400 dark:text-gray-400 font-mono`}>
+                                    {emp.employeeNo}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {matrixDays.map((day) => {

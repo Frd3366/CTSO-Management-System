@@ -24,6 +24,7 @@ import { getTodayIso } from '../utils/dateUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getShiftOperationalRank } from '../utils/scheduleRules';
 import { getAvatarInitials, getEmployeeAvatarColor } from '../utils/avatarColors';
+import { EmployeeAssignmentCard } from '../components/common/EmployeeAssignmentCard';
 
 const getDashboardShiftDistRank = (code?: string): number => {
   const c = (code || '').trim().toLowerCase();
@@ -568,39 +569,20 @@ export const Dashboard: React.FC = () => {
                     ) : (
                       col.items.map((item) => {
                         const emp = empMap.get(item.employeeId) || empMap.get(item.employeeCode);
-                        const av = getEmployeeAvatarColor([item.employeeId, item.employeeCode, emp?.email, item.employeeName], employees);
                         return (
-                          <button
+                          <EmployeeAssignmentCard
                             key={item.id}
-                            type="button"
+                            employeeId={item.employeeId}
+                            employeeCode={item.employeeCode}
+                            employeeEmail={emp?.email}
+                            employeeName={item.employeeName}
+                            shiftCode={item.shiftCode}
+                            jobdeskCode={col.code}
+                            location={item.location || emp?.defaultLocation || '-'}
+                            cardClassName={getJobdeskBadgeStyle(col.code).card}
+                            employees={employees}
                             onClick={() => openKpiDetail(`Assignment Detail: ${item.employeeName}`, [item])}
-                            className={`w-full text-left p-2.5 rounded-xl border-0 hover:opacity-95 space-y-1.5 transition-all ${
-                              getJobdeskBadgeStyle(col.code).card
-                            }`}
-                          >
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span
-                                style={{ backgroundColor: av.bg, color: av.text }}
-                                className="w-5 h-5 rounded-full text-[9px] font-black flex items-center justify-center ring-1 ring-white/50 shrink-0"
-                              >
-                                {getAvatarInitials(item.employeeName, 'EM')}
-                              </span>
-                              <div className="text-xs font-extrabold text-white truncate">
-                                {item.employeeName}
-                              </div>
-                            </div>
-
-                            <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-white/25">
-                              <span className="text-[10px] font-bold font-mono text-current opacity-95">
-                                {item.shiftCode}
-                              </span>
-
-                              <span className="flex items-center gap-1 text-[10px] font-mono text-white/95 font-semibold">
-                                <MapPin className="w-3 h-3 text-white/85" aria-hidden="true" />
-                                {item.location || emp?.defaultLocation || '-'}
-                              </span>
-                            </div>
-                          </button>
+                          />
                         );
                       })
                     )}

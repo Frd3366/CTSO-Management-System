@@ -7,6 +7,7 @@ import { JobdeskTaskListEditor } from '../components/common/JobdeskTaskListEdito
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { EmployeeMultiSelectFilter, SelectedEmployeeChips } from '../components/common/EmployeeMultiSelectFilter';
 import { getAvatarInitials, getEmployeeAvatarColor } from '../utils/avatarColors';
+import { EmployeeAssignmentCard } from '../components/common/EmployeeAssignmentCard';
 import {
   Layers,
   Calendar as CalendarIcon,
@@ -879,77 +880,34 @@ export const JobdeskView: React.FC = () => {
                       Tidak ada personel bertugas di {col.code} pada tanggal ini.
                     </div>
                   ) : (
-                    dailyItems.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          if (canManageJobdesk) {
-                            handleOpenAddJobdesk(item.jobdeskCode, item.date, item.employeeId);
-                          } else {
-                            setSelectedAssignmentForView(item);
-                          }
-                        }}
-                        className={`w-full text-left p-3 rounded-xl border-0 hover:opacity-95 space-y-2 transition-all cursor-pointer ${
-                          getJobdeskBadgeStyle(col.code).card
-                        }`}
-                        title={canManageJobdesk ? "Klik untuk ubah jobdesk" : "Klik untuk melihat detail & catatan"}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          {(() => {
-                            const av = getEmployeeAvatarColor([item.employeeId, item.employeeCode, item.employeeName], employees);
-                            return (
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <span
-                                  style={{ backgroundColor: av.bg, color: av.text }}
-                                  className="w-5 h-5 rounded-full text-[9px] font-black inline-flex items-center justify-center ring-1 ring-white/40 shrink-0"
-                                >
-                                  {getAvatarInitials(item.employeeName, 'EM')}
-                                </span>
-                                <span className="text-xs font-extrabold text-white truncate">
-                                  {item.employeeName}
-                                </span>
-                              </div>
-                            );
-                          })()}
-                          <span className="text-[10px] font-mono text-white/85 shrink-0">
-                            {item.employeeCode}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-2 text-[11px] pt-1.5 border-t border-white/25">
-                          <span className="text-[10px] font-bold font-mono text-current opacity-95 shrink-0">
-                            {item.shiftCode}
-                          </span>
-
-                          <div className="flex items-center gap-1 min-w-0">
-                            {(() => {
-                              const loc =
-                                item.location ||
-                                employees.find((e) => e.id === item.employeeId || e.employeeNo === item.employeeCode)?.defaultLocation ||
-                                '-';
-                              return (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-mono truncate text-white/95 font-semibold">
-                                  <MapPin className="w-3 h-3 shrink-0 text-white/85" aria-hidden="true" />
-                                  <span className="truncate">{loc}</span>
-                                </span>
-                              );
-                            })()}
-                            {(() => {
-                              const noteBadge = getScheduleNoteBadge(item.note);
-                              if (!noteBadge) return null;
-                              return (
-                                <span
-                                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${noteBadge.dotClass}`}
-                                  title={noteBadge.cleanText}
-                                  aria-label={noteBadge.cleanText}
-                                />
-                              );
-                            })()}
-                          </div>
-                        </div>
-                      </button>
-                    ))
+                    dailyItems.map((item) => {
+                      const loc =
+                        item.location ||
+                        employees.find((e) => e.id === item.employeeId || e.employeeNo === item.employeeCode)?.defaultLocation ||
+                        '-';
+                      return (
+                        <EmployeeAssignmentCard
+                          key={item.id}
+                          employeeId={item.employeeId}
+                          employeeCode={item.employeeCode}
+                          employeeName={item.employeeName}
+                          shiftCode={item.shiftCode}
+                          jobdeskCode={col.code}
+                          location={loc}
+                          cardClassName={getJobdeskBadgeStyle(col.code).card}
+                          noteBadge={getScheduleNoteBadge(item.note)}
+                          employees={employees}
+                          title={canManageJobdesk ? 'Klik untuk ubah jobdesk' : 'Klik untuk melihat detail & catatan'}
+                          onClick={() => {
+                            if (canManageJobdesk) {
+                              handleOpenAddJobdesk(item.jobdeskCode, item.date, item.employeeId);
+                            } else {
+                              setSelectedAssignmentForView(item);
+                            }
+                          }}
+                        />
+                      );
+                    })
                   )}
                 </div>
 
@@ -1179,7 +1137,7 @@ export const JobdeskView: React.FC = () => {
             <table className="w-full text-left border-separate border-spacing-0 text-xs">
               <thead className="text-slate-700 dark:text-gray-300 font-bold">
                 <tr>
-                  <th className="py-2 px-3 min-w-[148px] max-w-[168px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white font-bold shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
+                  <th className="py-2 px-3 min-w-[210px] max-w-[260px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white font-bold shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
                     Karyawan CTSO ({filteredEmployees.length})
                   </th>
                   {monthlyDays.map((d) => {
@@ -1231,19 +1189,19 @@ export const JobdeskView: React.FC = () => {
               <tbody>
                 {filteredEmployees.map((emp) => (
                   <tr key={emp.id} className="group hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
-                    <td className="py-1 px-3 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors max-w-[168px]">
+                    <td className="py-1 px-3 sticky left-0 bg-white dark:bg-[#18181A] group-hover:bg-slate-50 dark:group-hover:bg-[#202024] z-10 border-r border-b border-slate-200 dark:border-white/10 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)] transition-colors min-w-[210px] max-w-[260px]">
                       {(() => {
                         const av = getEmployeeAvatarColor([emp.id, emp.employeeNo, emp.email, emp.name], employees);
                         return (
-                          <div className="flex items-center gap-1.5 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
                             <span
                               style={{ backgroundColor: av.bg, color: av.text }}
-                              className="w-5 h-5 rounded-full text-[8px] font-black inline-flex items-center justify-center shrink-0"
+                              className="w-6 h-6 rounded-full text-[9px] font-black inline-flex items-center justify-center shrink-0"
                             >
                               {getAvatarInitials(emp.name, 'EM')}
                             </span>
                             <div className="min-w-0">
-                              <div className="text-[11px] font-bold text-slate-900 dark:text-white leading-tight truncate">{emp.name}</div>
+                              <div className="text-[11px] font-bold text-slate-900 dark:text-white leading-tight truncate" title={emp.name}>{emp.name}</div>
                               <div className="text-[9px] text-slate-400 dark:text-gray-400 font-mono truncate">
                                 {emp.employeeNo}
                               </div>
