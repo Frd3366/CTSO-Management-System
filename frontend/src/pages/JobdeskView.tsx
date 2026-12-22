@@ -1028,7 +1028,7 @@ export const JobdeskView: React.FC = () => {
                             ? `Hari Penting: ${importantName} (Klik untuk lihat note)`
                             : `${d.dayNumber} ${d.monthName}`
                         }
-                        className={`py-3 px-3 text-center min-w-[136px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
+                        className={`py-3 px-3 text-center min-w-[120px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
                           hasNote ? 'cursor-pointer hover:opacity-95' : ''
                         } ${
                           d.isToday
@@ -1128,28 +1128,30 @@ export const JobdeskView: React.FC = () => {
                                     />
                                   )}
                                   {isOffShiftCode(assignment.shiftCode, shifts) ? (
-                                    <div className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
-                                      <div>{assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}</div>
+                                    <div className={`py-2 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center font-black text-[10px] tracking-wider uppercase transition-all ${getShiftBadgeStyle(assignment.shiftCode).card}`}>
+                                      <div className="font-mono font-black text-[9px] text-center w-full leading-tight">
+                                        {assignment.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : assignment.shiftCode}
+                                      </div>
                                     </div>
                                   ) : assignment.jobdeskCode ? (
                                     <div
-                                      className={`px-2.5 py-2 rounded-xl border-0 flex items-center justify-between gap-2 transition-all ${
+                                      className={`min-h-[48px] py-1.5 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
                                         getJobdeskBadgeStyle(assignment.jobdeskCode).card
                                       }`}
                                     >
-                                      <span className="font-mono font-black text-sm uppercase tracking-tight shrink-0 pl-0.5">
+                                      <div className="font-mono font-black text-[10px] text-center w-full uppercase tracking-tight leading-tight">
                                         {assignment.jobdeskCode}
-                                      </span>
-                                      <span className="text-[10px] font-bold font-mono text-current opacity-95 whitespace-nowrap leading-tight ml-auto">
+                                      </div>
+                                      <div className="text-[8.5px] font-mono font-bold text-center mt-0.5 opacity-90 leading-tight">
                                         {assignment.shiftCode}
-                                      </span>
+                                      </div>
                                     </div>
                                   ) : (
                                     <div
-                                      className="py-2 px-2 rounded-xl border border-dashed border-slate-300/75 dark:border-white/15 bg-slate-50/55 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 opacity-65 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex flex-col items-center justify-center text-center transition-all"
+                                      className="min-h-[48px] py-1.5 px-1.5 rounded-xl border border-dashed border-slate-300/75 dark:border-white/15 bg-slate-50/55 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 opacity-65 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex flex-col items-center justify-center text-center transition-all"
                                       title={`Shift: ${assignment.shiftCode}. Klik untuk alokasi Jobdesk`}
                                     >
-                                      <div className="font-mono font-black text-[10px] uppercase tracking-tight">
+                                      <div className="font-mono font-black text-[10px] uppercase tracking-tight leading-tight">
                                         {assignment.shiftCode}
                                       </div>
                                       <div className="mt-1 px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[9px] font-bold flex items-center gap-1">
@@ -1163,10 +1165,10 @@ export const JobdeskView: React.FC = () => {
                             })()
                           ) : isSunday ? (
                             <div
-                              className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center opacity-90 ${getShiftBadgeStyle('OFF').card}`}
+                              className={`py-2 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center font-black text-[10px] tracking-wider uppercase transition-all opacity-90 ${getShiftBadgeStyle('OFF').card}`}
                               title="Hari Minggu — Weekly Day Off otomatis"
                             >
-                              <div>WEEKLY DAY OFF</div>
+                              <div className="font-mono font-black text-[9px] text-center w-full leading-tight">WEEKLY DAY OFF</div>
                             </div>
                           ) : (
                             <div

@@ -753,7 +753,7 @@ export const AgentDashboard: React.FC = () => {
                                 : `${d.dayNumber} ${d.monthName}`
                             }
                             className={`${
-                              isMonthly ? 'py-1.5 px-0.5 min-w-[56px]' : 'py-3 px-3 min-w-[144px]'
+                              isMonthly ? 'py-1.5 px-0.5 min-w-[56px]' : 'py-3 px-3 min-w-[120px]'
                             } text-center sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
                               hasNote ? 'cursor-pointer hover:opacity-95' : ''
                             } ${
@@ -931,11 +931,11 @@ export const AgentDashboard: React.FC = () => {
                                     </div>
                                   ) : (
                                     <div
-                                      className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center ${
+                                      className={`py-2 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center font-black text-[10px] tracking-wider uppercase transition-all ${
                                         getShiftBadgeStyle(assignment.shiftCode).card
                                       }`}
                                     >
-                                      <div>
+                                      <div className="font-mono font-black text-[9px] text-center w-full leading-tight">
                                         {assignment.shiftCode === 'OFF'
                                           ? 'WEEKLY DAY OFF'
                                           : assignment.shiftCode}
@@ -956,21 +956,21 @@ export const AgentDashboard: React.FC = () => {
                                     </div>
                                   ) : (
                                     <div
-                                      className={`px-2.5 py-2 rounded-xl border-0 flex items-center justify-between gap-2 transition-all shadow-2xs ${
+                                      className={`min-h-[48px] py-1.5 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all shadow-2xs ${
                                         getAgentPillStyle(assignment.agent).bg
                                       }`}
                                     >
-                                      <span className="font-mono font-black text-[11px] tracking-tight inline-flex items-center gap-1 min-w-0">
+                                      <div className="font-mono font-black text-[10px] tracking-tight leading-tight inline-flex items-center justify-center gap-1 max-w-full">
                                         <span
                                           className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                                             getAgentPillStyle(assignment.agent).dot
                                           }`}
                                         />
                                         <span className="truncate">{assignment.agent}</span>
-                                      </span>
-                                      <span className="text-[9.5px] font-bold font-mono text-white/95 whitespace-nowrap leading-tight shrink-0">
+                                      </div>
+                                      <div className="text-[8.5px] font-mono font-bold text-center mt-0.5 text-white/90 leading-tight">
                                         {assignment.shiftCode}
-                                      </span>
+                                      </div>
                                     </div>
                                   )
                                 ) : assignment.jobdeskCode ? (
@@ -985,7 +985,7 @@ export const AgentDashboard: React.FC = () => {
                                     </div>
                                   ) : (
                                     <div
-                                      className="py-2 px-2 rounded-xl border border-dashed border-slate-300/75 dark:border-white/15 bg-slate-50/55 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 opacity-65 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex flex-col items-center justify-center text-center transition-all"
+                                      className="min-h-[48px] py-1.5 px-1.5 rounded-xl border border-dashed border-slate-300/75 dark:border-white/15 bg-slate-50/55 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 opacity-65 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex flex-col items-center justify-center text-center transition-all"
                                       title={`${assignment.shiftCode} - ${assignment.jobdeskCode}. Klik untuk alokasi Agent`}
                                     >
                                       <div className="font-mono font-black text-[10px] uppercase tracking-tight whitespace-nowrap">
@@ -1032,7 +1032,7 @@ export const AgentDashboard: React.FC = () => {
                                   </div>
                                 ) : (
                                   <div
-                                    className={`py-1.5 px-1.5 rounded-xl border-0 font-black text-[9px] tracking-wider uppercase text-center opacity-90 ${
+                                    className={`py-2 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center font-black text-[10px] tracking-wider uppercase transition-all opacity-90 ${
                                       getShiftBadgeStyle('OFF').card
                                     }`}
                                     title={
@@ -1041,7 +1041,7 @@ export const AgentDashboard: React.FC = () => {
                                         : 'Hari Minggu — Weekly Day Off otomatis'
                                     }
                                   >
-                                    <div>WEEKLY DAY OFF</div>
+                                    <div className="font-mono font-black text-[9px] text-center w-full leading-tight">WEEKLY DAY OFF</div>
                                   </div>
                                 )
                               ) : isMonthly ? (
