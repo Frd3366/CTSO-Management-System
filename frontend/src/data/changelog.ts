@@ -10,9 +10,28 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.12.2';
+export const APP_VERSION = 'v1.13.0';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.13.0',
+    date: '22 Des 2026',
+    title: 'Undo Deployment, Replace Bulk Deploy & Keseragaman Weekly View',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Menambahkan fitur Undo deployment (tombol Undo + shortcut Ctrl+Z / ⌘Z) di halaman Schedule, Jobdesk, dan Agents untuk membatalkan aksi tambah, ubah, hapus, Bulk Deploy, dan Copy Schedule secara instan.',
+      },
+      {
+        type: 'feat',
+        text: 'Bulk Deploy di Schedule kini dapat menimpa (replace) jadwal shift yang sudah terisi dengan banner peringatan di modal dan notifikasi toast peringatan seperti assignment biasa.',
+      },
+      {
+        type: 'improve',
+        text: 'Menyamakan ukuran kotak/border kode serta lebar kolom hari pada Weekly View halaman Jobdesk dan Agents agar konsisten dengan halaman Schedule.',
+      },
+    ],
+  },
   {
     version: 'v1.12.2',
     date: '21 Des 2026',
