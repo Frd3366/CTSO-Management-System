@@ -10,9 +10,32 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.13.0';
+export const APP_VERSION = 'v1.13.1';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.13.1',
+    date: '23 Des 2026',
+    title: 'Layout Label Weekly, Session 1 Minggu, IP Publik Login, Fix Backup & Surface UI',
+    changes: [
+      {
+        type: 'improve',
+        text: 'Memperbarui layout label Weekly View di halaman Jobdesk dan Agents dengan kode tebal di atas serta shift · lokasi Hub di bawah, dan mengganti garis border netral dengan perbedaan warna surface halus (tetap mempertahankan border grid dan slot kosong).',
+      },
+      {
+        type: 'improve',
+        text: 'Memperpanjang durasi session login menjadi 1 minggu (7 hari) pada backend JWT dan frontend.',
+      },
+      {
+        type: 'fix',
+        text: 'Memperbaiki pencatatan IP riwayat login di Account Profile agar merekam IP publik perangkat (bukan IP proxy/server CMS) dan membatasi tampilan menjadi 10 riwayat terakhir.',
+      },
+      {
+        type: 'fix',
+        text: 'Memperbaiki backup Google Sheets untuk tab Master_Karyawan agar tidak gagal saat perbedaan jumlah kolom dengan Apps Script serta menormalkan panjang kolom di template Apps Script.',
+      },
+    ],
+  },
   {
     version: 'v1.13.0',
     date: '22 Des 2026',

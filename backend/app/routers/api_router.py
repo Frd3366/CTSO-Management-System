@@ -2005,13 +2005,47 @@ def execute_gsheets_backup(
 
     cutoff_iso, _ = _two_year_cutoff_wita(RETENTION_YEARS)
     filtered_payload = _filter_gsheets_payload_retention(payload, cutoff_iso)
-    body = json.dumps(filtered_payload).encode("utf-8")
-    req = urllib.request.Request(script_url, data=body, headers={"Content-Type": "application/json"})
+
+    def _post_to_apps_script(body_dict: dict) -> tuple[str, dict | None]:
+        body_bytes = json.dumps(body_dict).encode("utf-8")
+        req_obj = urllib.request.Request(
+            script_url,
+            data=body_bytes,
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_obj, timeout=20) as response:
+            text = response.read().decode("utf-8", errors="ignore")
+        try:
+            parsed_obj = json.loads(text)
+            return text, parsed_obj if isinstance(parsed_obj, dict) else None
+        except Exception:
+            return text, None
 
     try:
-        with urllib.request.urlopen(req, timeout=15) as response:
-            res_text = response.read().decode("utf-8", errors="ignore")
-            return {"success": True, "result": res_text}
+        res_text, parsed_res = _post_to_apps_script(filtered_payload)
+        if parsed_res is not None and parsed_res.get("ok") is False:
+            err_msg = str(parsed_res.get("error") or "Google Apps Script gagal memproses backup.")
+            # Auto-fallback for legacy 12-column Master_Karyawan Apps Script deployments (pre-v1.12.0)
+            emps = filtered_payload.get("employees")
+            if (
+                ("number of columns" in err_msg.lower() or "does not match" in err_msg.lower())
+                and isinstance(emps, list)
+                and any(isinstance(r, list) and len(r) > 12 for r in emps)
+            ):
+                legacy_payload = dict(filtered_payload)
+                legacy_payload["employees"] = [
+                    r[:12] if isinstance(r, list) else r for r in emps
+                ]
+                retry_text, retry_parsed = _post_to_apps_script(legacy_payload)
+                if retry_parsed is None or retry_parsed.get("ok") is not False:
+                    return {
+                        "success": True,
+                        "result": retry_text,
+                        "warning": "Backup berhasil (Master_Karyawan 12 kolom kompatibilitas lama). Update & redeploy Apps Script terbaru agar kolom Warna Profil ikut tersimpan.",
+                    }
+                err_msg = str(retry_parsed.get("error") or err_msg)
+            return {"success": False, "error": err_msg}
+        return {"success": True, "result": res_text}
     except Exception as e:
         return {"success": False, "error": str(e)}
 

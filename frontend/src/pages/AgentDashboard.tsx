@@ -956,11 +956,11 @@ export const AgentDashboard: React.FC = () => {
                                     </div>
                                   ) : (
                                     <div
-                                      className={`min-h-[48px] py-1.5 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all shadow-2xs ${
+                                      className={`min-h-[48px] py-1.5 px-2 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all shadow-2xs ${
                                         getAgentPillStyle(assignment.agent).bg
                                       }`}
                                     >
-                                      <div className="font-mono font-black text-[10px] tracking-tight leading-tight inline-flex items-center justify-center gap-1 max-w-full">
+                                      <div className="font-mono font-black text-xs tracking-tight leading-tight inline-flex items-center justify-center gap-1.5 max-w-full">
                                         <span
                                           className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                                             getAgentPillStyle(assignment.agent).dot
@@ -968,8 +968,12 @@ export const AgentDashboard: React.FC = () => {
                                         />
                                         <span className="truncate">{assignment.agent}</span>
                                       </div>
-                                      <div className="text-[8.5px] font-mono font-bold text-center mt-0.5 text-white/90 leading-tight">
-                                        {assignment.shiftCode}
+                                      <div className="mt-1 flex items-center justify-center gap-1.5 text-[9px] font-medium text-white/90 leading-tight max-w-full">
+                                        <span className="font-mono font-semibold whitespace-nowrap">
+                                          {assignment.shiftCode}
+                                        </span>
+                                        <span aria-hidden="true" className="opacity-75">·</span>
+                                        <span className="truncate">{assignment.location || 'Badung'}</span>
                                       </div>
                                     </div>
                                   )

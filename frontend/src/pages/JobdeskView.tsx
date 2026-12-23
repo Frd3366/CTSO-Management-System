@@ -1135,15 +1135,19 @@ export const JobdeskView: React.FC = () => {
                                     </div>
                                   ) : assignment.jobdeskCode ? (
                                     <div
-                                      className={`min-h-[48px] py-1.5 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
+                                      className={`min-h-[48px] py-1.5 px-2 rounded-xl border-0 flex flex-col items-center justify-center text-center transition-all ${
                                         getJobdeskBadgeStyle(assignment.jobdeskCode).card
                                       }`}
                                     >
-                                      <div className="font-mono font-black text-[10px] text-center w-full uppercase tracking-tight leading-tight">
+                                      <div className="font-mono font-black text-xs text-center w-full uppercase tracking-tight leading-tight">
                                         {assignment.jobdeskCode}
                                       </div>
-                                      <div className="text-[8.5px] font-mono font-bold text-center mt-0.5 opacity-90 leading-tight">
-                                        {assignment.shiftCode}
+                                      <div className="mt-1 flex items-center justify-center gap-1.5 text-[9px] font-medium opacity-90 leading-tight max-w-full">
+                                        <span className="font-mono font-semibold whitespace-nowrap">
+                                          {assignment.shiftCode}
+                                        </span>
+                                        <span aria-hidden="true" className="opacity-75">·</span>
+                                        <span className="truncate">{assignment.location || 'Badung'}</span>
                                       </div>
                                     </div>
                                   ) : (

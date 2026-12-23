@@ -73,7 +73,7 @@ export const SettingsProfile: React.FC = () => {
         null
       );
       if (res && Array.isArray(res.items)) {
-        setLoginHistory(res.items.slice(0, 20));
+        setLoginHistory(res.items.slice(0, 10));
       } else if (currentUser?.lastLogin) {
         setLoginHistory([
           {
@@ -358,12 +358,12 @@ export const SettingsProfile: React.FC = () => {
             </form>
           </div>
 
-          {/* Login Time History (Limit 20) */}
+          {/* Login Time History (Limit 10) */}
           <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/90 dark:border-white/10 shadow-xs space-y-3">
             <div className="border-b border-slate-100 dark:border-white/10 pb-2 flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
                 <History className="w-4 h-4 text-[#111111] dark:text-[#F9C900]" />
-                <span>Riwayat Login (20 Terakhir)</span>
+                <span>Riwayat Login (10 Terakhir)</span>
               </h3>
               <button
                 type="button"

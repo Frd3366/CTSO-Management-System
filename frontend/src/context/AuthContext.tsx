@@ -213,7 +213,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const STORAGE_KEY_PREFIX = 'ctso_cms_clean_v1_';
-const SESSION_DURATION_MS = 12 * 60 * 60 * 1000; // 12 Jam (43,200,000 ms)
+const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 Hari / 1 Minggu (604,800,000 ms)
 
 // Purge any legacy demo cached state from browser localStorage
 if (typeof window !== 'undefined' && window.localStorage) {

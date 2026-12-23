@@ -175,9 +175,9 @@
   .dark input:not([type="checkbox"]):not([type="radio"]):not(.global-search-input),
   .dark select,
   .dark textarea {
-    background-color: var(--gx-color-rail-hover) !important;
+    background-color: rgba(255, 255, 255, 0.06) !important;
     color: var(--gx-color-neutral-50) !important;
-    border-color: rgba(255, 255, 255, 0.18) !important;
+    border-color: transparent !important;
   }
 
   .dark select option {
@@ -261,15 +261,15 @@
 @layer components {
   .gx-card {
     background-color: var(--gx-color-neutral-0);
-    border: 1px solid var(--gx-border);
+    border: 1px solid transparent;
     border-radius: var(--gx-radius-lg);
-    box-shadow: var(--gx-shadow-sm);
+    box-shadow: 0 1px 2px rgba(17, 17, 17, 0.04), 0 4px 12px -2px rgba(17, 17, 17, 0.04);
     color: var(--gx-text);
   }
 
   .dark .gx-card {
     background-color: #212529;
-    border-color: rgba(255, 255, 255, 0.18);
+    border-color: transparent;
     color: var(--gx-color-neutral-50);
   }
 
@@ -279,16 +279,16 @@
     justify-content: space-between;
     gap: 12px;
     padding: 16px 20px;
-    border-bottom: 1px solid var(--gx-border);
+    border-bottom: 1px solid rgba(17, 17, 17, 0.05);
   }
 
   .dark .gx-card__head {
-    border-bottom-color: rgba(255, 255, 255, 0.18);
+    border-bottom-color: rgba(255, 255, 255, 0.06);
   }
 
   .gx-input {
-    background-color: var(--gx-bg-subtle);
-    border: 1px solid var(--gx-color-neutral-500);
+    background-color: #F3F2EE;
+    border: 1px solid transparent;
     border-radius: var(--gx-radius-md);
     color: var(--gx-text);
     font-family: var(--gx-font-family-sans);
@@ -296,8 +296,37 @@
     font-weight: 400;
     line-height: 21px;
     height: var(--gx-size-control);
-    transition: border-color var(--gx-motion-fast) var(--gx-motion-ease), background-color var(--gx-motion-fast) var(--gx-motion-ease);
+    transition: background-color var(--gx-motion-fast) var(--gx-motion-ease);
   }
+}
+
+/* Soft surface separation instead of neutral borders (preserve table/grid & dashed empty slots) */
+:where(div, section, article, aside, header, nav, form, label, a, button, input, select, textarea):not(.border-dashed):not(table):not(thead):not(tbody):not(tr):not(th):not(td)[class*="border-slate-"],
+:where(div, section, article, aside, header, nav, form, label, a, button, input, select, textarea):not(.border-dashed):not(table):not(thead):not(tbody):not(tr):not(th):not(td)[class*="border-neutral-"],
+:where(div, section, article, aside, header, nav, form, label, a, button, input, select, textarea):not(.border-dashed):not(table):not(thead):not(tbody):not(tr):not(th):not(td)[class*="border-gray-"] {
+  border-color: transparent;
+}
+
+.dark :where(div, section, article, aside, header, nav, form, label, a, button, input, select, textarea):not(.border-dashed):not(table):not(thead):not(tbody):not(tr):not(th):not(td)[class*="dark:border-white/"] {
+  border-color: transparent;
+}
+
+/* Give borderless neutral controls & inputs a subtle tonal surface in light/dark mode */
+:where(button, a)[class*="border-slate-"]:not([class*="bg-[#"]):not([class*="bg-slate-9"]):not([class*="bg-sky-"]):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-amber-"]):not([class*="bg-indigo-"]),
+:where(input:not([type="checkbox"]):not([type="radio"]):not(.global-search-input), select, textarea)[class*="border-slate-"] {
+  background-color: #F3F2EE;
+}
+
+:where(button, a)[class*="border-slate-"]:not([class*="bg-[#"]):not([class*="bg-slate-9"]):not([class*="bg-sky-"]):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-amber-"]):not([class*="bg-indigo-"]):hover {
+  background-color: #EAE8E1;
+}
+
+.dark :where(button, a)[class*="dark:border-white/"]:not([class*="bg-[#"]):not([class*="dark:bg-white "]):not([class*="bg-sky-"]):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-amber-"]):not([class*="bg-indigo-"]) {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.dark :where(button, a)[class*="dark:border-white/"]:not([class*="bg-[#"]):not([class*="dark:bg-white "]):not([class*="bg-sky-"]):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-amber-"]):not([class*="bg-indigo-"]):hover {
+  background-color: rgba(255, 255, 255, 0.11);
 }
 
 /* Dark mode card/container surface background (#212529) */

@@ -4,6 +4,7 @@ from sqlalchemy import func, or_
 from collections import defaultdict
 from datetime import datetime
 from typing import Optional
+import ipaddress
 import secrets
 import time
 import uuid
@@ -36,11 +37,53 @@ _RATE_BUCKETS: dict[str, list[float]] = defaultdict(list)
 _MAX_RATE_BUCKETS = 2000
 
 
+def _clean_ip_candidate(raw: str) -> str:
+    val = (raw or "").strip()
+    if not val:
+        return ""
+    if val.startswith("[") and "]" in val:
+        val = val[1:val.index("]")]
+    elif val.count(":") == 1 and "." in val:
+        val = val.split(":", 1)[0]
+    return val.strip()
+
+
 def _client_ip(request: Request) -> str:
+    candidates: list[str] = []
+    for hdr in ("cf-connecting-ip", "true-client-ip"):
+        v = _clean_ip_candidate(request.headers.get(hdr) or "")
+        if v:
+            candidates.append(v)
+
     xff = (request.headers.get("x-forwarded-for") or "").strip()
     if xff:
-        return xff.split(",")[-1].strip()
-    return request.client.host if request.client else "unknown"
+        for part in xff.split(","):
+            v = _clean_ip_candidate(part)
+            if v:
+                candidates.append(v)
+
+    x_real = _clean_ip_candidate(request.headers.get("x-real-ip") or "")
+    if x_real:
+        candidates.append(x_real)
+
+    if request.client and request.client.host:
+        v = _clean_ip_candidate(request.client.host)
+        if v:
+            candidates.append(v)
+
+    # Prefer the first public (globally routable) device IP, avoiding internal proxy/server IPs
+    first_valid = ""
+    for cand in candidates:
+        try:
+            ip_obj = ipaddress.ip_address(cand)
+            if not first_valid:
+                first_valid = str(ip_obj)
+            if ip_obj.is_global:
+                return str(ip_obj)
+        except ValueError:
+            continue
+
+    return first_valid or (candidates[0] if candidates else "unknown")
 
 
 def _check_rate_limit(bucket: str, key: str, max_requests: int, window_seconds: int) -> None:
@@ -434,7 +477,7 @@ def get_my_login_history(
             ),
         )
         .order_by(ActivityLogModel.timestamp.desc())
-        .limit(20)
+        .limit(10)
         .all()
     )
     items = [

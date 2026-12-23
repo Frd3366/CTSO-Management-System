@@ -307,17 +307,18 @@ export const executeGoogleSheetsBackup = async (
     if (res.ok) {
       const json = await res.json();
       if (json.success) {
+        const msg = json.warning || 'Backup berhasil dikirim via server (9 tab).';
         const updated: GoogleSheetsBackupConfig = {
           ...config,
           lastBackupAt: payload.timestamp,
           lastBackupTimestamp: Date.now(),
           lastStatus: 'success',
-          lastMessage: 'Backup berhasil dikirim via server (9 tab).'
+          lastMessage: msg
         };
         saveGoogleSheetsConfig(updated);
         return {
           success: true,
-          message: 'Data berhasil di-backup ke Google Sheets (9 tab)!',
+          message: json.warning || 'Data berhasil di-backup ke Google Sheets (9 tab)!',
           timestamp: payload.timestamp
         };
       }
@@ -650,7 +651,14 @@ export const GOOGLE_APPS_SCRIPT_TEMPLATE = `function doPost(e) {
       sheet.clearContents();
       sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold").setBackground("#F9C900");
       if (rows && rows.length > 0) {
-        sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+        var normalized = rows.map(function(r) {
+          var out = [];
+          for (var i = 0; i < headers.length; i++) {
+            out.push(r && i < r.length && r[i] !== undefined && r[i] !== null ? r[i] : "");
+          }
+          return out;
+        });
+        sheet.getRange(2, 1, normalized.length, headers.length).setValues(normalized);
       }
     }
 
