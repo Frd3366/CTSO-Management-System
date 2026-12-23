@@ -1,0 +1,22 @@
+{
+  "name": "CMS - CTSO Management System",
+  "short_name": "CTSO CMS",
+  "start_url": "/cms/",
+  "scope": "/cms/",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "icons": [
+    {
+      "src": "/cms/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/cms/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

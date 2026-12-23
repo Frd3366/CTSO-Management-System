@@ -10,9 +10,28 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.13.1';
+export const APP_VERSION = 'v1.13.2';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.13.2',
+    date: '23 Des 2026',
+    title: 'Grafik Interaktif Analytics Summary, Custom Date & Ikon Home Screen iOS',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Menambahkan filter Custom Date (dengan ModernDatePicker & preset 7D / 14D / 30D) serta tiga grafik interaktif di tab Analytics Summary: grafik garis kurva halus Schedule (full width dengan legend total & Day Off/Cuti/Ijin/Sakit), grafik bulat Jobdesk, dan grafik batang + progress bar Agents.',
+      },
+      {
+        type: 'improve',
+        text: 'Menyesuaikan label tab Analytics (Employees, Schedule, Summary), ikon judul grafik sesuai sidebar, serta tombol Today pada kalender Requests & Leaves.',
+      },
+      {
+        type: 'fix',
+        text: 'Menambahkan apple-touch-icon.png (180×180), icon-512.png, dan manifest.webmanifest agar logo CMS tampil saat Add to Home Screen di iPhone/iOS.',
+      },
+    ],
+  },
   {
     version: 'v1.13.1',
     date: '23 Des 2026',

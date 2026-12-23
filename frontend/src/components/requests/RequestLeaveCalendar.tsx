@@ -400,7 +400,7 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
             onClick={handleGoToday}
             className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/20 bg-transparent dark:bg-white/10 text-xs font-bold text-slate-600 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-white/15 cursor-pointer"
           >
-            Hari Ini
+            Today
           </button>
         </div>
 

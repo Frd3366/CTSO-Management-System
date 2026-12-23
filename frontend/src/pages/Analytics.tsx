@@ -7,6 +7,7 @@ import {
   Clock,
   Layers,
   Calendar,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -27,6 +28,7 @@ import {
   List
 } from 'lucide-react';
 import { PersonalStatusView } from '../components/analytics/PersonalStatusView';
+import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import {
   getShiftBadgeStyle,
   getJobdeskBadgeStyle,
@@ -745,6 +747,594 @@ const EmployeeShiftLineChart: React.FC<EmployeeShiftLineChartProps> = ({ empId, 
   );
 };
 
+// ==========================================
+// SUMMARY CHARTS: SHIFT LINE, JOBDESK DONUT, AGENT BAR
+// ==========================================
+interface SummaryDailyRow {
+  day: { iso: string; dayNumber: number; dayName: string };
+  shiftCounts: Record<string, number>;
+  jobdeskCounts: Record<string, number>;
+  agentCounts: Record<string, number>;
+  totalWorking: number;
+  totalOff: number;
+}
+
+const AGENT_BAR_HEX_PALETTE = [
+  '#F59E0B',
+  '#0EA5E9',
+  '#10B981',
+  '#8B5CF6',
+  '#F43F5E',
+  '#06B6D4',
+  '#EC4899',
+  '#6366F1',
+  '#84CC16',
+  '#EA580C'
+];
+
+const SummaryShiftLineChart: React.FC<{
+  dailyData: SummaryDailyRow[];
+  shiftSeries: Array<{ code: string; label: string; name: string; color: string; count: number }>;
+  periodLabel: string;
+}> = ({ dailyData, shiftSeries, periodLabel }) => {
+  const [hiddenCodes, setHiddenCodes] = useState<string[]>([]);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  const visibleSeries = useMemo(
+    () => shiftSeries.filter((s) => !hiddenCodes.includes(s.code)),
+    [shiftSeries, hiddenCodes]
+  );
+
+  const toggleSeries = (code: string) => {
+    setHiddenCodes((prev) =>
+      prev.includes(code)
+        ? prev.filter((c) => c !== code)
+        : prev.length + 1 >= shiftSeries.length
+        ? prev
+        : [...prev, code]
+    );
+  };
+
+  const count = dailyData.length;
+  const chartWidth = Math.max(1000, count * 34 + 90);
+  const chartHeight = 270;
+  const padLeft = 40;
+  const padRight = 22;
+  const padTop = 24;
+  const padBottom = 42;
+  const innerW = chartWidth - padLeft - padRight;
+  const innerH = chartHeight - padTop - padBottom;
+
+  const maxY = useMemo(() => {
+    let m = 0;
+    dailyData.forEach((row) => {
+      visibleSeries.forEach((s) => {
+        const v = row.shiftCounts[s.code] || 0;
+        if (v > m) m = v;
+      });
+    });
+    return Math.max(4, Math.ceil(m / 2) * 2);
+  }, [dailyData, visibleSeries]);
+
+  const yTicks = useMemo(() => {
+    const step = maxY <= 6 ? 1 : maxY <= 16 ? 2 : Math.ceil(maxY / 5);
+    const out: number[] = [];
+    for (let v = 0; v <= maxY; v += step) out.push(v);
+    if (out[out.length - 1] < maxY) out.push(maxY);
+    return out;
+  }, [maxY]);
+
+  const xAt = (idx: number) =>
+    count <= 1 ? padLeft + innerW / 2 : padLeft + (idx / (count - 1)) * innerW;
+  const yAt = (val: number) => padTop + innerH - (val / maxY) * innerH;
+
+  const hoveredRow = hoveredIdx !== null ? dailyData[hoveredIdx] : null;
+  const labelEvery = count > 24 ? Math.ceil(count / 16) : 1;
+
+  return (
+    <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-white/10 pb-3">
+        <div className="flex items-center gap-2">
+          <CalendarDays className="w-4 h-4 text-[#E5B800]" />
+          <div>
+            <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
+              Schedule
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-gray-400">
+              Periode {periodLabel} • Klik legenda untuk sembunyikan/tampilkan garis
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {shiftSeries.map((sh) => {
+            const isHidden = hiddenCodes.includes(sh.code);
+            return (
+              <button
+                key={`legend-sh-${sh.code}`}
+                type="button"
+                onClick={() => toggleSeries(sh.code)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold transition-all cursor-pointer ${
+                  isHidden
+                    ? 'opacity-40 bg-slate-100 dark:bg-white/5 text-slate-500 line-through'
+                    : 'bg-slate-100/90 dark:bg-white/10 text-slate-800 dark:text-slate-100'
+                }`}
+              >
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: sh.color }} />
+                <span>{sh.label}</span>
+                <span className="px-1.5 py-0.2 rounded-full bg-black/5 dark:bg-white/10 text-[10px] font-black">
+                  {sh.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {count === 0 ? (
+        <div className="py-12 text-center text-xs text-slate-400 italic">
+          Tidak ada tanggal pada rentang periode yang dipilih.
+        </div>
+      ) : (
+        <div className="relative overflow-x-auto">
+          {hoveredRow && hoveredIdx !== null && (
+            <div
+              className="pointer-events-none absolute top-2 z-20 px-3 py-2 rounded-xl bg-slate-900/95 text-white text-[11px] shadow-lg min-w-[160px]"
+              style={{
+                left: `${Math.min(Math.max(4, (xAt(hoveredIdx) / chartWidth) * 100 - 8), 78)}%`
+              }}
+            >
+              <div className="font-mono font-bold text-[#F9C900] mb-1">
+                {hoveredRow.day.dayName}, {formatDateDMY(hoveredRow.day.iso)}
+              </div>
+              <div className="space-y-0.5">
+                {visibleSeries.map((sh) => (
+                  <div key={`tip-${sh.code}`} className="flex items-center justify-between gap-3">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: sh.color }} />
+                      <span className="font-mono">{sh.label}</span>
+                    </span>
+                    <span className="font-mono font-black">{hoveredRow.shiftCounts[sh.code] || 0}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <svg
+            viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+            className="w-full h-auto block select-none"
+            style={{ minWidth: count > 31 ? `${chartWidth}px` : undefined }}
+            onMouseLeave={() => setHoveredIdx(null)}
+          >
+            {/* Horizontal grid & Y labels */}
+            {yTicks.map((tick) => {
+              const y = yAt(tick);
+              return (
+                <g key={`yt-${tick}`}>
+                  <line
+                    x1={padLeft}
+                    y1={y}
+                    x2={chartWidth - padRight}
+                    y2={y}
+                    className="stroke-slate-200 dark:stroke-white/10"
+                    strokeDasharray={tick === 0 ? undefined : '3 3'}
+                  />
+                  <text
+                    x={padLeft - 8}
+                    y={y + 3}
+                    textAnchor="end"
+                    className="text-[10px] font-mono fill-slate-400 dark:fill-slate-500"
+                  >
+                    {tick}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Hover vertical guide */}
+            {hoveredIdx !== null && (
+              <line
+                x1={xAt(hoveredIdx)}
+                y1={padTop}
+                x2={xAt(hoveredIdx)}
+                y2={padTop + innerH}
+                className="stroke-amber-400/70"
+                strokeWidth={1.5}
+                strokeDasharray="3 3"
+              />
+            )}
+
+            {/* Per-shift vertical area gradients matching Employees chart */}
+            <defs>
+              {visibleSeries.map((sh, sIdx) => (
+                <linearGradient
+                  key={`grad-${sh.code}`}
+                  id={`sum-shift-grad-${sIdx}`}
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <stop offset="0%" stopColor={sh.color} stopOpacity="0.22" />
+                  <stop offset="100%" stopColor={sh.color} stopOpacity="0" />
+                </linearGradient>
+              ))}
+            </defs>
+
+            {/* Smooth bezier shift lines, area fills & points */}
+            {visibleSeries.map((sh, sIdx) => {
+              const coords = dailyData.map((row, i) => ({
+                x: xAt(i),
+                y: yAt(row.shiftCounts[sh.code] || 0)
+              }));
+              const lineD = coords.reduce((acc, pt, i) => {
+                if (i === 0) return `M ${pt.x} ${pt.y}`;
+                const prev = coords[i - 1];
+                const midX = (prev.x + pt.x) / 2;
+                return `${acc} C ${midX} ${prev.y}, ${midX} ${pt.y}, ${pt.x} ${pt.y}`;
+              }, '');
+              const bottomY = padTop + innerH;
+              const areaD =
+                coords.length > 1
+                  ? `${lineD} L ${coords[coords.length - 1].x} ${bottomY} L ${coords[0].x} ${bottomY} Z`
+                  : '';
+              return (
+                <g key={`line-${sh.code}`}>
+                  {areaD && <path d={areaD} fill={`url(#sum-shift-grad-${sIdx})`} />}
+                  <path
+                    d={lineD}
+                    fill="none"
+                    stroke={sh.color}
+                    strokeWidth={1.5}
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                  {dailyData.map((row, i) => {
+                    const val = row.shiftCounts[sh.code] || 0;
+                    const isHov = hoveredIdx === i;
+                    return (
+                      <circle
+                        key={`pt-${sh.code}-${i}`}
+                        cx={xAt(i)}
+                        cy={yAt(val)}
+                        r={isHov ? 3.5 : 2}
+                        fill={sh.color}
+                        stroke="#FFFFFF"
+                        strokeWidth={isHov ? 1.4 : 0.8}
+                      />
+                    );
+                  })}
+                </g>
+              );
+            })}
+
+            {/* X-axis labels & hover hit targets */}
+            {dailyData.map((row, i) => {
+              const x = xAt(i);
+              const showLabel = i % labelEvery === 0 || i === count - 1;
+              const shortDate = `${String(row.day.dayNumber).padStart(2, '0')}/${row.day.iso.slice(5, 7)}`;
+              const colW = count > 1 ? innerW / (count - 1) : innerW;
+              return (
+                <g key={`x-${row.day.iso}`}>
+                  {showLabel && (
+                    <text
+                      x={x}
+                      y={chartHeight - 16}
+                      textAnchor="middle"
+                      className="text-[9.5px] font-mono font-bold fill-slate-500 dark:fill-slate-400"
+                    >
+                      {shortDate}
+                    </text>
+                  )}
+                  <rect
+                    x={x - colW / 2}
+                    y={padTop}
+                    width={colW}
+                    height={innerH + 24}
+                    fill="transparent"
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHoveredIdx(i)}
+                  />
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const SummaryJobdeskDonutChart: React.FC<{
+  items: Array<{ code: string; name: string; color: string; count: number }>;
+}> = ({ items }) => {
+  const [hoveredCode, setHoveredCode] = useState<string | null>(null);
+  const total = items.reduce((s, x) => s + x.count, 0);
+  const radius = 64;
+  const strokeWidth = 22;
+  const circumference = 2 * Math.PI * radius;
+
+  let cumulative = 0;
+  const slices = items
+    .filter((x) => x.count > 0)
+    .map((item) => {
+      const ratio = total > 0 ? item.count / total : 0;
+      const dash = ratio * circumference;
+      const offset = -cumulative * circumference;
+      cumulative += ratio;
+      return { ...item, ratio, dash, offset };
+    });
+
+  const activeSlice = hoveredCode ? slices.find((s) => s.code === hoveredCode) : null;
+
+  return (
+    <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col justify-between space-y-4">
+      <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+        <div className="flex items-center gap-2">
+          <Layers className="w-4 h-4 text-[#E5B800]" />
+          <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
+            Jobdesk
+          </h3>
+        </div>
+        <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-gray-400">
+          {total} total
+        </span>
+      </div>
+
+      {total === 0 ? (
+        <div className="py-14 text-center text-xs text-slate-400 italic">
+          Belum ada data alokasi jobdesk pada periode ini.
+        </div>
+      ) : (
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-6 py-2">
+          <div className="relative w-[176px] h-[176px] shrink-0">
+            <svg viewBox="0 0 180 180" className="w-full h-full -rotate-90">
+              <circle
+                cx={90}
+                cy={90}
+                r={radius}
+                fill="none"
+                className="stroke-slate-100 dark:stroke-white/10"
+                strokeWidth={strokeWidth}
+              />
+              {slices.map((sl) => {
+                const isActive = hoveredCode === sl.code;
+                return (
+                  <circle
+                    key={`donut-${sl.code}`}
+                    cx={90}
+                    cy={90}
+                    r={radius}
+                    fill="none"
+                    stroke={sl.color}
+                    strokeWidth={isActive ? strokeWidth + 4 : strokeWidth}
+                    strokeDasharray={`${sl.dash} ${circumference}`}
+                    strokeDashoffset={sl.offset}
+                    className="transition-all duration-200 cursor-pointer"
+                    onMouseEnter={() => setHoveredCode(sl.code)}
+                    onMouseLeave={() => setHoveredCode(null)}
+                  />
+                );
+              })}
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
+              <div className="text-2xl font-black font-mono text-[#0F172A] dark:text-white leading-none">
+                {activeSlice ? activeSlice.count : total}
+              </div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 mt-1">
+                {activeSlice
+                  ? `${activeSlice.code} (${Math.round(activeSlice.ratio * 100)}%)`
+                  : 'TOTAL'}
+              </div>
+            </div>
+          </div>
+
+          <div className="w-full flex-1 space-y-2">
+            {items.map((item) => {
+              const pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
+              const isActive = hoveredCode === item.code;
+              return (
+                <div
+                  key={`donut-leg-${item.code}`}
+                  onMouseEnter={() => setHoveredCode(item.code)}
+                  onMouseLeave={() => setHoveredCode(null)}
+                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-slate-100 dark:bg-white/10'
+                      : 'hover:bg-slate-50 dark:hover:bg-white/[0.04]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                    <span className="font-mono font-black text-[#0F172A] dark:text-white">
+                      {item.code}
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-gray-400 truncate">
+                      {item.name}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 font-mono">
+                    <span className="font-black text-[#0F172A] dark:text-white">{item.count}</span>
+                    <span className="text-[10px] text-slate-400 dark:text-gray-500 w-9 text-right">
+                      {pct}%
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const SummaryAgentBarChart: React.FC<{
+  items: Array<{ name: string; dotClass: string; count: number }>;
+}> = ({ items }) => {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const sorted = useMemo(
+    () => [...items].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+    [items]
+  );
+  const total = sorted.reduce((s, x) => s + x.count, 0);
+  const maxVal = Math.max(1, ...sorted.map((x) => x.count));
+
+  const chartHeight = 220;
+  const padTop = 24;
+  const padBottom = 42;
+  const padLeft = 34;
+  const padRight = 16;
+  const innerH = chartHeight - padTop - padBottom;
+  const barGap = 16;
+  const barW = Math.min(44, Math.max(24, Math.floor(360 / Math.max(1, sorted.length))));
+  const chartWidth = Math.max(360, padLeft + padRight + sorted.length * (barW + barGap));
+
+  const yTicks = useMemo(() => {
+    const step = maxVal <= 5 ? 1 : maxVal <= 20 ? 5 : Math.ceil(maxVal / 4);
+    const out: number[] = [];
+    for (let v = 0; v <= maxVal; v += step) out.push(v);
+    if (out[out.length - 1] < maxVal) out.push(maxVal);
+    return out;
+  }, [maxVal]);
+
+  return (
+    <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col justify-between space-y-4">
+      <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+        <div className="flex items-center gap-2">
+          <Tag className="w-4 h-4 text-[#E5B800]" />
+          <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
+            Agents
+          </h3>
+        </div>
+        <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-gray-400">
+          {total} total
+        </span>
+      </div>
+
+      {sorted.length === 0 || total === 0 ? (
+        <div className="py-14 text-center text-xs text-slate-400 italic">
+          Belum ada data alokasi agent pada periode ini.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-5">
+          <div className="overflow-x-auto">
+            <svg
+              viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+              className="w-full h-auto block select-none"
+              onMouseLeave={() => setHoveredIdx(null)}
+            >
+              {yTicks.map((tick) => {
+                const y = padTop + innerH - (tick / maxVal) * innerH;
+                return (
+                  <g key={`ag-yt-${tick}`}>
+                    <line
+                      x1={padLeft}
+                      y1={y}
+                      x2={chartWidth - padRight}
+                      y2={y}
+                      className="stroke-slate-200 dark:stroke-white/10"
+                      strokeDasharray={tick === 0 ? undefined : '3 3'}
+                    />
+                    <text
+                      x={padLeft - 6}
+                      y={y + 3}
+                      textAnchor="end"
+                      className="text-[9.5px] font-mono fill-slate-400 dark:fill-slate-500"
+                    >
+                      {tick}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {sorted.map((item, idx) => {
+                const h = item.count > 0 ? Math.max(4, (item.count / maxVal) * innerH) : 0;
+                const x = padLeft + idx * (barW + barGap) + barGap / 2;
+                const y = padTop + innerH - h;
+                const color = AGENT_BAR_HEX_PALETTE[idx % AGENT_BAR_HEX_PALETTE.length];
+                const isHov = hoveredIdx === idx;
+                return (
+                  <g
+                    key={`ag-bar-${item.name}`}
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHoveredIdx(idx)}
+                  >
+                    <rect
+                      x={x}
+                      y={y}
+                      width={barW}
+                      height={h}
+                      rx={8}
+                      fill={color}
+                      opacity={hoveredIdx === null || isHov ? 1 : 0.55}
+                      className="transition-opacity"
+                    />
+                    <text
+                      x={x + barW / 2}
+                      y={y - 6}
+                      textAnchor="middle"
+                      className="text-[10px] font-mono font-black fill-slate-800 dark:fill-slate-100"
+                    >
+                      {item.count}
+                    </text>
+                    <text
+                      x={x + barW / 2}
+                      y={chartHeight - 16}
+                      textAnchor="middle"
+                      className="text-[9.5px] font-mono font-bold fill-slate-600 dark:fill-slate-300"
+                    >
+                      {item.name.length > 9 ? `${item.name.slice(0, 8)}…` : item.name}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+
+          <div className="space-y-2.5">
+            {sorted.map((item, idx) => {
+              const color = AGENT_BAR_HEX_PALETTE[idx % AGENT_BAR_HEX_PALETTE.length];
+              const isHov = hoveredIdx === idx;
+              return (
+                <div
+                  key={`ag-prog-${item.name}`}
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                  className={`space-y-1 px-2 py-1 rounded-xl transition-colors cursor-pointer ${
+                    isHov ? 'bg-slate-100 dark:bg-white/10' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                      <span className="font-mono font-bold text-[#0F172A] dark:text-white truncate">
+                        {item.name}
+                      </span>
+                    </div>
+                    <span className="font-mono font-black text-[#0F172A] dark:text-white shrink-0">
+                      {item.count}
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${item.count > 0 ? Math.max(4, (item.count / maxVal) * 100) : 0}%`,
+                        backgroundColor: color
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const Analytics: React.FC = () => {
   const { employees, schedules, shifts, jobdesks, requests, leaves, currentUser } = useAuth();
 
@@ -758,6 +1348,14 @@ export const Analytics: React.FC = () => {
   // Month Anchor (Default to current month)
   const [currentDateStr, setCurrentDateStr] = useState<string>(() => getTodayIso());
   const currentAnchorDate = useMemo(() => parseLocalDate(currentDateStr), [currentDateStr]);
+
+  // Summary Custom Date Range
+  const [summaryDateMode, setSummaryDateMode] = useState<'month' | 'custom'>('month');
+  const [summaryStartDate, setSummaryStartDate] = useState<string>(() => {
+    const today = parseLocalDate(getTodayIso());
+    return formatLocalDateIso(new Date(today.getFullYear(), today.getMonth(), 1));
+  });
+  const [summaryEndDate, setSummaryEndDate] = useState<string>(() => getTodayIso());
 
   // Filters
   const [locationFilter, setLocationFilter] = useState<'All' | WorkLocation>('All');
@@ -1376,8 +1974,8 @@ export const Analytics: React.FC = () => {
       <div className="bg-white dark:bg-[#18181A] p-2 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: 'employee' as const, label: 'Karyawan', icon: Users },
-            { id: 'shifting' as const, label: 'Shifting Harian', icon: Clock },
+            { id: 'employee' as const, label: 'Employees', icon: Users },
+            { id: 'shifting' as const, label: 'Schedule', icon: CalendarDays },
             { id: 'summary' as const, label: 'Summary', icon: BarChart3 }
           ].map((tab) => {
             const Icon = tab.icon;
@@ -1399,6 +1997,73 @@ export const Analytics: React.FC = () => {
             );
           })}
         </div>
+
+        {activeTab === 'summary' && (
+          <div className="flex flex-wrap items-center gap-2">
+            {summaryDateMode === 'custom' && (
+              <>
+                <ModernDatePicker
+                  value={summaryStartDate}
+                  onChange={(d) => {
+                    setSummaryStartDate(d);
+                    if (d > summaryEndDate) setSummaryEndDate(d);
+                  }}
+                  compact
+                  align="right"
+                />
+                <span className="text-[11px] font-bold text-slate-400">–</span>
+                <ModernDatePicker
+                  value={summaryEndDate}
+                  minDate={summaryStartDate}
+                  onChange={setSummaryEndDate}
+                  compact
+                  align="right"
+                />
+                <div className="flex items-center gap-1">
+                  {[
+                    { label: '7D', days: 7 },
+                    { label: '14D', days: 14 },
+                    { label: '30D', days: 30 }
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        const end = parseLocalDate(getTodayIso());
+                        const start = new Date(end);
+                        start.setDate(start.getDate() - (preset.days - 1));
+                        setSummaryStartDate(formatLocalDateIso(start));
+                        setSummaryEndDate(formatLocalDateIso(end));
+                      }}
+                      className="px-2 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-[11px] font-bold text-slate-600 dark:text-gray-300 hover:text-[#0F172A] dark:hover:text-white cursor-pointer"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                setSummaryDateMode((prev) => (prev === 'custom' ? 'month' : 'custom'))
+              }
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                summaryDateMode === 'custom'
+                  ? 'bg-[#F9C900] text-[#111111]'
+                  : 'border border-slate-200 dark:border-white/15 text-slate-600 dark:text-gray-300 hover:text-[#0F172A] dark:hover:text-white'
+              }`}
+              title={
+                summaryDateMode === 'custom'
+                  ? 'Klik untuk kembali mengikuti bulan utama'
+                  : 'Aktifkan rentang tanggal kustom'
+              }
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Custom Date</span>
+            </button>
+          </div>
+        )}
 
         {(activeTab === 'employee' || activeTab === 'shifting') && (
           <div className="flex flex-wrap items-center gap-2">
@@ -2049,236 +2714,157 @@ export const Analytics: React.FC = () => {
       {/* TAB 3: MONTHLY SUMMARY PAGE                              */}
       {/* ======================================================== */}
       {activeTab === 'summary' && (() => {
-        const workingShiftsMaster = sortShiftsByOperationalOrder(
-          shifts.filter((s) => !s.isOff && !isOffShiftCode(s.code, shifts))
-        );
-        const totalWorkingMonth = dailyShiftingData.reduce((sum, d) => sum + d.totalWorking, 0);
-        const totalOffMonth = dailyShiftingData.reduce((sum, d) => sum + d.totalOff, 0);
-        const totalAllMonth = totalWorkingMonth + totalOffMonth;
+        const allShiftsOrdered = sortShiftsByOperationalOrder(shifts);
 
-        const shiftSummary = workingShiftsMaster.map((sh) => ({
+        // Compute daily rows for either monthly mode or custom date range
+        const summaryDailyData: SummaryDailyRow[] = (() => {
+          if (summaryDateMode === 'month') {
+            return dailyShiftingData.map((d) => ({
+              day: { iso: d.iso, dayNumber: d.dayNumber, dayName: d.dayName },
+              shiftCounts: d.shiftCounts,
+              jobdeskCounts: d.jobdeskCounts,
+              agentCounts: d.agentCounts,
+              totalWorking: d.totalWorking,
+              totalOff: d.totalOff
+            }));
+          }
+          if (!summaryStartDate || !summaryEndDate || summaryStartDate > summaryEndDate) {
+            return [];
+          }
+          const empLocationMap = new Map<string, string>();
+          employees.forEach((e) => {
+            if (e.defaultLocation) {
+              if (e.id) empLocationMap.set(e.id, e.defaultLocation);
+              if (e.employeeNo) empLocationMap.set(e.employeeNo, e.defaultLocation);
+            }
+          });
+          const activeScopedEmployees = employees.filter(
+            (emp) =>
+              emp.status !== 'inactive' &&
+              (locationFilter === 'All' || matchesHubLocation(emp.defaultLocation, locationFilter))
+          );
+          const rangeSchedules = schedules.filter((s) => {
+            if (s.date < summaryStartDate || s.date > summaryEndDate) return false;
+            if (locationFilter !== 'All') {
+              const effectiveLoc =
+                s.location ||
+                (s.employeeId ? empLocationMap.get(s.employeeId) : undefined) ||
+                (s.employeeCode ? empLocationMap.get(s.employeeCode) : undefined);
+              if (!matchesHubLocation(effectiveLoc, locationFilter)) return false;
+            }
+            return true;
+          });
+
+          const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+          const rows: SummaryDailyRow[] = [];
+          const cur = parseLocalDate(summaryStartDate);
+          const end = parseLocalDate(summaryEndDate);
+          let guard = 0;
+          while (cur <= end && guard < 366) {
+            guard++;
+            const iso = formatLocalDateIso(cur);
+            const dayIdx = cur.getDay();
+            const isSunday = dayIdx === 0;
+            const isOffDay = isSunday || Boolean(holidays[iso]);
+            const explicitDayAssignments = rangeSchedules.filter((s) => s.date === iso);
+            const dayAssignments = [...explicitDayAssignments];
+            if (isOffDay) {
+              activeScopedEmployees.forEach((emp) => {
+                const hasExplicit = explicitDayAssignments.some(
+                  (s) =>
+                    s.employeeId === emp.id ||
+                    s.employeeId === emp.employeeNo ||
+                    s.employeeCode === emp.employeeNo
+                );
+                if (!hasExplicit) {
+                  dayAssignments.push({
+                    id: `auto_off_${iso}_${emp.id}`,
+                    employeeId: emp.id,
+                    employeeName: emp.name,
+                    employeeCode: emp.employeeNo,
+                    date: iso,
+                    shiftCode: 'OFF',
+                    location: emp.defaultLocation,
+                    publicationStatus: 'Published'
+                  });
+                }
+              });
+            }
+
+            const shiftCounts: Record<string, number> = {};
+            const jobdeskCounts: Record<string, number> = {};
+            const agentCounts: Record<string, number> = {};
+            let totalWorking = 0;
+            let totalOff = 0;
+
+            dayAssignments.forEach((s) => {
+              const code = s.shiftCode || 'UNKNOWN';
+              shiftCounts[code] = (shiftCounts[code] || 0) + 1;
+              if (isOffShift(code)) {
+                totalOff++;
+              } else {
+                totalWorking++;
+                if (s.jobdeskCode) {
+                  jobdeskCounts[s.jobdeskCode] = (jobdeskCounts[s.jobdeskCode] || 0) + 1;
+                }
+                if (s.agent) {
+                  agentCounts[s.agent] = (agentCounts[s.agent] || 0) + 1;
+                }
+              }
+            });
+
+            rows.push({
+              day: { iso, dayNumber: cur.getDate(), dayName: dayNames[dayIdx] },
+              shiftCounts,
+              jobdeskCounts,
+              agentCounts,
+              totalWorking,
+              totalOff
+            });
+            cur.setDate(cur.getDate() + 1);
+          }
+          return rows;
+        })();
+
+        const summaryPeriodLabel =
+          summaryDateMode === 'custom'
+            ? `${formatDateDMY(summaryStartDate)} – ${formatDateDMY(summaryEndDate)}`
+            : monthName;
+
+        const shiftSummary = allShiftsOrdered.map((sh) => ({
           code: sh.code,
+          label: sh.code === 'OFF' ? 'Day Off' : sh.code,
           name: sh.name,
-          hours: `${sh.startTime} - ${sh.endTime}`,
-          color: sh.color || '#0284C7',
-          count: dailyShiftingData.reduce((s, d) => s + (d.shiftCounts[sh.code] || 0), 0)
+          color: sh.color || (sh.code === 'OFF' ? '#94A3B8' : '#0284C7'),
+          count: summaryDailyData.reduce((s, d) => s + (d.shiftCounts[sh.code] || 0), 0)
         }));
-        const maxShiftCount = Math.max(1, ...shiftSummary.map((x) => x.count));
 
         const jobdeskSummary = jobdesks.map((jd) => ({
           code: jd.code,
           name: jd.name,
           color: jd.color || '#0284C7',
-          count: dailyShiftingData.reduce((s, d) => s + (d.jobdeskCounts[jd.code] || 0), 0)
+          count: summaryDailyData.reduce((s, d) => s + (d.jobdeskCounts[jd.code] || 0), 0)
         }));
-        const maxJobdeskCount = Math.max(1, ...jobdeskSummary.map((x) => x.count));
 
         const agentSummary = allAgents.map((ag) => ({
           name: ag,
           dotClass: getAgentPillStyle(ag).dot,
-          count: dailyShiftingData.reduce((s, d) => s + (d.agentCounts[ag] || 0), 0)
+          count: summaryDailyData.reduce((s, d) => s + (d.agentCounts[ag] || 0), 0)
         }));
-        const maxAgentCount = Math.max(1, ...agentSummary.map((x) => x.count));
 
         return (
           <div className="space-y-4">
-            {/* 1 & 2. Total Masuk & Total Libur */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex items-center justify-between gap-4">
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
-                    Total Masuk — {monthName}
-                  </div>
-                  <div className="text-3xl font-black font-mono text-[#0F172A] dark:text-white mt-1 leading-none">
-                    {totalWorkingMonth}
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-gray-400 mt-1.5">
-                    {totalAllMonth > 0
-                      ? `${Math.round((totalWorkingMonth / totalAllMonth) * 100)}% dari total ${totalAllMonth} jadwal tercatat`
-                      : 'Belum ada jadwal masuk pada bulan ini'}
-                  </div>
-                </div>
-                <div className="w-11 h-11 rounded-2xl bg-[#F9C900]/15 border border-[#F9C900]/40 flex items-center justify-center shrink-0">
-                  <UserCheck className="w-5 h-5 text-[#B48A00] dark:text-[#F9C900]" />
-                </div>
-              </div>
+            {/* Schedule Line Chart (Full Width) */}
+            <SummaryShiftLineChart
+              dailyData={summaryDailyData}
+              shiftSeries={shiftSummary}
+              periodLabel={summaryPeriodLabel}
+            />
 
-              <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex items-center justify-between gap-4">
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
-                    Total Libur — {monthName}
-                  </div>
-                  <div className="text-3xl font-black font-mono text-[#0F172A] dark:text-white mt-1 leading-none">
-                    {totalOffMonth}
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-gray-400 mt-1.5">
-                    {totalAllMonth > 0
-                      ? `${Math.round((totalOffMonth / totalAllMonth) * 100)}% dari total ${totalAllMonth} jadwal tercatat`
-                      : 'Belum ada jadwal libur / OFF pada bulan ini'}
-                  </div>
-                </div>
-                <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 flex items-center justify-center shrink-0">
-                  <CalendarOff className="w-5 h-5 text-slate-500 dark:text-gray-300" />
-                </div>
-              </div>
-            </div>
-
-            {/* 3, 4, 5. Total per Kode: Shift | Jobdesk | Agent */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              {/* 3. Total Shift per Kode */}
-              <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5">
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
-                  <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-[#E5B800]" />
-                    <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
-                      Total Shift per Kode
-                    </h3>
-                  </div>
-                  <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-gray-400">
-                    {shiftSummary.reduce((s, x) => s + x.count, 0)}
-                  </span>
-                </div>
-
-                <div className="space-y-2.5">
-                  {shiftSummary.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-slate-400 italic">
-                      Belum ada master kode shift.
-                    </div>
-                  ) : (
-                    shiftSummary.map((item) => (
-                      <div key={`sum-shift-${item.code}`} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full shrink-0"
-                              style={{ backgroundColor: item.color }}
-                            />
-                            <span className="font-mono font-bold text-[#0F172A] dark:text-white">
-                              {item.code}
-                            </span>
-                            <span className="text-[11px] text-slate-400 dark:text-gray-500 truncate">
-                              {item.hours}
-                            </span>
-                          </div>
-                          <span className="font-mono font-black text-[#0F172A] dark:text-white shrink-0">
-                            {item.count}
-                          </span>
-                        </div>
-                        <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all"
-                            style={{
-                              width: `${item.count > 0 ? Math.max(4, (item.count / maxShiftCount) * 100) : 0}%`,
-                              backgroundColor: item.color
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* 4. Total Jobdesk per Kode */}
-              <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5">
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
-                  <div className="flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-[#E5B800]" />
-                    <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
-                      Total Jobdesk per Kode
-                    </h3>
-                  </div>
-                  <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-gray-400">
-                    {jobdeskSummary.reduce((s, x) => s + x.count, 0)}
-                  </span>
-                </div>
-
-                <div className="space-y-2.5">
-                  {jobdeskSummary.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-slate-400 italic">
-                      Belum ada master kode jobdesk.
-                    </div>
-                  ) : (
-                    jobdeskSummary.map((item) => (
-                      <div key={`sum-jd-${item.code}`} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full shrink-0"
-                              style={{ backgroundColor: item.color }}
-                            />
-                            <span className="font-mono font-bold text-[#0F172A] dark:text-white">
-                              {item.code}
-                            </span>
-                            <span className="text-[11px] text-slate-400 dark:text-gray-500 truncate">
-                              {item.name}
-                            </span>
-                          </div>
-                          <span className="font-mono font-black text-[#0F172A] dark:text-white shrink-0">
-                            {item.count}
-                          </span>
-                        </div>
-                        <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all"
-                            style={{
-                              width: `${item.count > 0 ? Math.max(4, (item.count / maxJobdeskCount) * 100) : 0}%`,
-                              backgroundColor: item.color
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* 5. Total Agent per Kode */}
-              <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5">
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
-                  <div className="flex items-center gap-2">
-                    <Tag className="w-4 h-4 text-[#E5B800]" />
-                    <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
-                      Total Agent per Kode
-                    </h3>
-                  </div>
-                  <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-gray-400">
-                    {agentSummary.reduce((s, x) => s + x.count, 0)}
-                  </span>
-                </div>
-
-                <div className="space-y-2.5">
-                  {agentSummary.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-slate-400 italic">
-                      Belum ada alokasi agent pada bulan ini.
-                    </div>
-                  ) : (
-                    agentSummary.map((item) => (
-                      <div key={`sum-ag-${item.name}`} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${item.dotClass}`} />
-                            <span className="font-mono font-bold text-[#0F172A] dark:text-white truncate">
-                              {item.name}
-                            </span>
-                          </div>
-                          <span className="font-mono font-black text-[#0F172A] dark:text-white shrink-0">
-                            {item.count}
-                          </span>
-                        </div>
-                        <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all ${item.dotClass}`}
-                            style={{
-                              width: `${item.count > 0 ? Math.max(4, (item.count / maxAgentCount) * 100) : 0}%`
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
+            {/* Jobdesk Donut & Agents Bar + Progress (50/50) */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <SummaryJobdeskDonutChart items={jobdeskSummary} />
+              <SummaryAgentBarChart items={agentSummary} />
             </div>
           </div>
         );
