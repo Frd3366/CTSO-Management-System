@@ -2,7 +2,65 @@ import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { apiClient } from '../api/client';
 import cmsLogo from '../assets/cms-logo.jpeg';
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = window.atob(base64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) {
+    out[i] = raw.charCodeAt(i);
+  }
+  return out;
+}
+
+export async function syncWebPushSubscription(enable: boolean): Promise<boolean> {
+  if (
+    typeof window === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window)
+  ) {
+    return false;
+  }
+  try {
+    const reg = await navigator.serviceWorker.register('/cms/sw.js', { scope: '/cms/' });
+    await navigator.serviceWorker.ready;
+    const existing = await reg.pushManager.getSubscription();
+
+    if (!enable) {
+      if (existing) {
+        const endpoint = existing.endpoint;
+        await existing.unsubscribe().catch(() => {});
+        await apiClient.post('/push/unsubscribe', { endpoint }).catch(() => {});
+      }
+      return true;
+    }
+
+    if (Notification.permission !== 'granted') return false;
+
+    let sub = existing;
+    if (!sub) {
+      const keyRes = await apiClient.get<{ success?: boolean; publicKey?: string } | null>(
+        '/push/vapid-public-key',
+        null
+      );
+      const publicKey = keyRes?.publicKey;
+      if (!publicKey) return false;
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource
+      });
+    }
+
+    const subJson = sub.toJSON();
+    await apiClient.post('/push/subscribe', { subscription: subJson });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const PREF_KEY = 'cms_device_notif_enabled';
 const AUTO_PROMPT_KEY = 'cms_device_notif_auto_prompted';
@@ -90,6 +148,7 @@ export async function toggleDeviceNotifications(): Promise<{
   const current = getDeviceNotifState();
   if (current.enabled) {
     localStorage.setItem(PREF_KEY, 'false');
+    syncWebPushSubscription(false).catch(() => {});
     window.dispatchEvent(new Event('cms_device_notif_changed'));
     return {
       enabled: false,
@@ -124,11 +183,12 @@ export async function toggleDeviceNotifications(): Promise<{
 
   if (perm === 'granted') {
     localStorage.setItem(PREF_KEY, 'true');
+    syncWebPushSubscription(true).catch(() => {});
     window.dispatchEvent(new Event('cms_device_notif_changed'));
     playNotificationSound();
     return {
       enabled: true,
-      message: 'Notification Device aktif.',
+      message: 'Notification Device & Background Push aktif.',
       type: 'success',
     };
   }
@@ -216,6 +276,7 @@ export function useDeviceNotifications() {
         .then((perm) => {
           if (perm === 'granted') {
             localStorage.setItem(PREF_KEY, 'true');
+            syncWebPushSubscription(true).catch(() => {});
           }
           window.dispatchEvent(new Event('cms_device_notif_changed'));
         })
@@ -225,6 +286,14 @@ export function useDeviceNotifications() {
     window.addEventListener('pointerdown', requestOnce, { once: true, passive: true });
     window.addEventListener('keydown', requestOnce, { once: true, passive: true });
     return cleanup;
+  }, [currentUser?.id]);
+
+  // Keep Web Push subscription registered in background when already granted & enabled
+  useEffect(() => {
+    if (!currentUser || !isDeviceNotifSupported()) return;
+    if (localStorage.getItem(PREF_KEY) === 'false') return;
+    if (Notification.permission !== 'granted') return;
+    syncWebPushSubscription(true).catch(() => {});
   }, [currentUser?.id]);
 
   useEffect(() => {

@@ -10,9 +10,24 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.13.3';
+export const APP_VERSION = 'v1.14.0';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.14.0',
+    date: '23 Des 2026',
+    title: 'Background Web Push Notification (iOS PWA, Android & Desktop)',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Menambahkan dukungan Web Push (Service Worker + VAPID) sehingga notifikasi Pengumuman, Request Shift, dan Leave tetap masuk ke iPhone (Home Screen Web App iOS 16.4+), Android, dan browser Laptop meskipun aplikasi/tab ditutup.',
+      },
+      {
+        type: 'feat',
+        text: 'Menambahkan endpoint manajemen Push Subscription (/api/push/vapid-public-key, /api/push/subscribe, /api/push/unsubscribe) dengan auto-generate kunci VAPID dan pembersihan otomatis subscription kadaluarsa.',
+      },
+    ],
+  },
   {
     version: 'v1.13.3',
     date: '23 Des 2026',

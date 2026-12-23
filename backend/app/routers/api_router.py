@@ -13,6 +13,7 @@ from ..models import (
     AnnouncementModel, ActivityLogModel, HolidayModel, PermissionModel, UserModel, ApiKeyModel
 )
 from ..security import get_current_user, require_admin, require_admin_or_spv, generate_api_key
+from ..web_push import get_or_create_vapid_keys, upsert_subscription, remove_subscription, send_web_push
 from ..schemas import (
     EmployeeCreate, EmployeeUpdate,
     ShiftCreate, ShiftUpdate,
@@ -1114,6 +1115,47 @@ def update_request_status(
         r.rejection_reason = None
         r.need_review_reason = None
     db.commit()
+    try:
+        req_date = f"{r.work_date} s.d. {r.end_date}" if r.end_date and r.end_date != r.work_date else r.work_date
+        targets = [r.requester_employee_id, r.requester_name, r.replacement_employee_id, r.replacement_name]
+        if r.status == "Approved":
+            send_web_push(
+                db,
+                "Request Shift Disetujui",
+                f"Pengajuan {r.request_type} ({req_date}) telah disetujui.",
+                url="/cms/requests",
+                tag=f"req-{r.id}-approved",
+                target_identities=targets,
+            )
+        elif r.status == "Rejected":
+            send_web_push(
+                db,
+                "Request Shift Ditolak",
+                f"Pengajuan {r.request_type} ({req_date}) ditolak." + (f" Alasan: {r.rejection_reason}" if r.rejection_reason else ""),
+                url="/cms/requests",
+                tag=f"req-{r.id}-rejected",
+                target_identities=targets,
+            )
+        elif r.status in ("Pending Approval", "Pending Replacement") and r.need_review_reason:
+            send_web_push(
+                db,
+                "Request Shift Perlu Review Ulang",
+                f"Pengajuan {r.request_type} ({req_date}) dikembalikan ke Need Review. Alasan: {r.need_review_reason}",
+                url="/cms/requests",
+                tag=f"req-{r.id}-review",
+                target_identities=targets,
+            )
+        elif r.status == "Pending Approval" and r.replacement_name:
+            send_web_push(
+                db,
+                "Persetujuan Rekan Diterima",
+                f"{r.replacement_name} menyetujui tukar shift tanggal {r.work_date}.",
+                url="/cms/requests",
+                tag=f"req-{r.id}-consent",
+                target_identities=[r.requester_employee_id, r.requester_name],
+            )
+    except Exception:
+        pass
     return {"success": True}
 
 @router.delete("/requests/{req_id}")
@@ -1211,6 +1253,37 @@ def update_leave_status(
         l.rejection_reason = None
         l.need_review_reason = None
     db.commit()
+    try:
+        targets = [l.employee_id, l.employee_name]
+        if l.status == "Approved":
+            send_web_push(
+                db,
+                f"Pengajuan {l.type} Disetujui",
+                f"{l.type} Anda ({l.start_date} s.d. {l.end_date}) telah disetujui.",
+                url="/cms/requests",
+                tag=f"leave-{l.id}-approved",
+                target_identities=targets,
+            )
+        elif l.status == "Rejected":
+            send_web_push(
+                db,
+                f"Pengajuan {l.type} Ditolak",
+                f"{l.type} Anda ({l.start_date} s.d. {l.end_date}) ditolak." + (f" Alasan: {l.rejection_reason}" if l.rejection_reason else ""),
+                url="/cms/requests",
+                tag=f"leave-{l.id}-rejected",
+                target_identities=targets,
+            )
+        elif l.status == "Pending" and l.need_review_reason:
+            send_web_push(
+                db,
+                f"Pengajuan {l.type} Perlu Review Ulang",
+                f"{l.type} Anda ({l.start_date} s.d. {l.end_date}) dikembalikan ke Need Review. Alasan: {l.need_review_reason}",
+                url="/cms/requests",
+                tag=f"leave-{l.id}-review",
+                target_identities=targets,
+            )
+    except Exception:
+        pass
     return {"success": True}
 
 @router.delete("/leaves/{leave_id}")
@@ -1273,6 +1346,18 @@ def create_announcement(
     db.add(a)
     db.commit()
     db.refresh(a)
+    if (a.status or "Published") == "Published":
+        try:
+            send_web_push(
+                db,
+                f"Pengumuman: {a.title}",
+                (a.content or "Ada pengumuman operasional baru.")[:140],
+                url="/cms/dashboard",
+                tag=f"ann-{a.id}",
+                broadcast=True,
+            )
+        except Exception:
+            pass
     return {"success": True, "data": a}
 
 @router.put("/announcements/{ann_id}")
@@ -1395,7 +1480,7 @@ def delete_holiday(
 @router.get("/permissions")
 def get_permissions(db: Session = Depends(get_db)):
     items = db.query(PermissionModel).filter(
-        PermissionModel.role.notin_(["telegram_config", "gsheets_config"])
+        PermissionModel.role.notin_(["telegram_config", "gsheets_config", "webpush_vapid", "webpush_subscriptions"])
     ).all()
     return {p.role: p.permissions_json for p in items}
 
@@ -1407,7 +1492,7 @@ def update_permission(
     _: UserModel = Depends(require_admin)
 ):
     import json
-    if role in ("telegram_config", "gsheets_config"):
+    if role in ("telegram_config", "gsheets_config", "webpush_vapid", "webpush_subscriptions"):
         raise HTTPException(status_code=400, detail="Gunakan endpoint konfigurasi khusus untuk pengaturan ini.")
     p = db.query(PermissionModel).filter(PermissionModel.role == role).first()
     if p:
@@ -2672,4 +2757,35 @@ def delete_api_key(
         raise HTTPException(status_code=404, detail="API Key tidak ditemukan.")
     db.delete(row)
     db.commit()
+    return {"success": True}
+
+
+# ==========================================
+# WEB PUSH (iOS PWA, Android & Desktop)
+# ==========================================
+@router.get("/push/vapid-public-key")
+def get_push_vapid_public_key(db: Session = Depends(get_db)):
+    keys = get_or_create_vapid_keys(db)
+    return {"success": True, "publicKey": keys["publicKey"]}
+
+
+@router.post("/push/subscribe")
+def subscribe_web_push(
+    payload: dict,
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user),
+):
+    sub = payload.get("subscription") if isinstance(payload, dict) else None
+    if not isinstance(sub, dict) or not upsert_subscription(db, current_user, sub):
+        raise HTTPException(status_code=400, detail="Data PushSubscription tidak valid.")
+    return {"success": True}
+
+
+@router.post("/push/unsubscribe")
+def unsubscribe_web_push(
+    payload: dict,
+    db: Session = Depends(get_db),
+):
+    endpoint = (payload.get("endpoint") or "") if isinstance(payload, dict) else ""
+    remove_subscription(db, endpoint)
     return {"success": True}
