@@ -6,9 +6,11 @@ from datetime import datetime
 class LoginRequest(BaseModel):
     email: str
     password: str
+    client_ip: Optional[str] = None
 
 class SsoCallbackRequest(BaseModel):
     code: str
+    client_ip: Optional[str] = None
 
 class PasswordUpdate(BaseModel):
     new_password: str

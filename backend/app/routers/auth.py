@@ -163,7 +163,7 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
     user.last_login = datetime.utcnow()
     db.commit()
     db.refresh(user)
-    _record_login_log(db, user, request, "Password")
+    _record_login_log(db, user, request, "Password", req.client_ip)
 
     token = create_access_token({
         "sub": user.id,
@@ -188,14 +188,38 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
     }
 
 
-def _record_login_log(db: Session, user: UserModel, request: Request, method: str = "Password") -> None:
+def _resolve_login_ip(request: Request, reported_client_ip: Optional[str] = None) -> str:
+    server_ip = _client_ip(request)
+    try:
+        if ipaddress.ip_address(server_ip).is_global:
+            return server_ip
+    except ValueError:
+        pass
+    cleaned = _clean_ip_candidate(reported_client_ip or "")
+    if cleaned:
+        try:
+            ip_obj = ipaddress.ip_address(cleaned)
+            if ip_obj.is_global:
+                return str(ip_obj)
+        except ValueError:
+            pass
+    return server_ip
+
+
+def _record_login_log(
+    db: Session,
+    user: UserModel,
+    request: Request,
+    method: str = "Password",
+    reported_client_ip: Optional[str] = None,
+) -> None:
     try:
         log = ActivityLogModel(
             user_name=user.name,
             user_role=user.role,
             action="USER_LOGIN",
             details=f"uid:{user.id} | Login via {method}",
-            ip_address=_client_ip(request),
+            ip_address=_resolve_login_ip(request, reported_client_ip),
             timestamp=datetime.utcnow(),
         )
         db.add(log)
@@ -435,7 +459,7 @@ def sso_callback(req: SsoCallbackRequest, request: Request, db: Session = Depend
         raise HTTPException(status_code=502, detail="Respons grant SSO dari CTSO WorkSpace tidak valid.")
 
     user = _resolve_or_provision_sso_user(db, ws_user, sso_role)
-    _record_login_log(db, user, request, "SSO")
+    _record_login_log(db, user, request, "SSO", req.client_ip)
     token = create_access_token({
         "sub": user.id,
         "email": user.email,

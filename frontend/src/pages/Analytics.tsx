@@ -25,7 +25,8 @@ import {
   ArrowUpDown,
   SlidersHorizontal,
   LayoutGrid,
-  List
+  List,
+  Bookmark
 } from 'lucide-react';
 import { PersonalStatusView } from '../components/analytics/PersonalStatusView';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
@@ -36,7 +37,7 @@ import {
   getContrastTextColor,
   isOffShiftCode
 } from '../utils/codeStyles';
-import { getStoredHolidays, syncIndonesianHolidaysForYear } from '../utils/holidayUtils';
+import { getStoredHolidays, getStoredImportantDays, syncIndonesianHolidaysForYear } from '../utils/holidayUtils';
 import {
   parseLocalDate,
   formatLocalDateIso,
@@ -944,25 +945,8 @@ const SummaryShiftLineChart: React.FC<{
               />
             )}
 
-            {/* Per-shift vertical area gradients matching Employees chart */}
-            <defs>
-              {visibleSeries.map((sh, sIdx) => (
-                <linearGradient
-                  key={`grad-${sh.code}`}
-                  id={`sum-shift-grad-${sIdx}`}
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="1"
-                >
-                  <stop offset="0%" stopColor={sh.color} stopOpacity="0.22" />
-                  <stop offset="100%" stopColor={sh.color} stopOpacity="0" />
-                </linearGradient>
-              ))}
-            </defs>
-
-            {/* Smooth bezier shift lines, area fills & points */}
-            {visibleSeries.map((sh, sIdx) => {
+            {/* Smooth KDE-style translucent area fills & crisp thin lines (no static dots) */}
+            {visibleSeries.map((sh) => {
               const coords = dailyData.map((row, i) => ({
                 x: xAt(i),
                 y: yAt(row.shiftCounts[sh.code] || 0)
@@ -978,32 +962,28 @@ const SummaryShiftLineChart: React.FC<{
                 coords.length > 1
                   ? `${lineD} L ${coords[coords.length - 1].x} ${bottomY} L ${coords[0].x} ${bottomY} Z`
                   : '';
+              const hovPt = hoveredIdx !== null ? coords[hoveredIdx] : null;
               return (
                 <g key={`line-${sh.code}`}>
-                  {areaD && <path d={areaD} fill={`url(#sum-shift-grad-${sIdx})`} />}
+                  {areaD && <path d={areaD} fill={sh.color} fillOpacity={0.26} />}
                   <path
                     d={lineD}
                     fill="none"
                     stroke={sh.color}
-                    strokeWidth={1.5}
+                    strokeWidth={1.6}
                     strokeLinejoin="round"
                     strokeLinecap="round"
                   />
-                  {dailyData.map((row, i) => {
-                    const val = row.shiftCounts[sh.code] || 0;
-                    const isHov = hoveredIdx === i;
-                    return (
-                      <circle
-                        key={`pt-${sh.code}-${i}`}
-                        cx={xAt(i)}
-                        cy={yAt(val)}
-                        r={isHov ? 3.5 : 2}
-                        fill={sh.color}
-                        stroke="#FFFFFF"
-                        strokeWidth={isHov ? 1.4 : 0.8}
-                      />
-                    );
-                  })}
+                  {hovPt && (
+                    <circle
+                      cx={hovPt.x}
+                      cy={hovPt.y}
+                      r={3.2}
+                      fill={sh.color}
+                      stroke="#FFFFFF"
+                      strokeWidth={1.2}
+                    />
+                  )}
                 </g>
               );
             })}
@@ -1367,18 +1347,27 @@ export const Analytics: React.FC = () => {
   // Selected Day Modal Detail
   const [selectedDayModal, setSelectedDayModal] = useState<any | null>(null);
 
-  // Holidays (live-synced with automatic Indonesian calendar)
+  // Holidays & Important Days (live-synced)
   const [holidays, setHolidays] = useState<Record<string, string>>(() =>
     getStoredHolidays(currentAnchorDate.getFullYear())
+  );
+  const [importantDays, setImportantDays] = useState<Record<string, string>>(() =>
+    getStoredImportantDays()
   );
 
   React.useEffect(() => {
     const yr = currentAnchorDate.getFullYear();
     setHolidays(getStoredHolidays(yr));
+    setImportantDays(getStoredImportantDays());
     syncIndonesianHolidaysForYear(yr);
     const onUpdated = () => setHolidays(getStoredHolidays(yr));
+    const onImportantUpdated = () => setImportantDays(getStoredImportantDays());
     window.addEventListener('cms_holidays_updated', onUpdated);
-    return () => window.removeEventListener('cms_holidays_updated', onUpdated);
+    window.addEventListener('cms_important_days_updated', onImportantUpdated);
+    return () => {
+      window.removeEventListener('cms_holidays_updated', onUpdated);
+      window.removeEventListener('cms_important_days_updated', onImportantUpdated);
+    };
   }, [currentAnchorDate]);
 
   // Helper to check if a shift is Off / Leave
@@ -1408,6 +1397,7 @@ export const Analytics: React.FC = () => {
       const dayIdx = d.getDay();
       const isSunday = dayIdx === 0;
       const holidayName = holidays[iso] || null;
+      const importantName = !holidayName ? importantDays[iso] || null : null;
 
       list.push({
         iso,
@@ -1417,12 +1407,14 @@ export const Analytics: React.FC = () => {
         isSunday,
         isHoliday: Boolean(holidayName),
         holidayName,
+        isImportant: Boolean(importantName),
+        importantName,
         isOffDay: isSunday || Boolean(holidayName),
         isToday: iso === getTodayIso()
       });
     }
     return list;
-  }, [currentYear, currentMonth, holidays]);
+  }, [currentYear, currentMonth, holidays, importantDays]);
 
   // Helper: normalize hub location comparison (Badung / Denpasar)
   const matchesHubLocation = (loc: string | undefined | null, target: 'All' | WorkLocation): boolean => {
@@ -1781,7 +1773,13 @@ export const Analytics: React.FC = () => {
       const rows = dailyShiftingData.map((d) => [
         d.iso,
         d.fullDayName,
-        d.holidayName ? `Libur (${d.holidayName})` : d.isSunday ? 'Minggu' : 'Hari Kerja',
+        d.holidayName
+          ? `Libur (${d.holidayName})`
+          : d.importantName
+          ? `Hari Penting (${d.importantName})`
+          : d.isSunday
+          ? 'Minggu'
+          : 'Hari Kerja',
         d.totalWorking,
         d.totalOff,
         ...shifts.map((s) => d.shiftCounts[s.code] || 0),
@@ -2398,6 +2396,8 @@ export const Analytics: React.FC = () => {
                                 ? 'bg-[#FFFDF2] dark:bg-[#232014] hover:bg-[#FEF8D6] dark:hover:bg-[#2B2718]'
                                 : d.isHoliday || d.isSunday
                                 ? 'bg-rose-50/40 dark:bg-rose-950/15 hover:bg-rose-50/70 dark:hover:bg-rose-950/25'
+                                : d.isImportant
+                                ? 'bg-amber-50/40 dark:bg-amber-500/[0.06] hover:bg-amber-50/70 dark:hover:bg-amber-500/[0.1]'
                                 : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.03]'
                             }`}
                           >
@@ -2418,6 +2418,12 @@ export const Analytics: React.FC = () => {
                               {d.holidayName && (
                                 <div className="mt-0.5 inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-600 text-white">
                                   {d.holidayName}
+                                </div>
+                              )}
+                              {d.importantName && (
+                                <div className="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-400 text-[#111111]">
+                                  <Bookmark className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                  <span>{d.importantName}</span>
                                 </div>
                               )}
                             </td>
@@ -2520,6 +2526,8 @@ export const Analytics: React.FC = () => {
                           ? 'bg-[#FFFDF2] dark:bg-[#232014] border-[#F9C900] ring-1 ring-[#F9C900]/40 shadow-sm'
                           : d.isHoliday || d.isSunday
                           ? 'bg-rose-50/40 dark:bg-rose-950/15 border-rose-200/80 dark:border-rose-900/40 hover:border-rose-300 dark:hover:border-rose-700/60 shadow-2xs'
+                          : d.isImportant
+                          ? 'bg-amber-50/40 dark:bg-amber-950/15 border-amber-300/70 dark:border-amber-700/50 hover:border-amber-400 shadow-2xs'
                           : isEmptyDay
                           ? 'bg-white/70 dark:bg-[#18181A]/70 border-slate-200/70 dark:border-white/10 opacity-75 hover:opacity-100 hover:border-slate-300'
                           : 'bg-white dark:bg-[#18181A] border-slate-200/80 dark:border-white/10 hover:border-[#F9C900] hover:shadow-md shadow-2xs'
@@ -2534,6 +2542,8 @@ export const Analytics: React.FC = () => {
                                 ? 'bg-[#F9C900] text-[#0F172A] border-[#E5B800] shadow-xs'
                                 : d.isHoliday || d.isSunday
                                 ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
+                                : d.isImportant
+                                ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300/70 dark:border-amber-700/50'
                                 : 'bg-slate-100 dark:bg-white/[0.06] text-slate-800 dark:text-gray-200 border-slate-200/80 dark:border-white/10'
                             }`}
                           >
@@ -2558,6 +2568,12 @@ export const Analytics: React.FC = () => {
                             {d.holidayName && (
                               <div className="mt-0.5 inline-block px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-600 text-white truncate max-w-[160px]">
                                 {d.holidayName}
+                              </div>
+                            )}
+                            {d.importantName && (
+                              <div className="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-400 text-[#111111] max-w-[160px]">
+                                <Bookmark className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                <span className="truncate">{d.importantName}</span>
                               </div>
                             )}
                           </div>

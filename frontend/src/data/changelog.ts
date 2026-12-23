@@ -10,9 +10,28 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.13.2';
+export const APP_VERSION = 'v1.13.3';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.13.3',
+    date: '23 Des 2026',
+    title: 'IP Publik Klien Login, Efek Grafik KDE Schedule & Penanda Hari Penting',
+    changes: [
+      {
+        type: 'fix',
+        text: 'Menambahkan deteksi IP publik perangkat dari sisi browser saat login (Password & SSO) sebagai fallback ketika server hanya menerima IP lokal/private (mis. 172.x).',
+      },
+      {
+        type: 'improve',
+        text: 'Menghilangkan titik statis pada grafik Schedule di Analytics Summary dan menerapkan area transparan merata ala KDE plot.',
+      },
+      {
+        type: 'feat',
+        text: 'Menambahkan penanda Hari Penting (highlight & badge amber) di tab Analytics → Schedule (Card View, List View, dan ekspor CSV).',
+      },
+    ],
+  },
   {
     version: 'v1.13.2',
     date: '23 Des 2026',

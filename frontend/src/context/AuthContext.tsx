@@ -1632,14 +1632,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [users]
   );
 
+  const fetchClientPublicIp = useCallback(async (): Promise<string | undefined> => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 2000);
+    try {
+      const res = await fetch('https://api.ipify.org?format=json', {
+        signal: controller.signal,
+        cache: 'no-store'
+      });
+      if (!res.ok) return undefined;
+      const data = await res.json();
+      return typeof data?.ip === 'string' && data.ip.trim() ? data.ip.trim() : undefined;
+    } catch {
+      return undefined;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }, []);
+
   const loginWithSsoCode = useCallback(
     async (code: string): Promise<{ success: boolean; error?: string }> => {
       const cleanCode = code.trim();
       if (!cleanCode) {
         return { success: false, error: 'Kode otorisasi SSO tidak ditemukan.' };
       }
+      const clientIp = await fetchClientPublicIp();
       const res = await apiClient.post<{ access_token: string; user: any }>('/auth/sso/callback', {
-        code: cleanCode
+        code: cleanCode,
+        ...(clientIp ? { client_ip: clientIp } : {})
       });
       if (!res.success || !res.data?.access_token) {
         return {
@@ -1656,7 +1676,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
       return { success: true };
     },
-    [startBackendSession, syncWithServer, addActivityLog]
+    [fetchClientPublicIp, startBackendSession, syncWithServer, addActivityLog]
   );
 
   const login = useCallback(
@@ -1687,11 +1707,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       // 1. Production Backend Authentication (PostgreSQL + JWT Token)
       try {
-        const isBackendUp = await apiClient.isBackendAvailable();
+        const [isBackendUp, clientIp] = await Promise.all([
+          apiClient.isBackendAvailable(),
+          fetchClientPublicIp()
+        ]);
         if (isBackendUp) {
           const res = await apiClient.post<{ access_token: string; user: any }>('/auth/login', {
             email: cleanInput,
-            password: password
+            password: password,
+            ...(clientIp ? { client_ip: clientIp } : {})
           });
 
           if (res.success && res.data?.access_token) {
