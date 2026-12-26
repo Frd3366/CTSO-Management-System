@@ -10,9 +10,20 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.14.0';
+export const APP_VERSION = 'v1.14.1';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.14.1',
+    date: '26 Des 2026',
+    title: 'Penyegaran Tampilan Grafik Garis Schedule di Analytics Summary',
+    changes: [
+      {
+        type: 'improve',
+        text: 'Memperbarui grafik garis Schedule pada Analytics Summary menjadi garis lurus bersih tanpa area fill & titik statis, grid horizontal solid tipis, serta legenda minimalis di kanan bawah.',
+      },
+    ],
+  },
   {
     version: 'v1.14.0',
     date: '23 Des 2026',

@@ -834,7 +834,7 @@ const SummaryShiftLineChart: React.FC<{
 
   return (
     <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-white/10 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
         <div className="flex items-center gap-2">
           <CalendarDays className="w-4 h-4 text-[#E5B800]" />
           <div>
@@ -842,32 +842,9 @@ const SummaryShiftLineChart: React.FC<{
               Schedule
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-gray-400">
-              Periode {periodLabel} • Klik legenda untuk sembunyikan/tampilkan garis
+              Periode {periodLabel} • Klik legenda di bawah untuk sembunyikan/tampilkan garis
             </p>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {shiftSeries.map((sh) => {
-            const isHidden = hiddenCodes.includes(sh.code);
-            return (
-              <button
-                key={`legend-sh-${sh.code}`}
-                type="button"
-                onClick={() => toggleSeries(sh.code)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold transition-all cursor-pointer ${
-                  isHidden
-                    ? 'opacity-40 bg-slate-100 dark:bg-white/5 text-slate-500 line-through'
-                    : 'bg-slate-100/90 dark:bg-white/10 text-slate-800 dark:text-slate-100'
-                }`}
-              >
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: sh.color }} />
-                <span>{sh.label}</span>
-                <span className="px-1.5 py-0.2 rounded-full bg-black/5 dark:bg-white/10 text-[10px] font-black">
-                  {sh.count}
-                </span>
-              </button>
-            );
-          })}
         </div>
       </div>
 
@@ -917,8 +894,7 @@ const SummaryShiftLineChart: React.FC<{
                     y1={y}
                     x2={chartWidth - padRight}
                     y2={y}
-                    className="stroke-slate-200 dark:stroke-white/10"
-                    strokeDasharray={tick === 0 ? undefined : '3 3'}
+                    className="stroke-slate-200/80 dark:stroke-white/10"
                   />
                   <text
                     x={padLeft - 8}
@@ -945,43 +921,33 @@ const SummaryShiftLineChart: React.FC<{
               />
             )}
 
-            {/* Smooth KDE-style translucent area fills & crisp thin lines (no static dots) */}
+            {/* Clean multi-series line chart (no area fill, no static dots) */}
             {visibleSeries.map((sh) => {
-              const coords = dailyData.map((row, i) => ({
-                x: xAt(i),
-                y: yAt(row.shiftCounts[sh.code] || 0)
-              }));
-              const lineD = coords.reduce((acc, pt, i) => {
-                if (i === 0) return `M ${pt.x} ${pt.y}`;
-                const prev = coords[i - 1];
-                const midX = (prev.x + pt.x) / 2;
-                return `${acc} C ${midX} ${prev.y}, ${midX} ${pt.y}, ${pt.x} ${pt.y}`;
-              }, '');
-              const bottomY = padTop + innerH;
-              const areaD =
-                coords.length > 1
-                  ? `${lineD} L ${coords[coords.length - 1].x} ${bottomY} L ${coords[0].x} ${bottomY} Z`
-                  : '';
-              const hovPt = hoveredIdx !== null ? coords[hoveredIdx] : null;
+              const pts = dailyData
+                .map((row, i) => `${xAt(i)},${yAt(row.shiftCounts[sh.code] || 0)}`)
+                .join(' ');
+              const hovY =
+                hoveredIdx !== null
+                  ? yAt(dailyData[hoveredIdx].shiftCounts[sh.code] || 0)
+                  : null;
               return (
                 <g key={`line-${sh.code}`}>
-                  {areaD && <path d={areaD} fill={sh.color} fillOpacity={0.26} />}
-                  <path
-                    d={lineD}
+                  <polyline
                     fill="none"
                     stroke={sh.color}
-                    strokeWidth={1.6}
+                    strokeWidth={2.2}
                     strokeLinejoin="round"
                     strokeLinecap="round"
+                    points={pts}
                   />
-                  {hovPt && (
+                  {hoveredIdx !== null && hovY !== null && (
                     <circle
-                      cx={hovPt.x}
-                      cy={hovPt.y}
-                      r={3.2}
+                      cx={xAt(hoveredIdx)}
+                      cy={hovY}
+                      r={3.5}
                       fill={sh.color}
                       stroke="#FFFFFF"
-                      strokeWidth={1.2}
+                      strokeWidth={1.4}
                     />
                   )}
                 </g>
@@ -1021,6 +987,31 @@ const SummaryShiftLineChart: React.FC<{
           </svg>
         </div>
       )}
+
+      {/* Bottom-right clean legend matching reference */}
+      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1.5 pt-1">
+        {shiftSeries.map((sh) => {
+          const isHidden = hiddenCodes.includes(sh.code);
+          return (
+            <button
+              key={`legend-sh-${sh.code}`}
+              type="button"
+              onClick={() => toggleSeries(sh.code)}
+              className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wide transition-opacity cursor-pointer ${
+                isHidden
+                  ? 'opacity-35 text-slate-400 line-through'
+                  : 'text-slate-700 dark:text-slate-200 hover:opacity-80'
+              }`}
+            >
+              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: sh.color }} />
+              <span>{sh.label}</span>
+              <span className="text-[10px] font-black text-slate-400 dark:text-gray-400">
+                ({sh.count})
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 };
