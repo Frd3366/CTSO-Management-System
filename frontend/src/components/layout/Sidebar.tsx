@@ -37,7 +37,8 @@ import {
   Bell,
   BellOff,
   KeyRound,
-  Database
+  Database,
+  RefreshCw
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -58,8 +59,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     users,
     logout,
     employees,
-    getPageAccess
+    getPageAccess,
+    refreshFromServer
   } = useAuth();
+  const [isRefreshingAccess, setIsRefreshingAccess] = useState(false);
   const { showToast } = useToast();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -309,6 +312,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
     await logout();
     navigate('/login');
     showToast('You have been logged out safely.', 'info');
+  };
+
+  const handleRefreshAccess = async () => {
+    if (isRefreshingAccess) return;
+    setIsRefreshingAccess(true);
+    try {
+      await refreshFromServer();
+      showToast('Akses & data berhasil disinkronkan. Memuat ulang halaman...', 'success');
+      setIsProfileOpen(false);
+      window.setTimeout(() => {
+        window.location.reload();
+      }, 300);
+    } catch {
+      window.location.reload();
+    }
   };
 
   const navItemClass = (path: string) => {
@@ -702,6 +720,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     >
                       {deviceNotifEnabled ? 'ON' : 'OFF'}
                     </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleRefreshAccess}
+                    disabled={isRefreshingAccess}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-white/10 transition-colors text-left disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`w-4 h-4 text-zinc-400 ${isRefreshingAccess ? 'animate-spin text-[#F9C900]' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span>{isRefreshingAccess ? 'Refreshing...' : 'Refresh Access'}</span>
                   </button>
 
                   <button

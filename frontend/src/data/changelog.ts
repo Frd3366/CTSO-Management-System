@@ -10,9 +10,24 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.14.1';
+export const APP_VERSION = 'v1.14.2';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.14.2',
+    date: '26 Des 2026',
+    title: 'Refresh Access di Menu Profil & Gradasi Grafik Schedule Summary',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Menambahkan tombol Refresh Access di menu profil sidebar untuk menyinkronkan ulang hak akses dan memuat ulang halaman tanpa perlu logout.',
+      },
+      {
+        type: 'improve',
+        text: 'Mempertinggi grafik Schedule pada Analytics Summary dengan jarak sumbu Y per 1 angka serta menambahkan warna background gradasi di setiap garis shift.',
+      },
+    ],
+  },
   {
     version: 'v1.14.1',
     date: '26 Des 2026',

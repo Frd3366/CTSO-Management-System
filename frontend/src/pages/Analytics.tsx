@@ -798,13 +798,10 @@ const SummaryShiftLineChart: React.FC<{
 
   const count = dailyData.length;
   const chartWidth = Math.max(1000, count * 34 + 90);
-  const chartHeight = 270;
   const padLeft = 40;
   const padRight = 22;
   const padTop = 24;
   const padBottom = 42;
-  const innerW = chartWidth - padLeft - padRight;
-  const innerH = chartHeight - padTop - padBottom;
 
   const maxY = useMemo(() => {
     let m = 0;
@@ -814,16 +811,18 @@ const SummaryShiftLineChart: React.FC<{
         if (v > m) m = v;
       });
     });
-    return Math.max(4, Math.ceil(m / 2) * 2);
+    return Math.max(4, m + 1);
   }, [dailyData, visibleSeries]);
 
   const yTicks = useMemo(() => {
-    const step = maxY <= 6 ? 1 : maxY <= 16 ? 2 : Math.ceil(maxY / 5);
     const out: number[] = [];
-    for (let v = 0; v <= maxY; v += step) out.push(v);
-    if (out[out.length - 1] < maxY) out.push(maxY);
+    for (let v = 0; v <= maxY; v += 1) out.push(v);
     return out;
   }, [maxY]);
+
+  const chartHeight = Math.max(360, maxY * 40 + padTop + padBottom);
+  const innerW = chartWidth - padLeft - padRight;
+  const innerH = chartHeight - padTop - padBottom;
 
   const xAt = (idx: number) =>
     count <= 1 ? padLeft + innerW / 2 : padLeft + (idx / (count - 1)) * innerW;
@@ -921,17 +920,42 @@ const SummaryShiftLineChart: React.FC<{
               />
             )}
 
-            {/* Clean multi-series line chart (no area fill, no static dots) */}
-            {visibleSeries.map((sh) => {
-              const pts = dailyData
-                .map((row, i) => `${xAt(i)},${yAt(row.shiftCounts[sh.code] || 0)}`)
-                .join(' ');
+            {/* Per-shift vertical area gradients */}
+            <defs>
+              {visibleSeries.map((sh, sIdx) => (
+                <linearGradient
+                  key={`grad-${sh.code}`}
+                  id={`sum-sched-grad-${sIdx}`}
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <stop offset="0%" stopColor={sh.color} stopOpacity="0.22" />
+                  <stop offset="100%" stopColor={sh.color} stopOpacity="0" />
+                </linearGradient>
+              ))}
+            </defs>
+
+            {/* Clean multi-series line chart with per-line gradient fill (no static dots) */}
+            {visibleSeries.map((sh, sIdx) => {
+              const coords = dailyData.map((row, i) => ({
+                x: xAt(i),
+                y: yAt(row.shiftCounts[sh.code] || 0)
+              }));
+              const pts = coords.map((pt) => `${pt.x},${pt.y}`).join(' ');
+              const bottomY = padTop + innerH;
+              const areaD =
+                coords.length > 1
+                  ? `${coords.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`).join(' ')} L ${coords[coords.length - 1].x} ${bottomY} L ${coords[0].x} ${bottomY} Z`
+                  : '';
               const hovY =
                 hoveredIdx !== null
                   ? yAt(dailyData[hoveredIdx].shiftCounts[sh.code] || 0)
                   : null;
               return (
                 <g key={`line-${sh.code}`}>
+                  {areaD && <path d={areaD} fill={`url(#sum-sched-grad-${sIdx})`} />}
                   <polyline
                     fill="none"
                     stroke={sh.color}
