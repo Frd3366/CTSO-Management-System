@@ -10,9 +10,20 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.14.2';
+export const APP_VERSION = 'v1.14.3';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.14.3',
+    date: '27 Des 2026',
+    title: 'Auto Day Off pada Hari Minggu & Hari Besar di Daily Schedule & Dashboard',
+    changes: [
+      {
+        type: 'fix',
+        text: 'Karyawan aktif yang belum memiliki jadwal eksplisit pada hari Minggu atau Hari Besar kini otomatis tampil pada kolom Day Off (OFF) di Daily Schedule serta ikut terhitung pada KPI & direktori roster Dashboard.',
+      },
+    ],
+  },
   {
     version: 'v1.14.2',
     date: '26 Des 2026',

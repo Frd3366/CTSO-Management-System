@@ -20,7 +20,8 @@ import {
 } from 'lucide-react';
 import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, getHubBadgeStyle, isOffShiftCode } from '../utils/codeStyles';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
-import { getTodayIso } from '../utils/dateUtils';
+import { getTodayIso, parseLocalDate } from '../utils/dateUtils';
+import { getStoredHolidays } from '../utils/holidayUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getShiftOperationalRank } from '../utils/scheduleRules';
 import { getAvatarInitials, getEmployeeAvatarColor } from '../utils/avatarColors';
@@ -101,9 +102,9 @@ export const Dashboard: React.FC = () => {
     });
   }, [leaves, selectedDate, empMap]);
 
-  // Day assignments from schedules for selected date & location
+  // Day assignments from schedules for selected date & location (with auto-OFF on Sundays & Public Holidays)
   const dayAssignments = useMemo(() => {
-    return schedules.filter((s) => {
+    const explicit = schedules.filter((s) => {
       if (s.date !== selectedDate) return false;
 
       // Filter out orphaned schedules whose employee does not exist in master employee directory
@@ -118,7 +119,38 @@ export const Dashboard: React.FC = () => {
       }
       return true;
     });
-  }, [schedules, selectedDate, locationFilter, currentUser, empMap]);
+
+    const parsedDate = parseLocalDate(selectedDate);
+    const holidays = getStoredHolidays(parsedDate.getFullYear());
+    const holidayName = holidays[selectedDate];
+    const isAutoOffDay = parsedDate.getDay() === 0 || Boolean(holidayName);
+    if (!isAutoOffDay) return explicit;
+
+    const explicitAllForDay = schedules.filter((s) => s.date === selectedDate);
+    const autoOff = activeEmployeesList
+      .filter((emp) => {
+        if (locationFilter !== 'All' && emp.defaultLocation !== locationFilter) return false;
+        return !explicitAllForDay.some(
+          (s) =>
+            s.employeeId === emp.id ||
+            s.employeeId === emp.employeeNo ||
+            s.employeeCode === emp.employeeNo
+        );
+      })
+      .map((emp) => ({
+        id: `auto_off_${selectedDate}_${emp.id}`,
+        employeeId: emp.id,
+        employeeName: emp.name,
+        employeeCode: emp.employeeNo,
+        date: selectedDate,
+        shiftCode: 'OFF',
+        location: emp.defaultLocation,
+        publicationStatus: 'Published' as const,
+        note: holidayName ? `Hari Besar: ${holidayName}` : 'Weekly Day Off (Minggu)'
+      }));
+
+    return [...explicit, ...autoOff];
+  }, [schedules, selectedDate, locationFilter, currentUser, empMap, activeEmployeesList]);
 
   // Comprehensive KPIs (active employees only)
   const kpis = useMemo(() => {

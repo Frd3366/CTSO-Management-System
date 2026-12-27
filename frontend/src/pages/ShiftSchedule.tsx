@@ -1184,13 +1184,17 @@ export const ShiftSchedule: React.FC = () => {
           return (a.code || '').localeCompare(b.code || '', 'id', { numeric: true, sensitivity: 'base' });
         });
 
+        const isDailyAutoOffDay =
+          parseLocalDate(currentDateStr).getDay() === 0 || Boolean(holidays[currentDateStr]);
+        const explicitDailySchedules = visibleSchedules.filter((s) => s.date === currentDateStr);
+
         return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
           {orderedDailyShifts.map((sh) => {
             const shIsOff = isOffShiftCode(sh.code, shifts);
             const hasEmpFilter = selectedEmployeeIds.length > 0;
-            const items = visibleSchedules.filter((s) => {
-              if (s.date !== currentDateStr || s.shiftCode !== sh.code) return false;
+            const explicitItems = explicitDailySchedules.filter((s) => {
+              if (s.shiftCode !== sh.code) return false;
               if (!hasEmpFilter) return true;
               return filteredEmployees.some(
                 (emp) =>
@@ -1199,6 +1203,37 @@ export const ShiftSchedule: React.FC = () => {
                   s.employeeCode === emp.employeeNo
               );
             });
+
+            // Auto-assign OFF on Sundays & Public Holidays for active employees without an explicit schedule
+            const autoOffItems: ScheduleAssignment[] =
+              sh.code === 'OFF' && isDailyAutoOffDay
+                ? filteredEmployees
+                    .filter(
+                      (emp) =>
+                        emp.status !== 'inactive' &&
+                        !explicitDailySchedules.some(
+                          (s) =>
+                            s.employeeId === emp.id ||
+                            s.employeeId === emp.employeeNo ||
+                            s.employeeCode === emp.employeeNo
+                        )
+                    )
+                    .map((emp) => ({
+                      id: `auto_off_${currentDateStr}_${emp.id}`,
+                      employeeId: emp.id,
+                      employeeName: emp.name,
+                      employeeCode: emp.employeeNo,
+                      date: currentDateStr,
+                      shiftCode: 'OFF',
+                      location: emp.defaultLocation,
+                      publicationStatus: 'Published' as const,
+                      note: holidays[currentDateStr]
+                        ? `Hari Besar: ${holidays[currentDateStr]}`
+                        : 'Weekly Day Off (Minggu)'
+                    }))
+                : [];
+
+            const items = [...explicitItems, ...autoOffItems];
 
             const pendingItems = pendingGhostList.filter((g) => {
               if (g.date !== currentDateStr) return false;
@@ -1266,7 +1301,17 @@ export const ShiftSchedule: React.FC = () => {
                             isDraft={item.publicationStatus === 'Draft'}
                             noteBadge={noteBadge}
                             employees={employees}
-                            onClick={() => handleOpenEdit(item)}
+                            onClick={() => {
+                              if (item.id.startsWith('auto_off_')) {
+                                if (canManageSchedule) {
+                                  handleOpenAdd(item.employeeId, currentDateStr);
+                                } else {
+                                  setViewingAssignment(item);
+                                }
+                              } else {
+                                handleOpenEdit(item);
+                              }
+                            }}
                           />
                         );
                       })}
