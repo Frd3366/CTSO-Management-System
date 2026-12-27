@@ -1226,10 +1226,7 @@ export const ShiftSchedule: React.FC = () => {
                       date: currentDateStr,
                       shiftCode: 'OFF',
                       location: emp.defaultLocation,
-                      publicationStatus: 'Published' as const,
-                      note: holidays[currentDateStr]
-                        ? `Hari Besar: ${holidays[currentDateStr]}`
-                        : 'Weekly Day Off (Minggu)'
+                      publicationStatus: 'Published' as const
                     }))
                 : [];
 

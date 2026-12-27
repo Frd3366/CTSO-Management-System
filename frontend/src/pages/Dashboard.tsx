@@ -145,8 +145,7 @@ export const Dashboard: React.FC = () => {
         date: selectedDate,
         shiftCode: 'OFF',
         location: emp.defaultLocation,
-        publicationStatus: 'Published' as const,
-        note: holidayName ? `Hari Besar: ${holidayName}` : 'Weekly Day Off (Minggu)'
+        publicationStatus: 'Published' as const
       }));
 
     return [...explicit, ...autoOff];
