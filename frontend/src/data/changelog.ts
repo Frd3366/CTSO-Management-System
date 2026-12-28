@@ -10,9 +10,28 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.14.3';
+export const APP_VERSION = 'v1.14.4';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.14.4',
+    date: '29 Dec 2026',
+    title: 'Full English UI Localization & Custom White Sidebar Theme Icons',
+    changes: [
+      {
+        type: 'improve',
+        text: 'Translated all user-facing frontend UI text (buttons, statuses, filters, search inputs, modals, calendars, analytics, and empty states) to English across all pages while preserving shift, jobdesk, and hub codes.',
+      },
+      {
+        type: 'improve',
+        text: 'Replaced "Staf" labels with "Employees" on the Dashboard Shift Distribution cards for consistent terminology.',
+      },
+      {
+        type: 'improve',
+        text: 'Updated the sidebar Light/Dark mode toggle with custom white-rendered icons for better visibility.',
+      },
+    ],
+  },
   {
     version: 'v1.14.3',
     date: '27 Des 2026',
