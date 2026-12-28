@@ -220,7 +220,7 @@ export const ShiftSchedule: React.FC = () => {
 
       const labelPrefix =
         target.mode === 'shift'
-          ? `Pending ${target.item.requestType === 'Shift Exchange' ? 'Tukar Shift' : target.item.requestType}`
+          ? `Pending ${target.item.requestType === 'Shift Exchange' ? 'Shift Exchange' : target.item.requestType}`
           : `Pending ${target.item.type}`;
 
       sim.rowChanges.forEach((row) => {
@@ -251,7 +251,7 @@ export const ShiftSchedule: React.FC = () => {
           beforeShiftCode: row.before.shiftCode,
           targetShiftCode: row.after.shiftCode,
           tooltip: `${labelPrefix}: ${row.before.shiftCode ? `${row.before.shiftCode} → ` : ''}${row.after.shiftCode}${
-            canManageSchedule ? ' (Klik untuk preview & approve)' : ' (Menunggu persetujuan)'
+            canManageSchedule ? ' (Click to preview & approve)' : ' (Pending approval)'
           }`,
           target
         };
@@ -297,10 +297,10 @@ export const ShiftSchedule: React.FC = () => {
   const handleApprovePreviewTarget = (target: PendingPreviewTarget) => {
     if (target.mode === 'shift') {
       const res = approveRequest(target.item.id);
-      showToast(res.message || 'Request disetujui & schedule otomatis diperbarui.', 'success');
+      showToast(res.message || 'Request approved & schedule updated automatically.', 'success');
     } else {
       approveLeave(target.item.id);
-      showToast('Pengajuan cuti/izin disetujui & schedule diperbarui.', 'success');
+      showToast('Leave request approved & schedule updated.', 'success');
     }
     setDetailPreviewTarget(null);
   };
@@ -308,15 +308,15 @@ export const ShiftSchedule: React.FC = () => {
   const handleRejectPreviewTarget = (target: PendingPreviewTarget) => {
     const trimmed = previewRejectReason.trim();
     if (!trimmed) {
-      setPreviewRejectError('Alasan wajib diisi.');
+      setPreviewRejectError('Reason is required.');
       return;
     }
     if (target.mode === 'shift') {
       rejectRequest(target.item.id, trimmed);
-      showToast('Request ditolak.', 'info');
+      showToast('Request rejected.', 'info');
     } else {
       rejectLeave(target.item.id, trimmed);
-      showToast('Pengajuan cuti/izin ditolak.', 'info');
+      showToast('Leave request rejected.', 'info');
     }
     resetPreviewReject();
     setDetailPreviewTarget(null);
@@ -383,7 +383,7 @@ export const ShiftSchedule: React.FC = () => {
         apiClient.delete(`/holidays/${dateStr}`).catch((err) => console.warn('Failed to delete holiday marker', err));
       }
     });
-    showToast(`Penanda pada ${formatDateDMY(dateStr)} berhasil dihapus.`, 'info');
+    showToast(`Marker on ${formatDateDMY(dateStr)} removed.`, 'info');
     setIsHolidayModalOpen(false);
   };
 
@@ -400,11 +400,11 @@ export const ShiftSchedule: React.FC = () => {
     if (holidayTypeInput === 'important') {
       delete nextHolidays[holidayDate];
       nextImportant[holidayDate] = cleanName;
-      showToast(`Hari Penting "${cleanName}" berhasil ditandai pada ${formatDateDMY(holidayDate)}.`, 'success');
+      showToast(`Important Day "${cleanName}" marked on ${formatDateDMY(holidayDate)}.`, 'success');
     } else {
       delete nextImportant[holidayDate];
       nextHolidays[holidayDate] = cleanName;
-      showToast(`Hari Besar "${cleanName}" berhasil disimpan (Day Off) pada ${formatDateDMY(holidayDate)}.`, 'success');
+      showToast(`Public Holiday "${cleanName}" saved (Day Off) on ${formatDateDMY(holidayDate)}.`, 'success');
     }
     setHolidays(nextHolidays);
     setImportantDays(nextImportant);
@@ -423,7 +423,7 @@ export const ShiftSchedule: React.FC = () => {
 
   // Helper to get formatted hours for any shift code
   const getShiftHours = (code: string) => {
-    if (isOffShiftCode(code, shifts)) return 'Libur';
+    if (isOffShiftCode(code, shifts)) return 'Off';
     const sh = shifts.find((s) => s.code === code);
     if (!sh) return '';
     return `${sh.startTime} - ${sh.endTime}`;
@@ -444,12 +444,12 @@ export const ShiftSchedule: React.FC = () => {
       const d = new Date(start);
       d.setDate(d.getDate() + i);
       const iso = formatLocalDateIso(d);
-      const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       days.push({
         iso,
         dayName: dayNames[d.getDay()],
         dayNumber: d.getDate(),
-        monthName: d.toLocaleString('id-ID', { month: 'short' }),
+        monthName: d.toLocaleString('en-US', { month: 'short' }),
         isToday: iso === getTodayIso()
       });
     }
@@ -469,8 +469,8 @@ export const ShiftSchedule: React.FC = () => {
       days.push({
         iso,
         dayNumber: i,
-        dayName: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][d.getDay()],
-        monthName: d.toLocaleString('id-ID', { month: 'short' }),
+        dayName: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()],
+        monthName: d.toLocaleString('en-US', { month: 'short' }),
         isToday: iso === getTodayIso()
       });
     }
@@ -578,7 +578,7 @@ export const ShiftSchedule: React.FC = () => {
     e.preventDefault();
     const emp = employees.find((e) => e.id === formEmployeeId);
     if (!emp) {
-      showToast('Pilih karyawan yang valid.', 'error');
+      showToast('Please select a valid employee.', 'error');
       return;
     }
 
@@ -601,17 +601,17 @@ export const ShiftSchedule: React.FC = () => {
           publicationStatus: 'Published',
           note: formNote.trim() || undefined
         },
-        { undoScope: 'schedule', undoLabel: `Ubah shift ${emp.name} (${formDate})` }
+        { undoScope: 'schedule', undoLabel: `Update shift ${emp.name} (${formDate})` }
       );
 
       if (!res.success) {
-        showToast(res.error || 'Gagal menyimpan perubahan.', 'error');
+        showToast(res.error || 'Failed to save changes.', 'error');
         return;
       }
       if (fridayWarning) {
         showToast(fridayWarning, 'warning');
       } else {
-        showToast('Perubahan jadwal berhasil disimpan.', 'success');
+        showToast('Schedule changes saved.', 'success');
       }
     } else {
       const res = addSchedule(
@@ -625,17 +625,17 @@ export const ShiftSchedule: React.FC = () => {
           publicationStatus: 'Published',
           note: formNote.trim() || undefined
         },
-        { undoScope: 'schedule', undoLabel: `Tambah shift ${emp.name} (${formShiftCode}, ${formDate})` }
+        { undoScope: 'schedule', undoLabel: `Add shift ${emp.name} (${formShiftCode}, ${formDate})` }
       );
 
       if (!res.success) {
-        showToast(res.error || 'Validasi jadwal gagal.', 'error');
+        showToast(res.error || 'Schedule validation failed.', 'error');
         return;
       }
       if (fridayWarning) {
         showToast(fridayWarning, 'warning');
       } else {
-        showToast('Assignment jadwal baru berhasil ditambahkan.', 'success');
+        showToast('New schedule assignment added.', 'success');
       }
     }
 
@@ -645,12 +645,12 @@ export const ShiftSchedule: React.FC = () => {
   // Delete Assignment
   const handleDelete = (id: string) => {
     if (!canManageSchedule) {
-      showToast('Akses ditolak: Hanya Admin/SPV yang dapat menghapus roster.', 'error');
+      showToast('Access denied: Only Admin/SPV can delete rosters.', 'error');
       return;
     }
-    if (window.confirm('Apakah Anda yakin ingin menghapus jadwal ini? Snapshot akan disimpan ke Schedule History.')) {
+    if (window.confirm('Are you sure you want to delete this schedule? A snapshot will be saved to Schedule History.')) {
       deleteSchedule(id, { undoScope: 'schedule' });
-      showToast('Assignment jadwal telah dihapus.', 'info');
+      showToast('Schedule assignment deleted.', 'info');
       setIsManualModalOpen(false);
     }
   };
@@ -660,7 +660,7 @@ export const ShiftSchedule: React.FC = () => {
     if (!canManageSchedule || scheduleUndoList.length === 0) return;
     const res = undoScheduleAction('schedule');
     if (res.success) {
-      showToast(`Undo berhasil: ${res.label}.`, 'info');
+      showToast(`Undo successful: ${res.label}.`, 'info');
     } else if (res.error) {
       showToast(res.error, 'warning');
     }
@@ -684,25 +684,25 @@ export const ShiftSchedule: React.FC = () => {
   // Publish Current Schedule Action (PRD 5.8)
   const handlePublishAll = () => {
     if (!canManageSchedule) {
-      showToast('Akses ditolak: Anda tidak memiliki permission publikasi.', 'error');
+      showToast('Access denied: You do not have publish permissions.', 'error');
       return;
     }
     const res = publishSchedule(viewMode === 'daily' ? currentDateStr : undefined);
     if (res.count > 0) {
-      showToast(`Berhasil mempublikasikan ${res.count} roster. Seluruh Employee kini dapat melihat jadwal resmi.`, 'success');
+      showToast(`Successfully published ${res.count} rosters. All Employees can now view the official schedule.`, 'success');
     } else {
-      showToast('Tidak ada draft jadwal yang perlu dipublikasikan.', 'info');
+      showToast('No draft schedules need publishing.', 'info');
     }
   };
 
   const BULK_DAY_OPTIONS = [
-    { value: 1, label: 'Sen' },
-    { value: 2, label: 'Sel' },
-    { value: 3, label: 'Rab' },
-    { value: 4, label: 'Kam' },
-    { value: 5, label: 'Jum' },
-    { value: 6, label: 'Sab' },
-    { value: 0, label: 'Min' }
+    { value: 1, label: 'Mon' },
+    { value: 2, label: 'Tue' },
+    { value: 3, label: 'Wed' },
+    { value: 4, label: 'Thu' },
+    { value: 5, label: 'Fri' },
+    { value: 6, label: 'Sat' },
+    { value: 0, label: 'Sun' }
   ];
 
   const bulkMatchedDates = useMemo(() => {
@@ -764,11 +764,11 @@ export const ShiftSchedule: React.FC = () => {
   const handleApplyBulk = (e: React.FormEvent) => {
     e.preventDefault();
     if (bulkEmployeeIds.length === 0) {
-      showToast('Pilih minimal 1 karyawan untuk Bulk Deploy.', 'error');
+      showToast('Select at least 1 employee for Bulk Deploy.', 'error');
       return;
     }
     if (bulkDaysOfWeek.length === 0) {
-      showToast('Pilih minimal 1 hari untuk Bulk Deploy.', 'error');
+      showToast('Select at least 1 day for Bulk Deploy.', 'error');
       return;
     }
 
@@ -789,7 +789,7 @@ export const ShiftSchedule: React.FC = () => {
     }
 
     if (dates.length === 0) {
-      showToast('Tidak ada tanggal yang cocok dengan hari yang dipilih pada rentang tanggal tersebut.', 'warning');
+      showToast('No dates match the selected days within that date range.', 'warning');
       return;
     }
 
@@ -811,30 +811,30 @@ export const ShiftSchedule: React.FC = () => {
     if (res.count > 0) {
       const overwrittenNames =
         res.overwrittenEmployees.length > 3
-          ? `${res.overwrittenEmployees.slice(0, 3).join(', ')} +${res.overwrittenEmployees.length - 3} lainnya`
+          ? `${res.overwrittenEmployees.slice(0, 3).join(', ')} +${res.overwrittenEmployees.length - 3} more`
           : res.overwrittenEmployees.join(', ');
 
       if (res.overwrittenCount > 0 && bulkAffectedMuslimMales.length > 0) {
         showToast(
-          `Bulk Deploy menyimpan ${res.count} slot (${res.overwrittenCount} jadwal yang sudah ada untuk ${overwrittenNames} diperbarui). Peringatan Hari Jumat: ${bulkAffectedMuslimMales.map((e) => e.name).join(', ')} mendapat shift Siang di hari Jumat.`,
+          `Bulk Deploy saved ${res.count} slots (${res.overwrittenCount} existing schedules for ${overwrittenNames} updated). Friday Warning: ${bulkAffectedMuslimMales.map((e) => e.name).join(', ')} assigned Siang shift on Friday.`,
           'warning'
         );
       } else if (res.overwrittenCount > 0) {
         showToast(
-          `Bulk Deploy berhasil (${res.count} slot). Perhatian: ${res.overwrittenCount} jadwal yang sudah ada (${overwrittenNames}) telah diperbarui.`,
+          `Bulk Deploy succeeded (${res.count} slots). Note: ${res.overwrittenCount} existing schedules (${overwrittenNames}) were updated.`,
           'warning'
         );
       } else if (bulkAffectedMuslimMales.length > 0) {
         showToast(
-          `Bulk Deploy menyimpan ${res.count} slot. Peringatan Hari Jumat: ${bulkAffectedMuslimMales.map((e) => e.name).join(', ')} (Muslim, Laki-laki) mendapat shift Siang / Midday di hari Jumat.`,
+          `Bulk Deploy saved ${res.count} slots. Friday Warning: ${bulkAffectedMuslimMales.map((e) => e.name).join(', ')} (Muslim, Male) assigned Siang / Midday shift on Friday.`,
           'warning'
         );
       } else {
-        showToast(`Bulk Deploy berhasil menetapkan ${res.count} slot jadwal.`, 'success');
+        showToast(`Bulk Deploy assigned ${res.count} schedule slots.`, 'success');
       }
       setIsBulkModalOpen(false);
     } else {
-      showToast(res.errors[0] || 'Gagal menerapkan Bulk Deploy.', 'error');
+      showToast(res.errors[0] || 'Failed to apply Bulk Deploy.', 'error');
     }
   };
 
@@ -842,16 +842,16 @@ export const ShiftSchedule: React.FC = () => {
   const handleApplyCopy = () => {
     const res = copyPreviousSchedule(copySource, currentDateStr);
     if (res.count > 0) {
-      showToast(`Berhasil menyalin ${res.count} assignment dari periode sebelumnya ke Draft.`, 'success');
+      showToast(`Copied ${res.count} assignments from the previous period to Draft.`, 'success');
     } else {
-      showToast('Tidak ada assignment pada periode sumber untuk disalin.', 'warning');
+      showToast('No assignments in the source period to copy.', 'warning');
     }
     setIsCopyModalOpen(false);
   };
 
   // Export CSV Handler (PRD 12.3)
   const handleExportCSV = () => {
-    const headers = ['Tanggal', 'Employee ID', 'Nama Karyawan', 'Shift', 'Jobdesk', 'Lokasi', 'Status'];
+    const headers = ['Date', 'Employee ID', 'Employee Name', 'Shift', 'Jobdesk', 'Location', 'Status'];
     const rows = visibleSchedules.map((s) => {
       const isOff = isOffShiftCode(s.shiftCode, shifts);
       return [
@@ -873,7 +873,7 @@ export const ShiftSchedule: React.FC = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('Ekspor data jadwal berhasil diunduh.', 'success');
+    showToast('Schedule export downloaded.', 'success');
   };
 
   return (
@@ -901,7 +901,7 @@ export const ShiftSchedule: React.FC = () => {
                 title={
                   scheduleUndoList.length > 0
                     ? `Undo: ${scheduleUndoList[0].label} (Ctrl+Z / ⌘Z)`
-                    : 'Belum ada perubahan schedule untuk di-undo'
+                    : 'No schedule changes to undo'
                 }
               >
                 <Undo2 className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" aria-hidden="true" />
@@ -918,7 +918,7 @@ export const ShiftSchedule: React.FC = () => {
                   setIsBulkModalOpen(true);
                 }}
                 className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-[#202020] hover:bg-[#FFE160]/20 text-[#202020] dark:text-gray-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-                title="Bulk Deploy jadwal untuk banyak karyawan sekaligus"
+                title="Bulk Deploy schedules for multiple employees at once"
               >
                 <Layers className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" aria-hidden="true" />
                 <span>Bulk Deploy</span>
@@ -947,7 +947,7 @@ export const ShiftSchedule: React.FC = () => {
       </div>
 
       <div className="bg-white dark:bg-[#18181A] p-4 rounded-2xl border border-slate-200/80 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center p-1 rounded-xl bg-slate-100/90 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-xs font-bold" role="group" aria-label="Mode tampilan jadwal">
+        <div className="flex items-center p-1 rounded-xl bg-slate-100/90 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-xs font-bold" role="group" aria-label="Schedule view mode">
           <button
             type="button"
             aria-pressed={viewMode === 'daily'}
@@ -989,7 +989,7 @@ export const ShiftSchedule: React.FC = () => {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            aria-label="Periode sebelumnya"
+            aria-label="Previous period"
             onClick={() => handleNavigateDate('prev')}
             className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-[#FFE160]/20 text-[#202020] dark:text-gray-300 transition-colors cursor-pointer"
           >
@@ -1015,14 +1015,14 @@ export const ShiftSchedule: React.FC = () => {
                 <CalendarIcon className="w-3.5 h-3.5 text-[#202020] dark:text-[#FFD416]" aria-hidden="true" />
               </div>
               <span className="whitespace-nowrap">
-                {currentAnchorDate.toLocaleString('id-ID', { month: 'long', year: 'numeric' })}
+                {currentAnchorDate.toLocaleString('en-US', { month: 'long', year: 'numeric' })}
               </span>
             </div>
           )}
 
           <button
             type="button"
-            aria-label="Periode berikutnya"
+            aria-label="Next period"
             onClick={() => handleNavigateDate('next')}
             className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-[#FFE160]/20 text-[#202020] dark:text-gray-300 transition-colors cursor-pointer"
           >
@@ -1044,10 +1044,10 @@ export const ShiftSchedule: React.FC = () => {
               type="button"
               onClick={() => handleOpenHolidayModal(currentDateStr)}
               className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202020] hover:bg-amber-50 dark:hover:bg-amber-500/10 text-xs font-bold text-slate-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors cursor-pointer"
-              title="Atur Hari Besar (Day Off) atau Hari Penting pada tanggal ini"
+              title="Set Public Holiday (Day Off) or Important Day on this date"
             >
               <Bookmark className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
-              <span>Tandai Tanggal</span>
+              <span>Mark Date</span>
             </button>
           )}
 
@@ -1059,14 +1059,14 @@ export const ShiftSchedule: React.FC = () => {
           />
 
           <select
-            aria-label="Urutan Karyawan"
+            aria-label="Employee Sort Order"
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as EmployeeSortMode)}
             className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A]"
           >
-            <option value="default">Urutan Default</option>
-            <option value="az">Abjad (A → Z)</option>
-            <option value="za">Abjad (Z → A)</option>
+            <option value="default">Default Order</option>
+            <option value="az">Alphabetical (A → Z)</option>
+            <option value="za">Alphabetical (Z → A)</option>
           </select>
         </div>
       </div>
@@ -1108,7 +1108,7 @@ export const ShiftSchedule: React.FC = () => {
             <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div className="text-xs leading-relaxed">
               <div className="font-bold">
-                Peringatan Hari Jumat: Terdeteksi CTSO Muslim laki-laki
+                Friday Warning: Muslim male CTSO staff detected
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-amber-800 dark:text-amber-300 mt-1">
                 {conflicts.map((c) => (
@@ -1149,14 +1149,12 @@ export const ShiftSchedule: React.FC = () => {
                 aria-hidden="true"
               />
               <span className="font-bold shrink-0">
-                {isHoliday ? 'Hari Besar (Day Off):' : 'Hari Penting:'}
+                {isHoliday ? 'Public Holiday (Day Off):' : 'Important Day:'}
               </span>
               <span className="font-semibold truncate">{dailyHoliday || dailyImportant}</span>
             </div>
             {canManageSchedule && (
-              <span className="text-[10px] font-bold uppercase tracking-wider opacity-75 shrink-0">
-                Ubah
-              </span>
+              <span className="text-[10px] font-bold uppercase tracking-wider opacity-75 shrink-0">Edit</span>
             )}
           </div>
         );
@@ -1267,7 +1265,7 @@ export const ShiftSchedule: React.FC = () => {
                       {sh.code}
                     </span>
                     <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono mt-1">
-                      {shIsOff ? 'Libur' : `${sh.startTime} - ${sh.endTime}`}
+                      {shIsOff ? 'Off' : `${sh.startTime} - ${sh.endTime}`}
                     </div>
                   </div>
                   <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-gray-200 border border-slate-200 dark:border-white/10 font-mono">
@@ -1278,9 +1276,7 @@ export const ShiftSchedule: React.FC = () => {
                 {/* Column Cards */}
                 <div className="p-2.5 flex flex-col gap-2 flex-1 min-h-[220px] bg-slate-50/50 dark:bg-white/[0.02]">
                   {items.length === 0 && pendingItems.length === 0 ? (
-                    <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-[11px] text-slate-400 dark:text-gray-500">
-                      Kosong
-                    </div>
+                    <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-[11px] text-slate-400 dark:text-gray-500">Empty</div>
                   ) : (
                     <div className="space-y-2 flex-1">
                       {items.map((item) => {
@@ -1355,8 +1351,7 @@ export const ShiftSchedule: React.FC = () => {
                       onClick={() => handleOpenAdd(undefined, currentDateStr, sh.code)}
                       className="w-full py-2 border border-dashed border-slate-300 dark:border-white/15 hover:border-[#F9C900] dark:hover:border-[#F9C900] bg-white/60 dark:bg-white/[0.02] hover:bg-[#F9C900]/10 rounded-xl text-[11px] font-bold text-slate-500 dark:text-gray-300 hover:text-[#111111] dark:hover:text-white flex items-center justify-center gap-1 transition-colors cursor-pointer shrink-0"
                     >
-                      <Plus className="w-3.5 h-3.5" /> Tambah
-                    </button>
+                      <Plus className="w-3.5 h-3.5" />Add</button>
                   )}
                 </div>
               </div>
@@ -1374,10 +1369,10 @@ export const ShiftSchedule: React.FC = () => {
               <thead className="text-slate-700 dark:text-gray-300 font-bold">
                 <tr>
                   <th className="py-3 px-4 min-w-[200px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
-                    Karyawan CTSO ({filteredEmployees.length})
+                    CTSO Employees ({filteredEmployees.length})
                   </th>
                   {weeklyDays.map((d) => {
-                    const isSunday = d.dayName === 'Min';
+                    const isSunday = d.dayName === 'Sun';
                     const holidayName = holidays[d.iso];
                     const importantName = !holidayName ? importantDays[d.iso] : undefined;
 
@@ -1400,11 +1395,11 @@ export const ShiftSchedule: React.FC = () => {
                         }`}
                         title={
                           importantName
-                            ? `Hari Penting: ${importantName}${canManageSchedule ? ' (Klik untuk ubah)' : ''}`
+                            ? `Important Day: ${importantName}${canManageSchedule ? ' (Click to edit)' : ''}`
                             : holidayName
-                            ? `Hari Besar: ${holidayName}${canManageSchedule ? ' (Klik untuk ubah)' : ''}`
+                            ? `Public Holiday: ${holidayName}${canManageSchedule ? ' (Click to edit)' : ''}`
                             : canManageSchedule
-                            ? 'Klik untuk atur Hari Besar / Hari Penting'
+                            ? 'Click to set Public Holiday / Important Day'
                             : undefined
                         }
                       >
@@ -1441,7 +1436,7 @@ export const ShiftSchedule: React.FC = () => {
                         {importantName && (
                           <div
                             className="mt-1 px-1.5 py-0.5 rounded-md bg-amber-400 text-[#111111] font-extrabold text-[9px] uppercase tracking-wide truncate shadow-2xs inline-flex items-center justify-center gap-1 max-w-full"
-                            title={`Hari Penting: ${importantName}`}
+                            title={`Important Day: ${importantName}`}
                           >
                             <Bookmark className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
                             <span className="truncate">{importantName}</span>
@@ -1472,7 +1467,7 @@ export const ShiftSchedule: React.FC = () => {
                             s.employeeCode === emp.employeeNo) &&
                           s.date === day.iso
                       );
-                      const isSunday = day.dayName === 'Min';
+                      const isSunday = day.dayName === 'Sun';
                       const holidayName = holidays[day.iso];
                       const importantName = !holidayName ? importantDays[day.iso] : undefined;
                       const pendingGhost = getPendingGhostForCell(emp, day.iso);
@@ -1565,7 +1560,7 @@ export const ShiftSchedule: React.FC = () => {
                               className={`py-2 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center font-black text-[10px] tracking-wider uppercase transition-all opacity-90 ${
                                 getShiftBadgeStyle('OFF').card
                               }`}
-                              title={holidayName ? `Libur Nasional: ${holidayName} (Klik untuk ubah)` : 'Hari Minggu — Weekly Day Off otomatis (Klik untuk ubah)'}
+                              title={holidayName ? `Public Holiday: ${holidayName} (Click to edit)` : 'Sunday — automatic Weekly Day Off (Click to edit)'}
                             >
                               <div className="font-mono font-black text-[9px] text-center w-full leading-tight">
                                 WEEKLY DAY OFF
@@ -1574,7 +1569,7 @@ export const ShiftSchedule: React.FC = () => {
                           ) : (
                             <div
                               className="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-[#F9C900] hover:text-[#111111] text-slate-500 dark:text-gray-400 font-extrabold text-xs flex items-center justify-center mx-auto transition-all"
-                              title="Tambah Shift"
+                              title="Add Shift"
                             >
                               +
                             </div>
@@ -1598,10 +1593,10 @@ export const ShiftSchedule: React.FC = () => {
               <thead className="text-slate-700 dark:text-gray-300 font-bold">
                 <tr>
                   <th className="py-2 px-3 min-w-[210px] max-w-[260px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white font-bold shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
-                    Karyawan CTSO ({filteredEmployees.length})
+                    CTSO Employees ({filteredEmployees.length})
                   </th>
                   {monthlyDays.map((d) => {
-                    const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
+                    const isSunday = d.dayName === 'Sun' || d.dayName === 'Sunday';
                     const holidayName = holidays[d.iso];
                     const importantName = !holidayName ? importantDays[d.iso] : undefined;
                     return (
@@ -1623,11 +1618,11 @@ export const ShiftSchedule: React.FC = () => {
                         }`}
                         title={
                           holidayName
-                            ? `${d.dayNumber} ${d.monthName} • Hari Besar: ${holidayName}`
+                            ? `${d.dayNumber} ${d.monthName} • Public Holiday: ${holidayName}`
                             : importantName
-                            ? `${d.dayNumber} ${d.monthName} • Hari Penting: ${importantName}`
+                            ? `${d.dayNumber} ${d.monthName} • Important Day: ${importantName}`
                             : canManageSchedule
-                            ? `${d.dayNumber} ${d.monthName} — Klik untuk atur Hari Besar / Hari Penting`
+                            ? `${d.dayNumber} ${d.monthName} — Click to set Public Holiday / Important Day`
                             : `${d.dayNumber} ${d.monthName}`
                         }
                       >
@@ -1683,7 +1678,7 @@ export const ShiftSchedule: React.FC = () => {
                             s.employeeCode === emp.employeeNo) &&
                           s.date === d.iso
                       );
-                      const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
+                      const isSunday = d.dayName === 'Sun' || d.dayName === 'Sunday';
                       const hasHoliday = !!holidays[d.iso];
                       const hasImportant = !hasHoliday && !!importantDays[d.iso];
                       const pendingGhost = getPendingGhostForCell(emp, d.iso);
@@ -1767,7 +1762,7 @@ export const ShiftSchedule: React.FC = () => {
                               className={`h-8 w-full px-1 rounded-[5px] border-0 flex items-center justify-center text-center font-black uppercase transition-all opacity-90 ${
                                 getShiftBadgeStyle('OFF').card
                               }`}
-                              title={hasHoliday ? `Libur Nasional: ${holidays[d.iso]} (Klik untuk ubah)` : 'Hari Minggu — Weekly Day Off otomatis (Klik untuk ubah)'}
+                              title={hasHoliday ? `Public Holiday: ${holidays[d.iso]} (Click to edit)` : 'Sunday — automatic Weekly Day Off (Click to edit)'}
                             >
                               <div className="font-mono font-black text-[8.5px] tracking-tighter text-center w-full leading-none whitespace-nowrap">
                                 DAY OFF
@@ -1776,7 +1771,7 @@ export const ShiftSchedule: React.FC = () => {
                           ) : (
                             <div
                               className="h-8 w-full flex items-center justify-center"
-                              title="Tambah Shift"
+                              title="Add Shift"
                             >
                               <span className="w-4 h-4 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-[10px] flex items-center justify-center transition-all">
                                 +
@@ -1798,12 +1793,12 @@ export const ShiftSchedule: React.FC = () => {
       <Modal
         isOpen={isManualModalOpen}
         onClose={() => setIsManualModalOpen(false)}
-        title={editingId ? 'Edit Assignment Jadwal' : 'Tambah Assignment Jadwal Manual'}
+        title={editingId ? 'Edit Schedule Assignment' : 'Add Manual Schedule Assignment'}
         size="md"
       >
         <form onSubmit={handleSaveManual} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">Karyawan</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">Employee</label>
             <select
               value={formEmployeeId}
               onChange={(e) => setFormEmployeeId(e.target.value)}
@@ -1825,13 +1820,13 @@ export const ShiftSchedule: React.FC = () => {
               <ModernDatePicker
                 value={formDate}
                 onChange={(d) => setFormDate(d)}
-                label="Tanggal Tugas"
+                label="Assignment Date"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1.5">Kode Shift</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1.5">Shift Code</label>
               <select
                 value={formShiftCode}
                 onChange={(e) => setFormShiftCode(e.target.value)}
@@ -1849,9 +1844,7 @@ export const ShiftSchedule: React.FC = () => {
 
           {!isOffShiftCode(formShiftCode, shifts) && (
             <div className="p-3 bg-[#F4F4F4] dark:bg-white/5 rounded-xl border border-slate-200/60 dark:border-white/10">
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">
-                Lokasi Kerja
-              </label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">Work Location</label>
               <select
                 value={formLocation}
                 onChange={(e) => setFormLocation(e.target.value as WorkLocation)}
@@ -1875,20 +1868,20 @@ export const ShiftSchedule: React.FC = () => {
             <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1 flex items-center justify-between gap-2 flex-wrap">
               <span className="flex items-center gap-1.5">
                 <StickyNote className="w-3.5 h-3.5 text-amber-500" />
-                <span>Catatan / Note Roster</span>
+                <span>Roster Notes</span>
                 {getScheduleNoteBadge(formNote)?.isFromRequest && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-200 dark:border-amber-500/40">
-                    Dari Request / Leave Employee
+                    From Employee Request / Leave
                   </span>
                 )}
               </span>
-              <span className="text-[10px] text-slate-400 font-normal">Dapat dibaca oleh viewer</span>
+              <span className="text-[10px] text-slate-400 font-normal">Readable by viewers</span>
             </label>
             <textarea
               value={formNote}
               onChange={(e) => setFormNote(e.target.value)}
               rows={2}
-              placeholder="Catatan serah terima, instruksi shift, catatan khusus..."
+              placeholder="Handover notes, shift instructions, special notes..."
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202020] text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FFD416]/30 resize-none"
             />
           </div>
@@ -1912,8 +1905,7 @@ export const ShiftSchedule: React.FC = () => {
                 onClick={() => handleDelete(editingId)}
                 className="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1 transition-colors cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" /> Hapus
-              </button>
+                <Trash2 className="w-3.5 h-3.5" />Delete</button>
             ) : <div />}
 
             <div className="flex items-center gap-2">
@@ -1921,15 +1913,11 @@ export const ShiftSchedule: React.FC = () => {
                 type="button"
                 onClick={() => setIsManualModalOpen(false)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
+              >Cancel</button>
               <button
                 type="submit"
                 className="px-5 py-2 rounded-xl bg-[#FFD416] hover:bg-[#FFE160] text-[#202020] border border-[#FFD416] text-xs font-bold shadow-sm transition-colors cursor-pointer"
-              >
-                Simpan & Publikasikan
-              </button>
+              >Save & Publish</button>
             </div>
           </div>
         </form>
@@ -1939,7 +1927,7 @@ export const ShiftSchedule: React.FC = () => {
       <Modal
         isOpen={!!viewingAssignment}
         onClose={() => setViewingAssignment(null)}
-        title="Detail Jadwal & Catatan Roster"
+        title="Schedule Details & Roster Notes"
         size="md"
       >
         {viewingAssignment && (
@@ -2026,11 +2014,11 @@ export const ShiftSchedule: React.FC = () => {
 
               <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-gray-400 pt-1">
                 <span>
-                  Tanggal: <strong className="font-mono text-slate-800 dark:text-white">{viewingAssignment.date}</strong>
+                  Date: <strong className="font-mono text-slate-800 dark:text-white">{viewingAssignment.date}</strong>
                 </span>
                 {!isOffShiftCode(viewingAssignment.shiftCode, shifts) && (
                   <span>
-                    Lokasi Hub:{' '}
+                    Hub Location:{' '}
                     <strong className="text-slate-800 dark:text-white">
                       {viewingAssignment.location || '-'}
                     </strong>
@@ -2043,7 +2031,7 @@ export const ShiftSchedule: React.FC = () => {
             <div className="p-4 rounded-2xl border border-amber-200/80 dark:border-amber-900/40 bg-amber-50/70 dark:bg-amber-950/20 space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
                 <StickyNote className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                <span>Catatan Roster</span>
+                <span>Roster Notes</span>
               </div>
               {viewingAssignment.note ? (
                 <p className="text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
@@ -2051,7 +2039,7 @@ export const ShiftSchedule: React.FC = () => {
                 </p>
               ) : (
                 <p className="text-xs text-slate-500 dark:text-gray-400 italic">
-                  Tidak ada catatan khusus untuk jadwal ini.
+                  No special notes for this schedule.
                 </p>
               )}
             </div>
@@ -2061,9 +2049,7 @@ export const ShiftSchedule: React.FC = () => {
                 type="button"
                 onClick={() => setViewingAssignment(null)}
                 className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shadow-xs hover:opacity-90 transition-all"
-              >
-                Tutup
-              </button>
+              >Close</button>
             </div>
           </div>
         )}
@@ -2078,7 +2064,7 @@ export const ShiftSchedule: React.FC = () => {
       >
         <form onSubmit={handleApplyBulk} className="space-y-4">
           <p className="text-xs text-slate-600 dark:text-gray-300 leading-relaxed">
-            Tetapkan shift untuk beberapa karyawan sekaligus dalam rentang tanggal dan hari yang dipilih.
+            Assign shifts for multiple employees at once across the selected date range and days.
           </p>
 
           <div className="grid grid-cols-2 gap-3">
@@ -2086,7 +2072,7 @@ export const ShiftSchedule: React.FC = () => {
               <ModernDatePicker
                 value={bulkStartDate}
                 onChange={setBulkStartDate}
-                label="Tanggal Mulai"
+                label="Start Date"
                 required
               />
             </div>
@@ -2094,39 +2080,35 @@ export const ShiftSchedule: React.FC = () => {
               <ModernDatePicker
                 value={bulkEndDate}
                 onChange={setBulkEndDate}
-                label="Tanggal Selesai"
+                label="End Date"
                 required
               />
             </div>
           </div>
 
-          {/* Pilihan Hari (Day-of-Week Selector) */}
+          {/* Day-of-Week Selector */}
           <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <label className="text-xs font-bold text-slate-700 dark:text-gray-200">
-                Pilih Hari
-              </label>
+              <label className="text-xs font-bold text-slate-700 dark:text-gray-200">Select Days</label>
               <div className="flex items-center gap-1 text-[10px] font-bold">
                 <button
                   type="button"
                   onClick={() => setBulkDaysOfWeek([1, 2, 3, 4, 5, 6, 0])}
                   className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:border-[#F9C900] cursor-pointer"
-                >
-                  Semua
-                </button>
+                >All</button>
                 <button
                   type="button"
                   onClick={() => setBulkDaysOfWeek([1, 2, 3, 4, 5])}
                   className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:border-[#F9C900] cursor-pointer"
                 >
-                  Sen–Jum
+                  Mon–Fri
                 </button>
                 <button
                   type="button"
                   onClick={() => setBulkDaysOfWeek([1, 2, 3, 4, 5, 6])}
                   className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:border-[#F9C900] cursor-pointer"
                 >
-                  Sen–Sab
+                  Mon–Sat
                 </button>
               </div>
             </div>
@@ -2164,7 +2146,7 @@ export const ShiftSchedule: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">Kode Shift</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">Shift Code</label>
               <select
                 value={bulkShiftCode}
                 onChange={(e) => setBulkShiftCode(e.target.value)}
@@ -2213,7 +2195,7 @@ export const ShiftSchedule: React.FC = () => {
             return (
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">
-                  Pilih Karyawan
+                  Select Employee
                 </label>
                 <select
                   value={selectedValue}
@@ -2231,11 +2213,11 @@ export const ShiftSchedule: React.FC = () => {
                   required
                 >
                   <option value="" className="bg-white dark:bg-[#202023] text-slate-500 dark:text-gray-400">
-                    -- Pilih Karyawan --
+                    -- Select Employee --
                   </option>
                   {activeEmployeesSorted.length > 1 && (
                     <option value="__ALL__" className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white font-bold">
-                      Semua Karyawan Aktif ({activeEmployeesSorted.length})
+                      All Active Employees ({activeEmployeesSorted.length})
                     </option>
                   )}
                   {activeEmployeesSorted.map((e) => (
@@ -2252,11 +2234,11 @@ export const ShiftSchedule: React.FC = () => {
             <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="leading-relaxed">
-                <span className="font-bold">Jadwal Sudah Terisi ({bulkExistingConflictSummary.slotCount} slot):</span>{' '}
+                <span className="font-bold">Schedule Already Filled ({bulkExistingConflictSummary.slotCount} slots):</span>{' '}
                 {bulkExistingConflictSummary.employeeNames.length > 3
-                  ? `${bulkExistingConflictSummary.employeeNames.slice(0, 3).join(', ')} +${bulkExistingConflictSummary.employeeNames.length - 3} lainnya`
+                  ? `${bulkExistingConflictSummary.employeeNames.slice(0, 3).join(', ')} +${bulkExistingConflictSummary.employeeNames.length - 3} more`
                   : bulkExistingConflictSummary.employeeNames.join(', ')}{' '}
-                sudah memiliki jadwal di rentang tanggal ini. Bulk Deploy tetap dapat dijalankan dan akan menimpa jadwal lama.
+                already have schedules in this date range. Bulk Deploy can still run and will overwrite existing schedules.
               </div>
             </div>
           )}
@@ -2273,7 +2255,7 @@ export const ShiftSchedule: React.FC = () => {
               <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="leading-relaxed">
-                  <span className="font-bold">Peringatan Hari Jumat:</span> Shift Siang / Midday tidak diperbolehkan untuk karyawan Muslim laki-laki di hari Jumat ({affected.map((e) => e.name).join(', ')}).
+                  <span className="font-bold">Friday Warning:</span> Midday / Siang shift is not permitted for Muslim male employees on Fridays ({affected.map((e) => e.name).join(', ')}).
                 </div>
               </div>
             );
@@ -2284,9 +2266,7 @@ export const ShiftSchedule: React.FC = () => {
               type="button"
               onClick={() => setIsBulkModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="submit"
               disabled={bulkMatchedDatesCount === 0 || bulkEmployeeIds.length === 0}
@@ -2298,17 +2278,17 @@ export const ShiftSchedule: React.FC = () => {
         </form>
       </Modal>
 
-      {/* MODAL 6: PENANDA TANGGAL (HARI BESAR / HARI PENTING) */}
+      {/* MODAL 6: DATE MARKER (PUBLIC HOLIDAY / IMPORTANT DAY) */}
       <Modal
         isOpen={isHolidayModalOpen}
         onClose={() => setIsHolidayModalOpen(false)}
-        title="Atur Hari Besar / Hari Penting"
+        title="Set Public Holiday / Important Day"
         size="sm"
       >
         <form onSubmit={handleSaveHoliday} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">
-              Tanggal Terpilih
+              Selected Date
             </label>
             <input
               type="text"
@@ -2320,7 +2300,7 @@ export const ShiftSchedule: React.FC = () => {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1.5">
-              Jenis Penanda Tanggal
+              Date Marker Type
             </label>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -2332,9 +2312,9 @@ export const ShiftSchedule: React.FC = () => {
                     : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5'
                 }`}
               >
-                <div className="text-xs font-extrabold">Hari Besar</div>
+                <div className="text-xs font-extrabold">Public Holiday</div>
                 <div className="text-[10px] opacity-80 mt-0.5 leading-snug">
-                  Tanggal merah, ubah hari menjadi Day Off (seperti Minggu).
+                  Marks the date as a Day Off (like Sunday).
                 </div>
               </button>
 
@@ -2349,10 +2329,10 @@ export const ShiftSchedule: React.FC = () => {
               >
                 <div className="text-xs font-extrabold flex items-center gap-1">
                   <Bookmark className="w-3 h-3 text-amber-500 shrink-0" />
-                  <span>Hari Penting</span>
+                  <span>Important Day</span>
                 </div>
                 <div className="text-[10px] opacity-80 mt-0.5 leading-snug">
-                  Hanya tampilkan tanda info di tanggal ini (tetap masuk).
+                  Show an informational badge only (remains a workday).
                 </div>
               </button>
             </div>
@@ -2360,14 +2340,14 @@ export const ShiftSchedule: React.FC = () => {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-gray-200 mb-1">
-              {holidayTypeInput === 'holiday' ? 'Nama Hari Besar / Libur Nasional' : 'Keterangan Hari Penting'}
+              {holidayTypeInput === 'holiday' ? 'Public Holiday Name' : 'Important Day Note'}
             </label>
             <input
               type="text"
               placeholder={
                 holidayTypeInput === 'holiday'
-                  ? 'Contoh: Tahun Baru Imlek 2577, Idul Fitri 1447 H'
-                  : 'Contoh: Audit Operasional, Briefing Akbar, Maintenance'
+                  ? 'e.g. Nyepi Day, Eid al-Fitr'
+                  : 'e.g. Operational Audit, All-Hands Briefing, Maintenance'
               }
               value={holidayNameInput}
               onChange={(e) => setHolidayNameInput(e.target.value)}
@@ -2375,7 +2355,7 @@ export const ShiftSchedule: React.FC = () => {
               autoFocus
             />
             <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-1">
-              Kosongkan atau klik Hapus Penanda untuk menghapus penanda pada tanggal ini.
+              Leave empty or click Delete Marker to remove the marker on this date.
             </p>
           </div>
 
@@ -2387,7 +2367,7 @@ export const ShiftSchedule: React.FC = () => {
                 className="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Hapus Penanda</span>
+                <span>Delete Marker</span>
               </button>
             ) : <div />}
 
@@ -2396,14 +2376,12 @@ export const ShiftSchedule: React.FC = () => {
                 type="button"
                 onClick={() => setIsHolidayModalOpen(false)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
-              >
-                Batal
-              </button>
+              >Cancel</button>
               <button
                 type="submit"
                 className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors shadow-xs"
               >
-                Simpan Catatan
+                Save Note
               </button>
             </div>
           </div>
@@ -2426,7 +2404,7 @@ export const ShiftSchedule: React.FC = () => {
         title={
           detailPreviewTarget?.mode === 'shift'
             ? `Preview & Approve — ${detailPreviewTarget.item.requestType}`
-            : `Preview & Approve — ${detailPreviewTarget?.item.type || 'Cuti / Izin'}`
+            : `Preview & Approve — ${detailPreviewTarget?.item.type || 'Leave'}`
         }
         maxWidth="max-w-2xl"
       >
@@ -2445,9 +2423,9 @@ export const ShiftSchedule: React.FC = () => {
               <div className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50/80 dark:bg-rose-500/15 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <label htmlFor="preview-reject-reason" className="font-bold text-rose-700 dark:text-rose-300">
-                    Alasan Penolakan
+                    Rejection Reason
                   </label>
-                  <span className="text-[10px] font-bold text-rose-600 dark:text-rose-300">*Wajib</span>
+                  <span className="text-[10px] font-bold text-rose-600 dark:text-rose-300">*Required</span>
                 </div>
                 <textarea
                   id="preview-reject-reason"
@@ -2457,7 +2435,7 @@ export const ShiftSchedule: React.FC = () => {
                     setPreviewRejectReason(e.target.value);
                     if (previewRejectError) setPreviewRejectError('');
                   }}
-                  placeholder="Tuliskan alasan penolakan pengajuan ini..."
+                  placeholder="Write the reason for rejecting this request..."
                   className="w-full rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-[#111111] px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#F9C900]/60 resize-none"
                 />
                 {previewRejectError && (
@@ -2470,15 +2448,13 @@ export const ShiftSchedule: React.FC = () => {
                     type="button"
                     onClick={resetPreviewReject}
                     className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
-                  >
-                    Batal
-                  </button>
+                  >Cancel</button>
                   <button
                     type="button"
                     onClick={() => handleRejectPreviewTarget(detailPreviewTarget)}
                     className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer transition-colors"
                   >
-                    Konfirmasi Reject
+                    Confirm Reject
                   </button>
                 </div>
               </div>
@@ -2503,7 +2479,7 @@ export const ShiftSchedule: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>Konfirmasi &amp; Approve</span>
+                <span>Confirm &amp; Approve</span>
               </button>
             </div>
           </div>

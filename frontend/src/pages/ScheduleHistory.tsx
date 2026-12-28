@@ -180,8 +180,8 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
   }, [scheduleHistories, deleteMode, deleteTargetEmployeeId, deleteStartDate, deleteEndDate]);
 
   const handleConfirmPermanentDelete = () => {
-    if (confirmText !== 'HAPUS PERMANEN') {
-      showToast('Ketik konfirmasi "HAPUS PERMANEN" dengan benar.', 'error');
+    if (confirmText !== 'DELETE PERMANENTLY') {
+      showToast('Type "DELETE PERMANENTLY" to confirm.', 'error');
       return;
     }
 
@@ -192,11 +192,11 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
         dateRange: deleteMode === 'date_range' ? { start: deleteStartDate, end: deleteEndDate } : undefined
       });
 
-      showToast(`Berhasil menghapus permanen ${deletedCount} record Schedule History. Aksi dicatat di Activity Log.`, 'success');
+      showToast(`Permanently deleted ${deletedCount} Schedule History records. Action recorded in Activity Log.`, 'success');
       setIsDeleteModalOpen(false);
       setConfirmText('');
     } catch (err: any) {
-      showToast(err.message || 'Gagal menghapus histori.', 'error');
+      showToast(err.message || 'Failed to delete history.', 'error');
     }
   };
 
@@ -246,7 +246,7 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
             </h1>
           </div>
           <p className="text-xs text-[#647084] dark:text-gray-400 mt-1">
-            Semua log perubahan jadwal (roster, bulk deploy, publish, swap) serta pengajuan request shift dan cuti/izin.
+            All schedule change logs (roster, bulk deploy, publish, swap) as well as shift and leave requests.
           </p>
           {headerTabs}
         </div>
@@ -261,7 +261,7 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
             className="px-3.5 py-2 rounded-xl bg-white dark:bg-white/5 hover:bg-slate-50 dark:hover:bg-white/10 text-slate-700 dark:text-gray-200 border border-slate-300 dark:border-white/15 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
           >
             <Trash2 className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" />
-            <span>Hapus Permanen Histori</span>
+            <span>Delete History Permanently</span>
           </button>
         )}
       </div>
@@ -275,10 +275,10 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
             onChange={(e) => setCategoryFilter(e.target.value as any)}
             className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-black/20"
           >
-            <option value="all">Semua Kategori</option>
-            <option value="schedule">Jadwal / Roster</option>
-            <option value="request">Request Shift</option>
-            <option value="leave">Cuti & Izin</option>
+            <option value="all">All Categories</option>
+            <option value="schedule">Schedule / Roster</option>
+            <option value="request">Shift Request</option>
+            <option value="leave">Time Off &amp; Leaves</option>
           </select>
 
           {/* Action Filter */}
@@ -287,7 +287,7 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
             onChange={(e) => setActionFilter(e.target.value)}
             className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-black/20"
           >
-            <option value="All">Semua Aksi</option>
+            <option value="All">All Actions</option>
             <option value="CREATE">CREATE</option>
             <option value="UPDATE">UPDATE</option>
             <option value="PUBLISH">PUBLISH</option>
@@ -310,7 +310,7 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
             onChange={(e) => setEmployeeFilter(e.target.value)}
             className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-black/20"
           >
-            <option value="All">Semua Karyawan</option>
+            <option value="All">All Employees</option>
             {[...employees]
               .sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }))
               .map((e) => (
@@ -322,7 +322,7 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
             <Search className="w-3.5 h-3.5 text-slate-400 dark:text-gray-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Cari histori..."
+              placeholder="Search history..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-8 pr-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-white bg-white dark:bg-black/20 w-44 focus:outline-none"
@@ -331,13 +331,13 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
         </div>
 
         <div className="text-xs text-slate-500 dark:text-slate-400">
-          Menampilkan:{' '}
+          Showing:{' '}
           <strong>
             {filteredHistories.length === 0
               ? '0'
               : `${startIndex + 1}–${Math.min(startIndex + PAGE_SIZE, filteredHistories.length)}`}
           </strong>{' '}
-          dari <strong>{filteredHistories.length}</strong> catatan (100/hal &bull; maks {MAX_LOG_RETENTION})
+          of <strong>{filteredHistories.length}</strong> records (100/page &bull; max {MAX_LOG_RETENTION})
         </div>
       </div>
 
@@ -345,7 +345,7 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
       {filteredHistories.length === 0 ? (
         <div className="bg-white dark:bg-[#18181A] p-12 rounded-2xl border border-slate-200 dark:border-white/10 text-center text-slate-400 dark:text-gray-500">
           <FileSpreadsheet className="w-10 h-10 mx-auto mb-2 opacity-50" />
-          <p className="text-xs">Belum ada rekaman histori perubahan.</p>
+          <p className="text-xs">No change history records yet.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -355,10 +355,10 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
                 const log = entry.log;
                 const catLabel =
                   entry.category === 'leave'
-                    ? 'Cuti & Izin'
+                    ? 'Time Off & Leaves'
                     : entry.category === 'request'
-                    ? 'Request Shift'
-                    : 'Jadwal';
+                    ? 'Shift Request'
+                    : 'Schedule';
                 return (
                   <div
                     key={entry.id}
@@ -415,7 +415,7 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
 
                 {/* Inline Before -> After */}
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100/70 dark:bg-white/[0.04] px-2.5 py-1 rounded-lg">
-                  <span className="text-[10px] text-slate-400 font-semibold">Sebelum:</span>
+                  <span className="text-[10px] text-slate-400 font-semibold">Before:</span>
                   {h.beforeData ? (
                     <span className="inline-flex items-center gap-1">
                       {h.beforeData.shiftCode && (
@@ -439,12 +439,12 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
                       )}
                     </span>
                   ) : (
-                    <span className="text-[10px] text-slate-400 italic">Kosong</span>
+                    <span className="text-[10px] text-slate-400 italic">Empty</span>
                   )}
 
                   <ArrowRight className="w-3 h-3 text-slate-400 mx-0.5 shrink-0" />
 
-                  <span className="text-[10px] text-slate-400 font-semibold">Sesudah:</span>
+                  <span className="text-[10px] text-slate-400 font-semibold">After:</span>
                   {h.afterData ? (
                     <span className="inline-flex items-center gap-1">
                       {h.afterData.shiftCode && (
@@ -473,7 +473,7 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
                       )}
                     </span>
                   ) : (
-                    <span className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold italic">Dihapus</span>
+                    <span className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold italic">Deleted</span>
                   )}
                 </div>
               </div>
@@ -496,7 +496,7 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
           {totalPages > 1 && (
             <div className="bg-white dark:bg-[#18181A] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-slate-500 dark:text-gray-400 font-mono text-[11px]">
-                Halaman <strong className="text-slate-900 dark:text-white">{safePage}</strong> / {totalPages}
+                Page <strong className="text-slate-900 dark:text-white">{safePage}</strong> / {totalPages}
               </span>
               <div className="flex items-center gap-1.5">
                 <button
@@ -527,44 +527,44 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
       <Modal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
-        title="Penghapusan Permanen Schedule History (Admin Only)"
+        title="Permanent Schedule History Deletion (Admin Only)"
         size="md"
       >
         <div className="space-y-4">
           <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 rounded-xl text-xs text-rose-900 dark:text-rose-200 flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 flex-shrink-0 mt-0.5" />
             <div>
-              <strong>Ketentuan Audit PRD 11.3:</strong>
+              <strong>PRD 11.3 Audit Policy:</strong>
               <ul className="list-disc list-inside mt-1 space-y-0.5 text-rose-800 dark:text-rose-300">
-                <li>Hanya Admin yang berwenang melakukan tindakan ini.</li>
-                <li>Penghapusan ini <strong>TIDAK menghapus</strong> roster aktif, request, atau Activity Log.</li>
-                <li>Aksi penghapusan ini akan dicatat ke Activity Log secara permanen.</li>
+                <li>Only Admins are authorized to perform this action.</li>
+                <li>This deletion <strong>DOES NOT delete</strong> active rosters, requests, or the Activity Log.</li>
+                <li>This deletion action will be permanently recorded in the Activity Log.</li>
               </ul>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Cakupan Penghapusan</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Deletion Scope</label>
             <select
               value={deleteMode}
               onChange={(e) => setDeleteMode(e.target.value as any)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white font-semibold"
             >
-              <option value="all">Semua Catatan Histori ({scheduleHistories.length} record)</option>
-              <option value="date_range">Berdasarkan Rentang Tanggal Roster</option>
-              <option value="employee">Berdasarkan Karyawan Spesifik</option>
+              <option value="all">All History Records ({scheduleHistories.length} records)</option>
+              <option value="date_range">By Roster Date Range</option>
+              <option value="employee">By Specific Employee</option>
             </select>
           </div>
 
           {deleteMode === 'date_range' && (
             <div className="grid grid-cols-2 gap-3">
               <ModernDatePicker
-                label="Dari Tanggal"
+                label="Start Date"
                 value={deleteStartDate}
                 onChange={setDeleteStartDate}
               />
               <ModernDatePicker
-                label="Sampai Tanggal"
+                label="End Date"
                 value={deleteEndDate}
                 onChange={setDeleteEndDate}
               />
@@ -573,7 +573,7 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
 
           {deleteMode === 'employee' && (
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Pilih Karyawan</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Select Employee</label>
               <select
                 value={deleteTargetEmployeeId}
                 onChange={(e) => setDeleteTargetEmployeeId(e.target.value)}
@@ -589,19 +589,19 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
           )}
 
           <div className="p-3 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-xs flex items-center justify-between">
-            <span className="text-slate-600 dark:text-slate-400">Jumlah record yang akan dihapus:</span>
-            <span className="font-black text-rose-700 dark:text-rose-400 font-mono text-sm">{countToDelete} Record</span>
+            <span className="text-slate-600 dark:text-slate-400">Records to be deleted:</span>
+            <span className="font-black text-rose-700 dark:text-rose-400 font-mono text-sm">{countToDelete} Records</span>
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Ketik <span className="text-rose-600 dark:text-rose-400 font-mono">HAPUS PERMANEN</span> untuk konfirmasi:
+              Type <span className="text-rose-600 dark:text-rose-400 font-mono">DELETE PERMANENTLY</span> to confirm:
             </label>
             <input
               type="text"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
-              placeholder="HAPUS PERMANEN"
+              placeholder="DELETE PERMANENTLY"
               className="w-full px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-white dark:bg-black/20 text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:border-rose-600"
             />
           </div>
@@ -611,17 +611,15 @@ export const ScheduleHistory: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
               type="button"
               onClick={() => setIsDeleteModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="button"
-              disabled={confirmText !== 'HAPUS PERMANEN' || countToDelete === 0}
+              disabled={confirmText !== 'DELETE PERMANENTLY' || countToDelete === 0}
               onClick={handleConfirmPermanentDelete}
               className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Konfirmasi Hapus Permanen</span>
+              <span>Confirm Permanent Delete</span>
             </button>
           </div>
         </div>

@@ -233,7 +233,7 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
       const emp = findEmp(a);
       const shift = shiftByCode.get((a.shiftCode || '').toUpperCase());
       const jdCode = a.jobdeskCode || emp?.defaultJobdesk || 'OPS';
-      const fullName = a.employeeName || emp?.name || 'Staff CTSO';
+      const fullName = a.employeeName || emp?.name || 'CTSO Employee';
       const nickname = emp?.nickname?.trim() || undefined;
       const isOff = isOffOrAbsenceShift(a.shiftCode, shift);
       const shiftColor = shift?.color || (isOff ? getOffShiftFallbackColor(a.shiftCode) : '#FFD416');
@@ -374,29 +374,23 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
             </div>
           </div>
 
-          {/* Live Hari, Tanggal & Jam WITA + Global Dark/Light Mode Toggle */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <div className="flex items-center gap-1.5 sm:gap-2.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-[#F4F4F4] dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-[11px] sm:text-[13px] font-semibold text-[#202020] dark:text-neutral-200">
-              <Calendar className="hidden sm:block w-4 h-4 text-[#BF9C00] shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">{wita.dateLabel}</span>
-              <span className="hidden sm:inline text-slate-300 dark:text-neutral-600">•</span>
-              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#BF9C00] shrink-0" aria-hidden="true" />
-              <span className="font-mono font-bold tabular-nums">{wita.timeLabel}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}
-              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="p-2 sm:p-2.5 rounded-lg sm:rounded-xl bg-[#F4F4F4] dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-200 hover:text-[#111111] dark:hover:text-white hover:border-[#FFD416] transition-colors cursor-pointer"
-            >
-              {theme === 'dark' ? (
-                <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FFD416]" aria-hidden="true" />
-              ) : (
-                <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
-              )}
-            </button>
+          <div className="shrink-0">
+            {isAuthenticated ? (
+              <Link
+                to="/dashboard"
+                className="min-w-[116px] inline-flex items-center justify-center px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-[#202020] bg-[#FFD416] hover:bg-[#E5BD00] border-0 outline-none shadow-gx transition-colors"
+              >
+                <span>Dashboard</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsAuthModalOpen(true)}
+                className="min-w-[116px] inline-flex items-center justify-center px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-[#202020] bg-[#FFD416] hover:bg-[#E5BD00] border-0 outline-none shadow-gx transition-colors cursor-pointer"
+              >
+                <span>Login</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -406,35 +400,14 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
         <section className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4">
           <div className="space-y-1.5 sm:space-y-2 max-w-3xl">
             <h1 className="text-[22px] sm:text-[34px] lg:text-[40px] font-black tracking-tight text-[#202020] dark:text-white leading-snug sm:leading-tight">
-              Operasional Tim &amp;{' '}
+              Real-Time CTSO Team Operations &amp;{' '}
               <span className="underline decoration-[#FFD416] decoration-[3px] sm:decoration-4 underline-offset-4">
-                Jadwal Shift CTSO Real-Time
+                Shift Schedule
               </span>
             </h1>
             <p className="text-xs sm:text-[15px] text-[#647084] dark:text-neutral-400 leading-relaxed">
-              Visualisasi operasional Badung dan Denpasar yang tersinkron otomatis dengan jadwal shift CTSO sesuai jam WITA saat ini.
+              Live operational visualization for Badung and Denpasar, automatically synced with the CTSO shift schedule in current WITA time.
             </p>
-          </div>
-
-          <div className="shrink-0 w-full sm:w-auto md:self-end">
-            {isAuthenticated ? (
-              <Link
-                to="/dashboard"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-extrabold text-[#202020] bg-[#FFD416] hover:bg-[#E5BD00] border border-[#E5BD00] shadow-gx transition-colors"
-              >
-                <span>Dashboard</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsAuthModalOpen(true)}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-extrabold text-[#202020] bg-[#FFD416] hover:bg-[#E5BD00] border border-[#E5BD00] shadow-gx transition-colors cursor-pointer"
-              >
-                <span>Masuk</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            )}
           </div>
         </section>
 

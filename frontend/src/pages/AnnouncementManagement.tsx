@@ -59,7 +59,7 @@ export const AnnouncementManagement: React.FC = () => {
         targetType: formTargetType,
         status: formStatus
       });
-      showToast('Pengumuman berhasil diperbarui.', 'success');
+      showToast('Announcement updated.', 'success');
     } else {
       addAnnouncement({
         title: formTitle,
@@ -70,7 +70,7 @@ export const AnnouncementManagement: React.FC = () => {
         status: formStatus
       });
       showToast(
-        formStatus === 'Published' ? 'Pengumuman operasional berhasil dipublish.' : 'Pengumuman disimpan sebagai unpublished.',
+        formStatus === 'Published' ? 'Operational announcement published.' : 'Announcement saved as unpublished.',
         'success'
       );
     }
@@ -81,15 +81,15 @@ export const AnnouncementManagement: React.FC = () => {
     const nextStatus = ann.status === 'Published' ? 'Draft' : 'Published';
     updateAnnouncement(ann.id, { status: nextStatus });
     showToast(
-      nextStatus === 'Published' ? 'Pengumuman berhasil di-publish.' : 'Pengumuman di-unpublish.',
+      nextStatus === 'Published' ? 'Announcement published.' : 'Announcement unpublished.',
       'success'
     );
   };
 
   const handleDelete = (ann: AnnouncementItem) => {
-    if (!window.confirm(`Hapus pengumuman "${ann.title}" secara permanen?`)) return;
+    if (!window.confirm(`Delete announcement "${ann.title}" permanently?`)) return;
     deleteAnnouncement(ann.id);
-    showToast('Pengumuman berhasil dihapus.', 'info');
+    showToast('Announcement deleted.', 'info');
   };
 
   return (
@@ -125,7 +125,7 @@ export const AnnouncementManagement: React.FC = () => {
         {announcements.length === 0 ? (
           <div className="p-10 text-center rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#18181A] text-slate-500 dark:text-slate-400">
             <Megaphone className="w-8 h-8 mx-auto mb-2 opacity-30" />
-            <p className="text-xs font-semibold">Belum ada pengumuman operasional.</p>
+            <p className="text-xs font-semibold">No operational announcements yet.</p>
           </div>
         ) : (
           announcements.map((ann) => {
@@ -145,9 +145,9 @@ export const AnnouncementManagement: React.FC = () => {
                     <div>
                       <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{ann.title}</h3>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
-                        <span>Oleh: <strong className="text-slate-700 dark:text-slate-300">{ann.authorName}</strong></span>
+                        <span>By: <strong className="text-slate-700 dark:text-slate-300">{ann.authorName}</strong></span>
                         <span>&bull;</span>
-                        <span>Tanggal: {ann.publishDate || (ann.createdAt ? String(ann.createdAt).slice(0, 10) : '-')}</span>
+                        <span>Date: {ann.publishDate || (ann.createdAt ? String(ann.createdAt).slice(0, 10) : '-')}</span>
                       </div>
                     </div>
                   </div>
@@ -171,8 +171,8 @@ export const AnnouncementManagement: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleTogglePublish(ann)}
-                          aria-label={isPublished ? 'Unpublish pengumuman' : 'Publish pengumuman'}
-                          title={isPublished ? 'Unpublish pengumuman' : 'Publish pengumuman'}
+                          aria-label={isPublished ? 'Unpublish announcement' : 'Publish announcement'}
+                          title={isPublished ? 'Unpublish announcement' : 'Publish announcement'}
                           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                             isPublished
                               ? 'text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-500/15'
@@ -189,8 +189,8 @@ export const AnnouncementManagement: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(ann)}
-                          aria-label="Edit pengumuman"
-                          title="Edit pengumuman"
+                          aria-label="Edit announcement"
+                          title="Edit announcement"
                           className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
@@ -199,8 +199,8 @@ export const AnnouncementManagement: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleDelete(ann)}
-                          aria-label="Hapus pengumuman"
-                          title="Hapus pengumuman"
+                          aria-label="Delete announcement"
+                          title="Delete announcement"
                           className="p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15 rounded-lg transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -223,29 +223,29 @@ export const AnnouncementManagement: React.FC = () => {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingId ? 'Edit Pengumuman' : 'Buat Pengumuman Baru'}
+        title={editingId ? 'Edit Announcement' : 'Create New Announcement'}
         size="md"
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Judul Pengumuman</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Announcement Title</label>
             <input
               type="text"
               value={formTitle}
               onChange={(e) => setFormTitle(e.target.value)}
-              placeholder="cth: Pemeliharaan Link FO Sunset Road Badung"
+              placeholder="e.g. FO Link Maintenance Sunset Road Badung"
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-xs font-bold text-slate-900 dark:text-white"
               required
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Isi Pesan / Instruksi Operasional</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Message / Operational Instructions</label>
             <textarea
               rows={4}
               value={formContent}
               onChange={(e) => setFormContent(e.target.value)}
-              placeholder="Tuliskan detail teknis, waktu pengerjaan, dan dampaknya pada shift..."
+              placeholder="Write technical details, maintenance window, and impact on shifts..."
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-xs text-slate-900 dark:text-white"
               required
             />
@@ -253,21 +253,21 @@ export const AnnouncementManagement: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-3">
             <ModernDatePicker
-              label="Tanggal Publikasi"
+              label="Publish Date"
               value={formPublishDate}
               onChange={setFormPublishDate}
               required
             />
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Status Publikasi</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Publication Status</label>
               <select
                 value={formStatus}
                 onChange={(e) => setFormStatus(e.target.value as 'Published' | 'Draft')}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white font-semibold"
               >
-                <option value="Published">Published (Disiarkan Sekarang)</option>
-                <option value="Draft">Unpublished (Simpan sebagai Draft)</option>
+                <option value="Published">Published (Broadcast Now)</option>
+                <option value="Draft">Unpublished (Save as Draft)</option>
               </select>
             </div>
           </div>
@@ -277,14 +277,12 @@ export const AnnouncementManagement: React.FC = () => {
               type="button"
               onClick={() => setIsModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="submit"
               className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-bold shadow-sm"
             >
-              Simpan & Siarkan
+              Save &amp; Publish
             </button>
           </div>
         </form>

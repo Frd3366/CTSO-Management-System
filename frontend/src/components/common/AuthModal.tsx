@@ -25,13 +25,13 @@ interface AuthModalProps {
 }
 
 const RELIGION_OPTIONS = [
-  'Islam',
-  'Kristen Protestan',
-  'Katolik',
-  'Hindu',
-  'Buddha',
-  'Konghucu',
-  'Lainnya',
+  { value: 'Islam', label: 'Islam' },
+  { value: 'Kristen Protestan', label: 'Protestant' },
+  { value: 'Katolik', label: 'Catholic' },
+  { value: 'Hindu', label: 'Hindu' },
+  { value: 'Buddha', label: 'Buddhist' },
+  { value: 'Konghucu', label: 'Confucian' },
+  { value: 'Lainnya', label: 'Other' },
 ];
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialError }) => {
@@ -91,7 +91,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
     setLoginError(null);
 
     if (!username.trim() || !password) {
-      setLoginError('Silakan masukkan email/username dan kata sandi.');
+      setLoginError('Please enter your email/username and password.');
       return;
     }
 
@@ -102,10 +102,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
         onClose();
         navigate('/dashboard', { replace: true });
       } else {
-        setLoginError(result.error || 'Username / Email atau Kata Sandi salah. Silakan periksa kembali.');
+        setLoginError(result.error || 'Incorrect username/email or password. Please check and try again.');
       }
     } catch {
-      setLoginError('Terjadi kesalahan saat memproses login.');
+      setLoginError('An error occurred while signing in.');
     } finally {
       setIsLoading(false);
     }
@@ -123,17 +123,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
       !regEmail.trim() ||
       !regPassword
     ) {
-      setRegisterError('Mohon lengkapi seluruh kolom pendaftaran.');
+      setRegisterError('Please fill in all registration fields.');
       return;
     }
 
     if (regPassword !== regConfirmPassword) {
-      setRegisterError('Konfirmasi kata sandi tidak cocok.');
+      setRegisterError('Password confirmation does not match.');
       return;
     }
 
     if (regPassword.length < 8) {
-      setRegisterError('Kata sandi minimal 8 karakter.');
+      setRegisterError('Password must be at least 8 characters.');
       return;
     }
 
@@ -157,14 +157,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
         setRegConfirmPassword('');
         setLoginError(null);
         setRegisterSuccess(
-          'Pendaftaran berhasil! Akun Anda (Level: Training, Role: Employee) sedang menunggu persetujuan (ACC) dari Admin sebelum dapat login.'
+          'Registration successful! Your account (Level: Training, Role: Employee) is awaiting Admin approval before you can log in.'
         );
         setActiveTab('login');
       } else {
-        setRegisterError(result.error || 'Pendaftaran gagal.');
+        setRegisterError(result.error || 'Registration failed.');
       }
     } catch {
-      setRegisterError('Terjadi kesalahan saat mendaftarkan akun.');
+      setRegisterError('An error occurred while creating your account.');
     } finally {
       setIsRegistering(false);
     }
@@ -178,70 +178,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={activeTab === 'login' ? 'Masuk ke CTSO Management System' : 'Daftar Akun Baru'}
+      title=""
       maxWidth={activeTab === 'register' ? 'max-w-md' : 'max-w-sm'}
     >
       <div className="space-y-4">
-        {/* Tab Switcher */}
-        <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-white/[0.05] rounded-xl text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('login');
-              setLoginError(null);
-            }}
-            className={`py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'login'
-                ? 'bg-white dark:bg-[#242428] text-slate-900 dark:text-white shadow-2xs font-bold'
-                : 'text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Masuk</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('register');
-              setRegisterError(null);
-            }}
-            className={`py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'register'
-                ? 'bg-white dark:bg-[#242428] text-slate-900 dark:text-white shadow-2xs font-bold'
-                : 'text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Daftar Akun</span>
-          </button>
+        {/* Centered Header matching reference layout */}
+        <div className="text-center space-y-1 pb-1">
+          <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+            {activeTab === 'login' ? 'Login' : 'Create an Account'}
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-neutral-400">
+            {activeTab === 'login'
+              ? 'Enter your credentials to access your account'
+              : 'Fill in your details to register for CTSO Management System'}
+          </p>
         </div>
 
         {activeTab === 'login' ? (
           <form onSubmit={handleLoginSubmit} className="space-y-4">
-            {ssoConfig?.enabled && (
-              <div className="space-y-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const sep = ssoConfig.authorizeUrl.includes('?') ? '&' : '?';
-                    window.location.href = `${ssoConfig.authorizeUrl}${sep}next=${encodeURIComponent('/cms/dashboard')}`;
-                  }}
-                  className="w-full py-2.5 px-3 rounded-xl bg-[#111111] hover:bg-[#1F1F1D] dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-[#111111] text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-sm border border-[#111111] dark:border-white/20 cursor-pointer"
-                >
-                  <ShieldCheck className="w-4 h-4 text-[#F9C900] dark:text-[#BF9C00]" aria-hidden="true" />
-                  <span>Login with CTSO WorkSpace</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#F9C900] dark:text-[#BF9C00]" aria-hidden="true" />
-                </button>
-                <div className="relative flex items-center">
-                  <div className="flex-grow border-t border-slate-200 dark:border-white/10" />
-                  <span className="shrink mx-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-neutral-500">
-                    atau akun lokal
-                  </span>
-                  <div className="flex-grow border-t border-slate-200 dark:border-white/10" />
-                </div>
-              </div>
-            )}
-
             {registerSuccess && (
               <div
                 role="status"
@@ -251,7 +205,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                 <div className="flex-1 font-semibold leading-relaxed">{registerSuccess}</div>
                 <button
                   type="button"
-                  aria-label="Tutup pesan info"
+                  aria-label="Close info message"
                   onClick={() => setRegisterSuccess(null)}
                   className="p-0.5 text-amber-600 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-200 rounded-md"
                 >
@@ -269,7 +223,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                 <div className="flex-1 font-semibold leading-relaxed">{loginError}</div>
                 <button
                   type="button"
-                  aria-label="Tutup pesan error"
+                  aria-label="Close error message"
                   onClick={() => setLoginError(null)}
                   className="p-0.5 text-rose-500 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-200 rounded-md"
                 >
@@ -280,7 +234,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
 
             <div>
               <label htmlFor="login-username" className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
-                Email atau Employee ID
+                Email or Employee ID
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -292,7 +246,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                     setUsername(e.target.value);
                     if (loginError) setLoginError(null);
                   }}
-                  placeholder="Masukkan email atau Employee ID Anda"
+                  placeholder="Enter your email or Employee ID"
                   className={`w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-neutral-500 focus:outline-none focus:bg-white dark:focus:bg-[#1E1E22] ${
                     loginError
                       ? 'border-rose-400 focus:border-rose-500'
@@ -305,7 +259,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
 
             <div>
               <label htmlFor="login-password" className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
-                Kata Sandi
+                Password
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -327,10 +281,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                 />
                 <button
                   type="button"
-                  aria-label={showPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-neutral-200 p-1 rounded-md"
-                  title={showPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                  title={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 </button>
@@ -343,23 +297,47 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
               className="w-full py-2.5 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors shadow-2xs border border-[#E5B800] disabled:opacity-50 cursor-pointer"
             >
               {isLoading ? (
-                <span>Memproses...</span>
+                <span>Signing in...</span>
               ) : (
-                <>
-                  <span>Masuk</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </>
+                <span>Login</span>
               )}
             </button>
 
+            {ssoConfig?.enabled && (
+              <div className="space-y-3 pt-0.5">
+                <div className="relative flex items-center">
+                  <div className="flex-grow border-t border-slate-200 dark:border-white/10" />
+                  <span className="shrink mx-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-neutral-500">
+                    or
+                  </span>
+                  <div className="flex-grow border-t border-slate-200 dark:border-white/10" />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const sep = ssoConfig.authorizeUrl.includes('?') ? '&' : '?';
+                    window.location.href = `${ssoConfig.authorizeUrl}${sep}next=${encodeURIComponent('/cms/dashboard')}`;
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#111111] hover:bg-[#1F1F1D] dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-[#111111] text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-sm border border-[#111111] dark:border-white/20 cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4 text-[#F9C900] dark:text-[#BF9C00]" aria-hidden="true" />
+                  <span>Login with CTSO WorkSpace</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#F9C900] dark:text-[#BF9C00]" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
             <div className="text-center text-[11px] text-slate-500 dark:text-neutral-400 pt-1">
-              Belum punya akun?{' '}
+              Not a member?{' '}
               <button
                 type="button"
-                onClick={() => setActiveTab('register')}
-                className="text-blue-600 dark:text-blue-400 font-bold hover:underline cursor-pointer"
+                onClick={() => {
+                  setActiveTab('register');
+                  setRegisterError(null);
+                }}
+                className="text-[#C59B00] dark:text-[#F9C900] font-bold hover:underline cursor-pointer"
               >
-                Daftar sekarang
+                Create an account
               </button>
             </div>
           </form>
@@ -374,7 +352,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                 <div className="flex-1 font-semibold leading-relaxed">{registerError}</div>
                 <button
                   type="button"
-                  aria-label="Tutup pesan error"
+                  aria-label="Close error message"
                   onClick={() => setRegisterError(null)}
                   className="p-0.5 text-rose-500 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-200 rounded-md"
                 >
@@ -386,7 +364,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="reg-emp-no" className={labelBase}>
-                  ID Employee
+                  Employee ID
                 </label>
                 <input
                   id="reg-emp-no"
@@ -396,15 +374,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                     setRegEmployeeNo(e.target.value);
                     if (registerError) setRegisterError(null);
                   }}
-                  placeholder="cth: 11907154"
+                  placeholder="e.g. 11907154"
                   className={`${inputBase} px-3 font-mono`}
                   required
                 />
               </div>
               <div>
-                <label htmlFor="reg-nickname" className={labelBase}>
-                  Nama Panggilan
-                </label>
+                <label htmlFor="reg-nickname" className={labelBase}>Nickname</label>
                 <input
                   id="reg-nickname"
                   type="text"
@@ -413,7 +389,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                     setRegNickname(e.target.value);
                     if (registerError) setRegisterError(null);
                   }}
-                  placeholder="cth: Putu"
+                  placeholder="e.g. Putu"
                   className={`${inputBase} px-3`}
                   required
                 />
@@ -421,9 +397,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
             </div>
 
             <div>
-              <label htmlFor="reg-name" className={labelBase}>
-                Nama Lengkap
-              </label>
+              <label htmlFor="reg-name" className={labelBase}>Full Name</label>
               <div className="relative">
                 <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
@@ -434,7 +408,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                     setRegName(e.target.value);
                     if (registerError) setRegisterError(null);
                   }}
-                  placeholder="Nama Lengkap"
+                  placeholder="Enter your full name"
                   className={`${inputBase} pl-9 pr-3`}
                   required
                 />
@@ -453,14 +427,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                   className={`${inputBase} px-3`}
                   required
                 >
-                  <option value="male">Laki-laki</option>
-                  <option value="female">Perempuan</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
                 </select>
               </div>
               <div>
-                <label htmlFor="reg-religion" className={labelBase}>
-                  Agama
-                </label>
+                <label htmlFor="reg-religion" className={labelBase}>Religion</label>
                 <select
                   id="reg-religion"
                   value={regReligion}
@@ -471,10 +443,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                   className={`${inputBase} px-3`}
                   required
                 >
-                  <option value="">-- Pilih Agama --</option>
+                  <option value="">-- Select Religion --</option>
                   {RELIGION_OPTIONS.map((rel) => (
-                    <option key={rel} value={rel}>
-                      {rel}
+                    <option key={rel.value} value={rel.value}>
+                      {rel.label}
                     </option>
                   ))}
                 </select>
@@ -495,7 +467,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                     setRegEmail(e.target.value);
                     if (registerError) setRegisterError(null);
                   }}
-                  placeholder="email@perusahaan.com"
+                  placeholder="name@company.com"
                   className={`${inputBase} pl-9 pr-3`}
                   required
                 />
@@ -504,7 +476,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
 
             <div>
               <label htmlFor="reg-password" className={labelBase}>
-                Kata Sandi
+                Password
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -516,17 +488,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                     setRegPassword(e.target.value);
                     if (registerError) setRegisterError(null);
                   }}
-                  placeholder="Minimal 8 karakter"
+                  placeholder="Minimum 8 characters"
                   minLength={8}
                   className={`${inputBase} pl-9 pr-10`}
                   required
                 />
                 <button
                   type="button"
-                  aria-label={showRegPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                  aria-label={showRegPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowRegPassword(!showRegPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-neutral-200 p-1 rounded-md"
-                  title={showRegPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                  title={showRegPassword ? 'Hide password' : 'Show password'}
                 >
                   {showRegPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 </button>
@@ -535,7 +507,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
 
             <div>
               <label htmlFor="reg-confirm-password" className={labelBase}>
-                Konfirmasi Kata Sandi
+                Confirm Password
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -547,16 +519,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
                     setRegConfirmPassword(e.target.value);
                     if (registerError) setRegisterError(null);
                   }}
-                  placeholder="Ulangi kata sandi"
+                  placeholder="Re-enter password"
                   className={`${inputBase} pl-9 pr-10`}
                   required
                 />
                 <button
                   type="button"
-                  aria-label={showRegConfirmPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                  aria-label={showRegConfirmPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-neutral-200 p-1 rounded-md"
-                  title={showRegConfirmPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                  title={showRegConfirmPassword ? 'Hide password' : 'Show password'}
                 >
                   {showRegConfirmPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 </button>
@@ -568,20 +540,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialEr
               disabled={isRegistering}
               className="w-full mt-2 py-2.5 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors shadow-2xs border border-[#E5B800] disabled:opacity-50 cursor-pointer"
             >
-              {isRegistering ? <span>Mendaftarkan...</span> : <span>Daftar Akun</span>}
+              {isRegistering ? <span>Creating account...</span> : <span>Create Account</span>}
             </button>
 
             <div className="text-center text-[11px] text-slate-500 dark:text-neutral-400 pt-1">
-              Sudah punya akun?{' '}
+              Already have an account?{' '}
               <button
                 type="button"
                 onClick={() => {
                   setActiveTab('login');
                   setRegisterError(null);
                 }}
-                className="text-blue-600 dark:text-blue-400 font-bold hover:underline cursor-pointer"
+                className="text-[#C59B00] dark:text-[#F9C900] font-bold hover:underline cursor-pointer"
               >
-                Masuk di sini
+                Login
               </button>
             </div>
           </form>

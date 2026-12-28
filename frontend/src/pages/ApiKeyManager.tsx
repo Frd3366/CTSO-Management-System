@@ -45,10 +45,10 @@ const SCOPE_OPTIONS: { id: string; label: string; endpoint: string }[] = [
 ];
 
 const EXPIRY_OPTIONS = [
-  { value: '', label: 'Tanpa batas waktu' },
-  { value: '30', label: '30 Hari' },
-  { value: '90', label: '90 Hari' },
-  { value: '365', label: '1 Tahun (365 Hari)' },
+  { value: '', label: 'No expiration' },
+  { value: '30', label: '30 Days' },
+  { value: '90', label: '90 Days' },
+  { value: '365', label: '1 Year (365 Days)' },
 ];
 
 function parseApiTimestamp(raw?: string | null): Date | null {
@@ -151,10 +151,10 @@ export const ApiKeyManager: React.FC = () => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(tag);
-      showToast('Berhasil disalin ke clipboard.', 'success');
+      showToast('Copied to clipboard.', 'success');
       window.setTimeout(() => setCopiedId((prev) => (prev === tag ? null : prev)), 2000);
     } catch {
-      showToast('Gagal menyalin otomatis. Silakan salin manual.', 'warning');
+      showToast('Failed to copy automatically. Please copy manually.', 'warning');
     }
   };
 
@@ -178,12 +178,12 @@ export const ApiKeyManager: React.FC = () => {
     if (!isAdmin) return;
     const cleanName = formName.trim();
     if (!cleanName) {
-      showToast('Nama integrasi / API Key wajib diisi.', 'error');
+      showToast('Integration / API Key name is required.', 'error');
       return;
     }
     const scopes = formAllScopes ? ['all'] : formScopes;
     if (scopes.length === 0) {
-      showToast('Pilih minimal satu scope modul.', 'error');
+      showToast('Select at least one module scope.', 'error');
       return;
     }
 
@@ -215,7 +215,7 @@ export const ApiKeyManager: React.FC = () => {
         saveLocalKeys(next);
         setRevealedKey({ name: cleanName, rawKey });
         setIsCreateOpen(false);
-        showToast(`API Key "${cleanName}" berhasil dibuat (mode lokal).`, 'success');
+        showToast(`API Key "${cleanName}" created (local mode).`, 'success');
         return;
       }
 
@@ -236,12 +236,12 @@ export const ApiKeyManager: React.FC = () => {
         setKeys((prev) => [body.apiKey!, ...prev]);
         setRevealedKey({ name: body.apiKey.name, rawKey: body.rawKey });
         setIsCreateOpen(false);
-        showToast(`API Key "${body.apiKey.name}" berhasil dibuat.`, 'success');
+        showToast(`API Key "${body.apiKey.name}" created.`, 'success');
       } else {
-        showToast(res.error || body?.detail || 'Gagal membuat API Key.', 'error');
+        showToast(res.error || body?.detail || 'Failed to create API Key.', 'error');
       }
     } catch {
-      showToast('Terjadi kesalahan saat membuat API Key.', 'error');
+      showToast('An error occurred while creating the API Key.', 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -255,7 +255,7 @@ export const ApiKeyManager: React.FC = () => {
       setKeys(next);
       saveLocalKeys(next);
       showToast(
-        `API Key "${item.name}" ${nextActive ? 'diaktifkan' : 'dinonaktifkan'}.`,
+        `API Key "${item.name}" ${nextActive ? 'enabled' : 'disabled'}.`,
         'info'
       );
       return;
@@ -270,14 +270,14 @@ export const ApiKeyManager: React.FC = () => {
       if (res.success && updated) {
         setKeys((prev) => prev.map((k) => (k.id === item.id ? updated : k)));
         showToast(
-          `API Key "${item.name}" ${nextActive ? 'diaktifkan' : 'dinonaktifkan'}.`,
+          `API Key "${item.name}" ${nextActive ? 'enabled' : 'disabled'}.`,
           'info'
         );
       } else {
-        showToast(res.error || 'Gagal memperbarui status API Key.', 'error');
+        showToast(res.error || 'Failed to update API Key status.', 'error');
       }
     } catch {
-      showToast('Gagal memperbarui status API Key.', 'error');
+      showToast('Failed to update API Key status.', 'error');
     }
   };
 
@@ -290,21 +290,21 @@ export const ApiKeyManager: React.FC = () => {
       const next = keys.filter((k) => k.id !== target.id);
       setKeys(next);
       saveLocalKeys(next);
-      showToast(`API Key "${target.name}" berhasil dihapus.`, 'success');
+      showToast(`API Key "${target.name}" deleted.`, 'success');
       return;
     }
 
     try {
       await apiClient.delete(`/api-keys/${target.id}`);
       setKeys((prev) => prev.filter((k) => k.id !== target.id));
-      showToast(`API Key "${target.name}" berhasil dicabut & dihapus.`, 'success');
+      showToast(`API Key "${target.name}" revoked & deleted.`, 'success');
     } catch {
-      showToast('Gagal menghapus API Key.', 'error');
+      showToast('Failed to delete API Key.', 'error');
     }
   };
 
   const sampleCurlRead = `curl -H "X-API-Key: ${revealedKey?.rawKey || 'ctso_live_YOUR_API_KEY'}" \\\n  "${baseApiUrl}/schedules"`;
-  const sampleCurlWrite = `curl -X POST "${baseApiUrl}/announcements" \\\n  -H "X-API-Key: ${revealedKey?.rawKey || 'ctso_live_YOUR_API_KEY'}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"title":"Maintenance","content":"Jadwal pemeliharaan pukul 23:00 WITA","status":"Published"}'`;
+  const sampleCurlWrite = `curl -X POST "${baseApiUrl}/announcements" \\\n  -H "X-API-Key: ${revealedKey?.rawKey || 'ctso_live_YOUR_API_KEY'}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"title":"Maintenance","content":"Scheduled maintenance at 23:00 WITA","status":"Published"}'`;
 
   return (
     <div className="space-y-5">
@@ -322,7 +322,7 @@ export const ApiKeyManager: React.FC = () => {
             )}
           </div>
           <p className="text-xs text-[#647084] dark:text-gray-400 mt-1">
-            Kelola API Key eksternal (Read-Only maupun Read &amp; Write) untuk integrasi bot, dashboard, atau sistem lain.
+            Manage external API Keys (Read-Only or Read &amp; Write) for bots, dashboards, or third-party integrations.
           </p>
         </div>
 
@@ -331,8 +331,8 @@ export const ApiKeyManager: React.FC = () => {
             type="button"
             onClick={fetchKeys}
             className="p-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-slate-50 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 transition-colors cursor-pointer"
-            title="Refresh daftar API Key"
-            aria-label="Refresh daftar API Key"
+            title="Refresh API Key list"
+            aria-label="Refresh API Key list"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>
@@ -356,19 +356,17 @@ export const ApiKeyManager: React.FC = () => {
             <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
               <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
               <span className="text-xs font-extrabold">
-                API Key &ldquo;{revealedKey.name}&rdquo; Berhasil Dibuat — Simpan Sekarang!
+                API Key &ldquo;{revealedKey.name}&rdquo; Created — Save It Now!
               </span>
             </div>
             <button
               type="button"
               onClick={() => setRevealedKey(null)}
               className="text-[11px] font-bold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer"
-            >
-              Tutup
-            </button>
+            >Close</button>
           </div>
           <p className="text-[11px] text-amber-800 dark:text-amber-300">
-            Demi keamanan, kunci asli hanya ditampilkan <strong>satu kali</strong> dan disimpan dalam bentuk hash SHA-256 di server.
+            For security, the raw key is shown <strong>only once</strong> and stored as a SHA-256 hash on the server.
           </p>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <code className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#141416] border border-amber-300/80 dark:border-amber-700/50 text-xs font-mono font-bold text-slate-900 dark:text-white break-all select-all">
@@ -380,7 +378,7 @@ export const ApiKeyManager: React.FC = () => {
               className="px-3.5 py-2 rounded-xl bg-[#111111] hover:bg-[#242426] dark:bg-[#F9C900] dark:hover:bg-[#E5B800] text-white dark:text-[#111111] text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors"
             >
               {copiedId === 'rawKey' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedId === 'rawKey' ? 'Tersalin' : 'Salin Key'}</span>
+              <span>{copiedId === 'rawKey' ? 'Copied' : 'Copy Key'}</span>
             </button>
           </div>
         </div>
@@ -392,14 +390,14 @@ export const ApiKeyManager: React.FC = () => {
           <table className="w-full text-left border-collapse text-xs">
             <thead className="bg-slate-50 dark:bg-white/[0.04] border-b border-slate-200 dark:border-white/10 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
               <tr>
-                <th className="py-3 px-4">Nama Integrasi</th>
-                <th className="py-3 px-4">Prefix Key</th>
-                <th className="py-3 px-4">Akses</th>
-                <th className="py-3 px-4">Scope Modul</th>
+                <th className="py-3 px-4">Integration Name</th>
+                <th className="py-3 px-4">Key Prefix</th>
+                <th className="py-3 px-4">Access</th>
+                <th className="py-3 px-4">Module Scopes</th>
                 <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4">Terakhir Dipakai</th>
-                <th className="py-3 px-4">Kedaluwarsa</th>
-                {isAdmin && <th className="py-3 px-4 text-right">Aksi</th>}
+                <th className="py-3 px-4">Last Used</th>
+                <th className="py-3 px-4">Expires</th>
+                {isAdmin && <th className="py-3 px-4 text-right">Action</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
@@ -407,9 +405,9 @@ export const ApiKeyManager: React.FC = () => {
                 <tr>
                   <td colSpan={isAdmin ? 8 : 7} className="py-12 px-4 text-center text-slate-500 dark:text-gray-400">
                     <KeyRound className="w-8 h-8 mx-auto mb-2 opacity-25" aria-hidden="true" />
-                    <p className="font-semibold">Belum ada API Key yang dibuat.</p>
+                    <p className="font-semibold">No API Keys created yet.</p>
                     <p className="text-[11px] mt-0.5">
-                      Klik tombol <strong>Generate API Key</strong> di atas untuk membuat kunci akses integrasi.
+                      Click <strong>Generate API Key</strong> above to create an integration access key.
                     </p>
                   </td>
                 </tr>
@@ -422,7 +420,7 @@ export const ApiKeyManager: React.FC = () => {
                     <td className="py-3 px-4">
                       <div className="font-bold text-[#111111] dark:text-white">{k.name}</div>
                       <div className="text-[10px] text-slate-400 dark:text-neutral-500">
-                        Dibuat: {formatDateTimeShort(k.createdAt)} {k.createdBy ? `• ${k.createdBy}` : ''}
+                        Created: {formatDateTimeShort(k.createdAt)} {k.createdBy ? `• ${k.createdBy}` : ''}
                       </div>
                     </td>
                     <td className="py-3 px-4 font-mono text-[11px] text-slate-700 dark:text-neutral-300">
@@ -444,9 +442,7 @@ export const ApiKeyManager: React.FC = () => {
                     <td className="py-3 px-4">
                       <div className="flex flex-wrap gap-1 max-w-xs">
                         {k.scopes.includes('all') ? (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-neutral-200">
-                            Semua Modul
-                          </span>
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-neutral-200">All Modules</span>
                         ) : (
                           k.scopes.map((sc) => (
                             <span
@@ -469,16 +465,14 @@ export const ApiKeyManager: React.FC = () => {
                           Active
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-white/10 text-slate-500 dark:text-neutral-400">
-                          Nonaktif
-                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-white/10 text-slate-500 dark:text-neutral-400">Inactive</span>
                       )}
                     </td>
                     <td className="py-3 px-4 font-mono text-[11px] text-slate-500 dark:text-neutral-400">
                       {formatDateTimeShort(k.lastUsedAt)}
                     </td>
                     <td className="py-3 px-4 font-mono text-[11px] text-slate-500 dark:text-neutral-400">
-                      {k.expiresAt ? formatDateTimeShort(k.expiresAt) : 'Tanpa batas'}
+                      {k.expiresAt ? formatDateTimeShort(k.expiresAt) : 'No expiration'}
                     </td>
                     {isAdmin && (
                       <td className="py-3 px-4 text-right">
@@ -486,7 +480,7 @@ export const ApiKeyManager: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleToggleActive(k)}
-                            title={k.isActive ? 'Nonaktifkan API Key' : 'Aktifkan API Key'}
+                            title={k.isActive ? 'Disable API Key' : 'Enable API Key'}
                             className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                               k.isActive
                                 ? 'border-slate-200 dark:border-white/15 text-emerald-600 dark:text-emerald-400 hover:bg-slate-50 dark:hover:bg-white/10'
@@ -498,7 +492,7 @@ export const ApiKeyManager: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(k)}
-                            title="Hapus & Cabut API Key"
+                            title="Delete & Revoke API Key"
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-white/15 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -519,21 +513,21 @@ export const ApiKeyManager: React.FC = () => {
         <div className="flex items-center gap-2">
           <Terminal className="w-4 h-4 text-[#BF9C00] dark:text-[#F9C900]" aria-hidden="true" />
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#111111] dark:text-white">
-            Cara Penggunaan &amp; Endpoint Tersedia
+            Usage &amp; Available Endpoints
           </h2>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-neutral-300">
-              <span>Contoh Read (GET Jadwal)</span>
+              <span>Read Example (GET Schedules)</span>
               <button
                 type="button"
                 onClick={() => copyToClipboard(sampleCurlRead, 'curlRead')}
                 className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 {copiedId === 'curlRead' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                <span>Salin</span>
+                <span>Copy</span>
               </button>
             </div>
             <pre className="p-3 rounded-xl bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto leading-relaxed">
@@ -543,14 +537,14 @@ export const ApiKeyManager: React.FC = () => {
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-neutral-300">
-              <span>Contoh Write (POST Pengumuman — butuh Read &amp; Write)</span>
+              <span>Write Example (POST Announcement — requires Read &amp; Write)</span>
               <button
                 type="button"
                 onClick={() => copyToClipboard(sampleCurlWrite, 'curlWrite')}
                 className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 {copiedId === 'curlWrite' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                <span>Salin</span>
+                <span>Copy</span>
               </button>
             </div>
             <pre className="p-3 rounded-xl bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto leading-relaxed">
@@ -576,20 +570,20 @@ export const ApiKeyManager: React.FC = () => {
       <Modal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
-        title="Generate API Key Baru"
+        title="Generate New API Key"
         maxWidth="max-w-md"
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
             <label htmlFor="apikey-name" className="block text-xs font-bold text-slate-700 dark:text-neutral-300 mb-1.5">
-              Nama Integrasi / Label
+              Integration Name / Label
             </label>
             <input
               id="apikey-name"
               type="text"
               value={formName}
               onChange={(e) => setFormName(e.target.value)}
-              placeholder="cth: Integrasi Bot Telegram / Dashboard Grafana"
+              placeholder="e.g. Telegram Bot Integration / Grafana Dashboard"
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#F9C900]"
               required
             />
@@ -597,7 +591,7 @@ export const ApiKeyManager: React.FC = () => {
 
           <div>
             <span className="block text-xs font-bold text-slate-700 dark:text-neutral-300 mb-1.5">
-              Tingkat Akses
+              Access Level
             </span>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -613,7 +607,7 @@ export const ApiKeyManager: React.FC = () => {
                   <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Read Only</span>
                 </div>
-                <p className="text-[10px] opacity-80 mt-0.5">Hanya mengambil data (GET)</p>
+                <p className="text-[10px] opacity-80 mt-0.5">Read-only access (GET)</p>
               </button>
 
               <button
@@ -637,7 +631,7 @@ export const ApiKeyManager: React.FC = () => {
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-xs font-bold text-slate-700 dark:text-neutral-300">
-                Scope Modul
+                Module Scopes
               </span>
               <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-neutral-300 cursor-pointer">
                 <input
@@ -646,7 +640,7 @@ export const ApiKeyManager: React.FC = () => {
                   onChange={(e) => setFormAllScopes(e.target.checked)}
                   className="w-3.5 h-3.5 accent-[#F9C900] cursor-pointer"
                 />
-                <span>Semua Modul</span>
+                <span>All Modules</span>
               </label>
             </div>
 
@@ -671,9 +665,7 @@ export const ApiKeyManager: React.FC = () => {
           </div>
 
           <div>
-            <label htmlFor="apikey-expiry" className="block text-xs font-bold text-slate-700 dark:text-neutral-300 mb-1.5">
-              Masa Berlaku
-            </label>
+            <label htmlFor="apikey-expiry" className="block text-xs font-bold text-slate-700 dark:text-neutral-300 mb-1.5">Expires</label>
             <select
               id="apikey-expiry"
               value={formExpiresDays}
@@ -693,15 +685,13 @@ export const ApiKeyManager: React.FC = () => {
               type="button"
               onClick={() => setIsCreateOpen(false)}
               className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="submit"
               disabled={isSubmitting}
               className="px-4 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-extrabold transition-colors disabled:opacity-50 cursor-pointer"
             >
-              {isSubmitting ? 'Membuat...' : 'Generate Key'}
+              {isSubmitting ? 'Creating...' : 'Generate Key'}
             </button>
           </div>
         </form>
@@ -711,28 +701,26 @@ export const ApiKeyManager: React.FC = () => {
       <Modal
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
-        title="Hapus & Cabut API Key"
+        title="Delete & Revoke API Key"
         maxWidth="max-w-sm"
       >
         <div className="space-y-4">
           <p className="text-xs text-slate-600 dark:text-neutral-300 leading-relaxed">
-            Yakin ingin menghapus API Key <strong>{deleteTarget?.name}</strong> (
-            <code>{deleteTarget?.keyPrefix}••••</code>)? Semua integrasi yang menggunakan kunci ini akan langsung terputus.
+            Are you sure you want to delete API Key <strong>{deleteTarget?.name}</strong> (
+            <code>{deleteTarget?.keyPrefix}••••</code>)? All integrations using this key will be disconnected immediately.
           </p>
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setDeleteTarget(null)}
               className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="button"
               onClick={handleConfirmDelete}
               className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors cursor-pointer"
             >
-              Hapus Permanen
+              Delete Permanently
             </button>
           </div>
         </div>

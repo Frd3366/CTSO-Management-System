@@ -19,10 +19,19 @@ import {
 } from '../../utils/codeStyles';
 import {
   expandDateRangeIso,
-  formatDateShortIndo,
   formatLocalDateIso,
   parseLocalDate
 } from '../../utils/dateUtils';
+
+const formatDateShortEn = (isoDate: string): string => {
+  if (!isoDate) return '';
+  return parseLocalDate(isoDate).toLocaleDateString('en-US', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+};
 import {
   getFridayMiddayWarning,
   sortShiftsByOperationalOrder
@@ -87,7 +96,7 @@ const AssignmentCell: React.FC<{
   agent?: string;
   shifts: ShiftMasterItem[];
   emptyLabel?: string;
-}> = ({ shiftCode, jobdeskCode, agent, shifts, emptyLabel = 'Belum dijadwalkan' }) => {
+}> = ({ shiftCode, jobdeskCode, agent, shifts, emptyLabel = 'Not scheduled' }) => {
   if (!shiftCode) {
     return (
       <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-500 border border-dashed border-slate-300 dark:bg-slate-800/70 dark:text-slate-400 dark:border-slate-700">
@@ -550,7 +559,7 @@ export const computeApprovalSchedulePreview = ({
     const totalEmptiedWarnings = dateCoverages.flatMap((dc) =>
       dc.emptiedShifts.map(
         (shiftCode) =>
-          `Shift ${shiftCode} pada ${formatDateShortIndo(dc.date)} akan menjadi kosong (0 personel).`
+          `Shift ${shiftCode} on ${formatDateShortEn(dc.date)} will become empty (0 personnel).`
       )
     );
 
@@ -601,15 +610,15 @@ export const ScheduleApprovalPreview: React.FC<ScheduleApprovalPreviewProps> = (
           </div>
           <div>
             <h4 className="text-xs font-bold text-slate-900 dark:text-white tracking-tight">
-              Preview Dampak di Schedule
+              Schedule Impact Preview
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Simulasi perubahan jadwal sebelum Anda menyetujui pengajuan ini.
+              Simulated schedule changes before you approve this request.
             </p>
           </div>
         </div>
         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300 shrink-0">
-          {previewData.dateCoverages.length} Hari Terdampak
+          {previewData.dateCoverages.length} {previewData.dateCoverages.length === 1 ? 'Day' : 'Days'} Affected
         </span>
       </div>
 
@@ -643,11 +652,11 @@ export const ScheduleApprovalPreview: React.FC<ScheduleApprovalPreviewProps> = (
           <table className="w-full text-left border-collapse">
             <thead className="bg-slate-50 dark:bg-slate-800/80 sticky top-0 z-10 border-b border-slate-200 dark:border-slate-700">
               <tr className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                <th className="py-2 px-2.5">Tanggal</th>
-                <th className="py-2 px-2.5">Karyawan</th>
-                <th className="py-2 px-2.5">Sebelum (Shift / Jobdesk / Agent)</th>
+                <th className="py-2 px-2.5">Date</th>
+                <th className="py-2 px-2.5">Employee</th>
+                <th className="py-2 px-2.5">Before (Shift / Jobdesk / Agent)</th>
                 <th className="py-2 px-1 text-center w-6"></th>
-                <th className="py-2 px-2.5">Sesudah (Jika Disetujui)</th>
+                <th className="py-2 px-2.5">After (If Approved)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-[11px]">
@@ -657,7 +666,7 @@ export const ScheduleApprovalPreview: React.FC<ScheduleApprovalPreviewProps> = (
                   className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                 >
                   <td className="py-2 px-2.5 whitespace-nowrap font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                    {formatDateShortIndo(row.date)}
+                    {formatDateShortEn(row.date)}
                   </td>
                   <td className="py-2 px-2.5 whitespace-nowrap">
                     <div className="font-semibold text-slate-900 dark:text-white leading-tight">

@@ -131,7 +131,7 @@ const MAIN_DESKS: PixelDesk[] = [
 
 const MAIN_TOILET_POI: PixelPOI = {
   id: 'toilet',
-  label: 'Ke Toilet',
+  label: 'Restroom',
   x: -16,
   y: 144,
   facing: 'left',
@@ -140,7 +140,7 @@ const MAIN_TOILET_POI: PixelPOI = {
 
 const STUDIO_TOILET_POI: PixelPOI = {
   id: 'toilet',
-  label: 'Ke Toilet',
+  label: 'Restroom',
   x: 334,
   y: 162,
   facing: 'right',
@@ -226,53 +226,53 @@ function assignMainDeskSlots(roster: OfficeAvatarData[]): Array<OfficeAvatarData
 
 const CTSO_TEAM_QUOTES = [
   {
-    quote: 'Kerja tim itu kayak koneksi stabil — nggak selalu kelihatan, tapi pas solid semuanya langsung lancar. Stay solid, CTSO squad!',
-    tag: '#SolidTanpaDrama',
+    quote: 'Teamwork is like a stable connection — you do not always notice it, but when it is solid, everything runs smoothly. Stay solid, CTSO squad!',
+    tag: '#SolidNoDrama',
     mood: 'Team Energy',
   },
   {
-    quote: 'Jangan lupa minum air & stretching bentar guys. Server aja butuh cooling, apalagi kamu yang jadi tulang punggung operasional.',
+    quote: 'Remember to drink some water and stretch for a bit, guys. Even servers need cooling, especially when you are the backbone of operations.',
     tag: '#AntiBurnoutClub',
     mood: 'Self-Care Check',
   },
   {
-    quote: 'Shift pagi, siang, sore, sampai malam — beda jam kerja, satu misi. You guys are literally the main characters keeping everything running!',
+    quote: 'Morning, midday, afternoon, or night shift — different hours, one mission. You guys are literally the main characters keeping everything running!',
     tag: '#CTSOAlwaysOn',
     mood: 'Main Character Vibe',
   },
   {
-    quote: 'Capek boleh, nyerah jangan. Kalau antrean lagi rame, tarik napas, sruput kopi, gas pelan bareng tim — no one fights alone di sini!',
-    tag: '#GasPelanYangPentingAman',
+    quote: 'Tired is okay, giving up is not. When the queue gets busy, take a breath, sip some coffee, and keep a steady pace together — no one fights alone here!',
+    tag: '#SteadyAndSafe',
     mood: 'Support System',
   },
   {
-    quote: 'Bukan soal siapa paling jago sendirian, tapi soal siapa yang selalu siap backup pas temen lagi hectic. Respect buat tim Badung & Denpasar!',
+    quote: 'It is not about who shines the brightest alone, it is about who is ready to back up a teammate when things get hectic. Respect to the Badung & Denpasar teams!',
     tag: '#MutualBackupEnergy',
     mood: 'Division Pride',
   },
   {
-    quote: 'Progress kecil hari ini tetap progress. Nggak harus sempurna tiap detik, yang penting komunikasi jalan, saling jaga vibe, dan tetap happy.',
+    quote: 'Small progress today is still progress. Things do not have to be perfect every second—what matters is clear communication, good vibes, and staying positive.',
     tag: '#GoodVibesOnly',
     mood: 'Mindset Reset',
   },
   {
-    quote: 'Kerja keras itu keren, tapi kerja cerdas bareng tim yang sefrekuensi itu next level. Keep slaying the shift, CTSO fam!',
+    quote: 'Working hard is cool, but working smart with a team on the same wavelength is next level. Keep slaying the shift, CTSO fam!',
     tag: '#NextLevelTeamwork',
     mood: 'Squad Goals',
   },
   {
-    quote: 'Ingat: setiap kendala teknis pasti ada solusinya, dan setiap shift yang padat pasti ada jam pulangnya. Tetap semangat, tetap waras, tetap kompak!',
-    tag: '#ShiftAmanHatiTenang',
+    quote: 'Remember: every technical issue has a solution, and every busy shift eventually hits clock-out time. Stay energized, stay sharp, stay united!',
+    tag: '#SmoothShiftPeaceOfMind',
     mood: 'Daily Reminder',
   },
 ];
 
 const MAIN_POIS: PixelPOI[] = [
-  { id: 'coffee', label: 'Seduh Kopi', x: 158, y: 112, facing: 'down', icon: '☕', givesDrink: 'coffee' },
-  { id: 'bags', label: 'Cek Tas Kerja', x: 266, y: 112, facing: 'down', icon: '🎒' },
-  { id: 'dispenser', label: 'Ambil Air Dispenser', x: 84, y: 126, facing: 'right', icon: '💧', givesDrink: 'water' },
-  { id: 'window', label: 'Istirahat di Jendela', x: 348, y: 138, facing: 'right', icon: '🧘' },
-  { id: 'chat', label: 'Diskusi Tim', x: 64, y: 144, facing: 'right', icon: '💬' },
+  { id: 'coffee', label: 'Coffee Machine', x: 158, y: 112, facing: 'down', icon: '☕', givesDrink: 'coffee' },
+  { id: 'bags', label: 'Work Bags', x: 266, y: 112, facing: 'down', icon: '🎒' },
+  { id: 'dispenser', label: 'Water Dispenser', x: 84, y: 126, facing: 'right', icon: '💧', givesDrink: 'water' },
+  { id: 'window', label: 'Window Break', x: 348, y: 138, facing: 'right', icon: '🧘' },
+  { id: 'chat', label: 'Team Discussion', x: 64, y: 144, facing: 'right', icon: '💬' },
 ];
 
 // --- WOOD STUDIO ROOM (Ruang Kayu — Denpasar) Logical Pixel Grid: 320 x 232 ---
@@ -288,9 +288,9 @@ const STUDIO_DESKS: PixelDesk[] = [
 ];
 
 const STUDIO_POIS: PixelPOI[] = [
-  { id: 'wood_bottle', label: 'Ambil Minum di Kabinet', x: 128, y: 80, facing: 'up', icon: '💧', givesDrink: 'water' },
-  { id: 'wood_bag', label: 'Cek Tas di Kabinet Kayu', x: 192, y: 80, facing: 'up', icon: '🎒' },
-  { id: 'wood_stretch', label: 'Peregangan', x: 74, y: 140, facing: 'right', icon: '🧘' },
+  { id: 'wood_bottle', label: 'Cabinet Water', x: 128, y: 80, facing: 'up', icon: '💧', givesDrink: 'water' },
+  { id: 'wood_bag', label: 'Wood Cabinet', x: 192, y: 80, facing: 'up', icon: '🎒' },
+  { id: 'wood_stretch', label: 'Stretching Area', x: 74, y: 140, facing: 'right', icon: '🧘' },
 ];
 
 function createAgents(room: 'main' | 'studio', desks: PixelDesk[]): PixelAgent[] {
@@ -1148,13 +1148,13 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
     }, 600);
 
     const getStatusLabel = (a: PixelAgent) => {
-      if (a.state === 'WORKING') return a.workSub === 'sip' ? 'Minum Kopi/Air' : 'Bekerja';
-      if (a.state === 'AT_POI') return a.currentPOI?.label || 'Istirahat';
+      if (a.state === 'WORKING') return a.workSub === 'sip' ? 'Drinking Coffee/Water' : 'Working';
+      if (a.state === 'AT_POI') return a.currentPOI?.label || 'On Break';
       if (a.state === 'WALKING_BACK') {
-        if (a.currentPOI?.id === 'toilet') return 'Kembali dari Toilet';
-        return a.hasDrink ? 'Bawa Minuman ke Meja' : 'Kembali ke Meja';
+        if (a.currentPOI?.id === 'toilet') return 'Returning from Restroom';
+        return a.hasDrink ? 'Bringing Drink to Desk' : 'Returning to Desk';
       }
-      return a.currentPOI ? `Menuju ${a.currentPOI.label}` : 'Berjalan';
+      return a.currentPOI ? `Heading to ${a.currentPOI.label}` : 'Walking';
     };
 
     const handleCanvasClick = (
@@ -1244,7 +1244,7 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
                 const standY = partner.desk.sitY + (partner.desk.facing === 'up' ? 3 : -3);
                 const chatPoi: PixelPOI = {
                   id: 'chat',
-                  label: 'Diskusi Tim',
+                  label: 'Team Discussion',
                   x: standX,
                   y: standY,
                   facing: standOnLeft ? 'right' : 'left',
@@ -1644,7 +1644,7 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
               Badung
             </span>
             <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white border border-white/15">
-              {mainRoster.length} Staff
+              {mainRoster.length} Employees
             </span>
           </div>
 
@@ -1722,7 +1722,7 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
               Denpasar
             </span>
             <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white border border-white/15">
-              {studioRoster.length} Staff
+              {studioRoster.length} Employees
             </span>
           </div>
 
@@ -1756,18 +1756,18 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
             </span>
             {waitingIsTomorrow && waitingRoster.length > 0 && (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#202020]/10 text-[#5E4C00]">
-                Besok
+                Tomorrow
               </span>
             )}
           </div>
           <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white border border-white/15 shrink-0">
-            {waitingRoster.length} Staff
+            {waitingRoster.length} Employees
           </span>
         </div>
 
         {waitingRoster.length === 0 ? (
           <div className="flex-1 flex items-center justify-center py-6 text-xs font-semibold text-[#647084]">
-            Semua shift hari ini sudah berjalan
+            All shifts for today are already underway
           </div>
         ) : (
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-4 xl:grid-cols-5 gap-2.5">
@@ -1808,17 +1808,17 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
               Off Day
             </span>
             <span className="text-[10.5px] font-semibold text-[#647084] whitespace-nowrap">
-              Libur • Cuti • Sakit • Ijin
+              Off • Leave • Sick • Permit
             </span>
           </div>
           <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white border border-white/15 shrink-0">
-            {offDayRoster.length} Staff
+            {offDayRoster.length} Employees
           </span>
         </div>
 
         {offDayRoster.length === 0 ? (
           <div className="flex-1 flex items-center justify-center py-6 text-xs font-semibold text-[#647084]">
-            Tidak ada staff off / libur hari ini
+            No employees off / on leave today
           </div>
         ) : (
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-4 xl:grid-cols-5 gap-2.5">
@@ -1874,7 +1874,7 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
                 <button
                   key={idx}
                   type="button"
-                  aria-label={`Motivasi ${idx + 1}`}
+                  aria-label={`Quote ${idx + 1}`}
                   onClick={() => setQuoteIdx(idx)}
                   className={`h-1.5 rounded-full transition-all cursor-pointer ${
                     idx === quoteIdx
@@ -1888,7 +1888,7 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
               type="button"
               onClick={() => setQuoteIdx((prev) => (prev + 1) % CTSO_TEAM_QUOTES.length)}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-slate-200/60 dark:hover:bg-neutral-800 text-[11px] font-bold text-[#647084] dark:text-neutral-400 hover:text-[#202020] dark:hover:text-white transition-colors cursor-pointer"
-              title="Ganti quotes motivasi"
+              title="Next quote"
             >
               <RefreshCw className="w-3 h-3" />
               <span>Next</span>

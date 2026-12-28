@@ -42,7 +42,7 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
 
   const handleOpenAdd = () => {
     if (!isAdmin) {
-      showToast('Akses ditolak: Hanya Admin yang dapat mengelola master jobdesk.', 'error');
+      showToast('Access denied: Only Admins can manage Jobdesk Master.', 'error');
       return;
     }
     setEditingId(null);
@@ -58,7 +58,7 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
 
   const handleOpenEdit = (jd: JobdeskItem) => {
     if (!isAdmin) {
-      showToast('Akses ditolak: Hanya Admin yang dapat mengedit master jobdesk.', 'error');
+      showToast('Access denied: Only Admins can edit Jobdesk Master.', 'error');
       return;
     }
     setEditingId(jd.id);
@@ -77,7 +77,7 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
     e.preventDefault();
     const serializedDescription = serializeJobdeskTaskDetails(formTasks);
     if (!serializedDescription) {
-      showToast('Tambahkan minimal 1 task list untuk kode jobdesk ini.', 'error');
+      showToast('Add at least 1 task item for this jobdesk code.', 'error');
       return;
     }
     if (editingId) {
@@ -90,7 +90,7 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
         order: formOrder,
         status: formStatus
       });
-      showToast('Master kode jobdesk berhasil diperbarui.', 'success');
+      showToast('Jobdesk master code updated.', 'success');
     } else {
       addJobdesk({
         code: formCode,
@@ -101,7 +101,7 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
         order: formOrder,
         status: formStatus
       });
-      showToast('Kode jobdesk baru berhasil ditambahkan ke katalog.', 'success');
+      showToast('New jobdesk code added to catalog.', 'success');
     }
     setIsModalOpen(false);
   };
@@ -110,16 +110,16 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
     if (!isAdmin) return;
     const newStatus = jd.status === 'active' ? 'inactive' : 'active';
     updateJobdesk(jd.id, { status: newStatus });
-    showToast(`Status kode ${jd.code} diubah menjadi ${newStatus}.`, 'info');
+    showToast(`Status for code ${jd.code} changed to ${newStatus}.`, 'info');
   };
 
   const handleConfirmDelete = () => {
     if (!deleteTarget) return;
     const res = deleteJobdesk(deleteTarget.id);
     if (!res.success) {
-      showToast(res.error || 'Gagal menghapus kode jobdesk.', 'error');
+      showToast(res.error || 'Failed to delete jobdesk code.', 'error');
     } else {
-      showToast(`Kode jobdesk ${deleteTarget.code} berhasil dihapus dari master katalog.`, 'success');
+      showToast(`Jobdesk code ${deleteTarget.code} deleted from master catalog.`, 'success');
       setDeleteTarget(null);
     }
   };
@@ -184,7 +184,7 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
                   {jd.status === 'active' ? 'Active' : 'Inactive'}
                 </span>
               </div>
-              <div className="mt-2 flex flex-wrap gap-1.5" aria-label={`Tugas ${jd.code}`}>
+              <div className="mt-2 flex flex-wrap gap-1.5" aria-label={`Tasks for ${jd.code}`}>
                 {parseJobdeskTaskDetails(jd.description).map((task, idx) => (
                   <span
                     key={idx}
@@ -215,7 +215,7 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
                   type="button"
                   onClick={() => setDeleteTarget(jd)}
                   className="p-1 rounded-lg border border-slate-300 dark:border-white/20 text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/10 transition-colors shadow-2xs"
-                  title={`Hapus kode jobdesk ${jd.code}`}
+                  title={`Delete jobdesk code ${jd.code}`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -229,29 +229,29 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingId ? 'Edit Kode Jobdesk' : 'Tambah Kode Jobdesk Baru'}
+        title={editingId ? 'Edit Jobdesk Code' : 'Add New Jobdesk Code'}
         size="md"
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kode Jobdesk</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Jobdesk Code</label>
               <input
                 type="text"
                 value={formCode}
                 onChange={(e) => setFormCode(e.target.value)}
-                placeholder="cth: CT1"
+                placeholder="e.g. CT1"
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-xs font-mono font-bold text-slate-900 dark:text-white"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Fungsi</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Function Name</label>
               <input
                 type="text"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
-                placeholder="cth: Incident Handling & Dispatch"
+                placeholder="e.g. Incident Handling & Dispatch"
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-xs text-slate-900 dark:text-white"
                 required
               />
@@ -277,7 +277,7 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Preview Kode</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Code Preview</label>
               <div className="h-9 px-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center justify-center">
                 <span
                   style={{ backgroundColor: formColor, color: formTextColor }}
@@ -294,14 +294,12 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
               type="button"
               onClick={() => setIsModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="submit"
               className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-bold shadow-sm"
             >
-              Simpan Master Jobdesk
+              Save Jobdesk Master
             </button>
           </div>
         </form>
@@ -311,16 +309,16 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
       <Modal
         isOpen={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        title="Konfirmasi Hapus Kode Jobdesk"
+        title="Confirm Delete Jobdesk Code"
         size="sm"
       >
         <div className="space-y-4">
           <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 rounded-xl text-xs text-rose-900 dark:text-rose-200 flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 flex-shrink-0 mt-0.5" />
             <div>
-              Apakah Anda yakin ingin menghapus kode jobdesk <strong className="font-mono text-slate-900 dark:text-white">{deleteTarget?.code}</strong> ({deleteTarget?.name})?
+              Are you sure you want to delete jobdesk code <strong className="font-mono text-slate-900 dark:text-white">{deleteTarget?.code}</strong> ({deleteTarget?.name})?
               <div className="text-[11px] text-rose-700 dark:text-rose-300 mt-1">
-                Tindakan ini tidak dapat dibatalkan. Jobdesk yang masih dialokasikan dalam jadwal aktif tidak dapat dihapus.
+                This action cannot be undone. Jobdesks still assigned in active schedules cannot be deleted.
               </div>
             </div>
           </div>
@@ -330,16 +328,14 @@ export const JobdeskMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ head
               type="button"
               onClick={() => setDeleteTarget(null)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="button"
               onClick={handleConfirmDelete}
               className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Hapus Jobdesk</span>
+              <span>Delete Jobdesk</span>
             </button>
           </div>
         </div>

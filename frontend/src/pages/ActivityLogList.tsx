@@ -97,7 +97,7 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
   );
 
   const handleExportCSV = () => {
-    const headers = ['Timestamp', 'Pelaku', 'Role', 'Aksi', 'Kategori', 'Deskripsi', 'Status'];
+    const headers = ['Timestamp', 'Actor', 'Role', 'Action', 'Category', 'Description', 'Status'];
     const rows = visibleLogs.map((l) => [
       `"${formatActivityTimestamp(l.createdAt, l.timestamp)}"`,
       `"${l.actorName}"`,
@@ -116,7 +116,7 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('Log audit aktivitas berhasil diekspor.', 'success');
+    showToast('Activity audit log exported.', 'success');
   };
 
   return (
@@ -128,7 +128,7 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
             Activity Log
           </h1>
           <p className="text-[11px] text-[#647084] dark:text-gray-400 mt-0.5">
-            Log aktivitas akun (login, logout, perbarui data) serta aksi Management sidebar untuk Admin & SPV (100 baris/halaman, maks 1000 log).
+            Account activity logs (login, logout, profile updates) and Management sidebar actions for Admin & SPV (100 rows/page, max 1000 logs).
           </p>
           {headerTabs}
         </div>
@@ -154,7 +154,7 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
       <div className="py-2 px-3 bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/50 rounded-lg text-[11px] text-sky-950 dark:text-sky-200 flex items-center gap-2.5">
         <ShieldCheck className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
         <div className="leading-snug">
-          <strong>Kebijakan Audit CTSO:</strong> Activity Log menampilkan 100 baris per halaman dan otomatis menghapus log paling lama jika melebihi 1000 baris.
+          <strong>CTSO Audit Policy:</strong> Activity Log displays 100 rows per page and automatically prunes the oldest logs beyond 1000 entries.
         </div>
       </div>
 
@@ -166,13 +166,13 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
             onChange={(e) => setEntityFilter(e.target.value)}
             className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-black/20"
           >
-            <option value="All">Semua Kategori</option>
-            <option value="auth">Akun (Login / Logout / Profil)</option>
+            <option value="All">All Categories</option>
+            <option value="auth">Account (Login / Logout / Profile)</option>
             <option value="employee">Management: Employees</option>
             <option value="master">Management: Schedule & Jobdesk Master</option>
             <option value="permission">Management: Role & Permissions</option>
             <option value="announcement">Management: Announcements</option>
-            <option value="history">Penghapusan Histori</option>
+            <option value="history">History Deletion</option>
           </select>
 
           <select
@@ -180,7 +180,7 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
             onChange={(e) => setRoleFilter(e.target.value)}
             className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-black/20"
           >
-            <option value="All">Semua Role</option>
+            <option value="All">All Roles</option>
             <option value="Admin">Admin</option>
             <option value="SPV">SPV</option>
             <option value="Employee">Employee</option>
@@ -190,7 +190,7 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
             <Search className="w-3 h-3 text-slate-400 dark:text-gray-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Cari pelaku atau aktivitas..."
+              placeholder="Search actor or activity..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-7 pr-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-white bg-white dark:bg-black/20 w-48 focus:outline-none"
@@ -199,13 +199,13 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
         </div>
 
         <div className="text-[11px] text-slate-500 dark:text-slate-400">
-          Menampilkan:{' '}
+          Showing:{' '}
           <strong>
             {visibleLogs.length === 0
               ? '0'
               : `${startIndex + 1}–${Math.min(startIndex + PAGE_SIZE, visibleLogs.length)}`}
           </strong>{' '}
-          dari <strong>{visibleLogs.length}</strong> log (100/hal &bull; maks {MAX_LOG_RETENTION})
+          of <strong>{visibleLogs.length}</strong> logs (100/page &bull; max {MAX_LOG_RETENTION})
         </div>
       </div>
 
@@ -215,11 +215,11 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
           <table className="w-full text-left border-collapse text-xs">
             <thead className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-gray-400 font-bold uppercase text-[10px] tracking-wider">
               <tr>
-                <th className="py-2 px-3">Waktu (WITA)</th>
-                <th className="py-2 px-3">Pelaku / Pengguna</th>
-                <th className="py-2 px-3">Aksi</th>
-                <th className="py-2 px-3">Entitas</th>
-                <th className="py-2 px-3">Deskripsi Aktivitas</th>
+                <th className="py-2 px-3">Time (WITA)</th>
+                <th className="py-2 px-3">Actor / User</th>
+                <th className="py-2 px-3">Action</th>
+                <th className="py-2 px-3">Entity</th>
+                <th className="py-2 px-3">Activity Description</th>
                 <th className="py-2 px-3 text-center">Status</th>
               </tr>
             </thead>
@@ -227,7 +227,7 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
               {visibleLogs.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-6 text-center text-slate-400 dark:text-gray-500">
-                    Tidak ada aktivitas yang sesuai filter.
+                    No activities match the current filter.
                   </td>
                 </tr>
               ) : (
@@ -270,7 +270,7 @@ export const ActivityLogList: React.FC<{ headerTabs?: React.ReactNode }> = ({ he
       {totalPages > 1 && (
         <div className="bg-white dark:bg-[#18181A] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-slate-500 dark:text-gray-400 font-mono text-[11px]">
-            Halaman <strong className="text-slate-900 dark:text-white">{safePage}</strong> / {totalPages}
+            Page <strong className="text-slate-900 dark:text-white">{safePage}</strong> / {totalPages}
           </span>
           <div className="flex items-center gap-1.5">
             <button

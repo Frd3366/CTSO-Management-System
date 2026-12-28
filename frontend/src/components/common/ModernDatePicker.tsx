@@ -9,13 +9,34 @@ import {
 import {
   parseLocalDate,
   formatLocalDateIso,
-  getTodayIso,
-  formatDateShortIndo,
-  formatDateLongIndo,
-  formatMonthYearIndo,
-  DAY_NAMES_SHORT_INDO
+  getTodayIso
 } from '../../utils/dateUtils';
 import { getStoredHolidays } from '../../utils/holidayUtils';
+
+const DAY_NAMES_SHORT_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const formatDateShortEn = (isoDate: string): string => {
+  if (!isoDate) return '';
+  return parseLocalDate(isoDate).toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+};
+
+const formatDateLongEn = (isoDate: string): string => {
+  if (!isoDate) return '';
+  return parseLocalDate(isoDate).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+};
+
+const formatMonthYearEn = (date: Date): string => {
+  return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+};
 
 export interface ModernDatePickerProps {
   value: string; // YYYY-MM-DD
@@ -38,7 +59,7 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
   value,
   onChange,
   label,
-  placeholder = 'Pilih tanggal...',
+  placeholder = 'Select date...',
   className = '',
   disabled = false,
   align = 'left',
@@ -254,7 +275,7 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
       {label && (
         <label className="block text-xs font-bold text-[#202020] dark:text-gray-200 mb-1.5 flex items-center justify-between">
           <span>{label}</span>
-          {required && <span className="text-rose-500 text-[10px]">*Wajib</span>}
+          {required && <span className="text-rose-500 text-[10px]">*Required</span>}
         </label>
       )}
 
@@ -281,7 +302,7 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
               </span>
             ) : value ? (
               <span className="font-bold text-[#202020] dark:text-white whitespace-nowrap">
-                {formatDateShortIndo(value)}
+                {formatDateShortEn(value)}
               </span>
             ) : (
               <span className="text-slate-400 dark:text-gray-500 font-normal">
@@ -315,7 +336,7 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
             }}
             className="bg-white dark:bg-[#202020] rounded-2xl border border-slate-200/90 dark:border-white/15 shadow-[0_16px_44px_-6px_rgba(0,0,0,0.22)] p-3.5 animate-fade-in"
             role="dialog"
-            aria-label="Pilih Tanggal"
+            aria-label="Select Date"
           >
             {/* Month & Year Navigation Header */}
             <div className="flex items-center justify-between mb-2">
@@ -323,14 +344,14 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
                 type="button"
                 onClick={handlePrevMonth}
                 className="p-1.5 rounded-xl hover:bg-[#F4F4F4] dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 transition-colors cursor-pointer"
-                title="Bulan sebelumnya"
+                title="Previous month"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
 
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-black text-[#202020] dark:text-white capitalize">
-                  {formatMonthYearIndo(viewDate)}
+                  {formatMonthYearEn(viewDate)}
                 </span>
               </div>
 
@@ -338,7 +359,7 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
                 type="button"
                 onClick={handleNextMonth}
                 className="p-1.5 rounded-xl hover:bg-[#F4F4F4] dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 transition-colors cursor-pointer"
-                title="Bulan berikutnya"
+                title="Next month"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -346,7 +367,7 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
 
             {/* Weekday Labels */}
             <div className="grid grid-cols-7 gap-1 text-center mb-1">
-              {DAY_NAMES_SHORT_INDO.map((dayName, idx) => (
+              {DAY_NAMES_SHORT_EN.map((dayName, idx) => (
                 <span
                   key={dayName}
                   className={`text-[10px] font-extrabold uppercase py-1 ${
@@ -374,7 +395,7 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
                       d.holidayName
                         ? `${d.iso}: ${d.holidayName}`
                         : d.isSunday
-                        ? `${d.iso}: Hari Minggu`
+                        ? `${d.iso}: Sunday`
                         : d.iso
                     }
                     className={`relative flex flex-col items-center justify-center h-8 sm:h-8.5 rounded-xl text-xs font-semibold transition-all ${
@@ -410,7 +431,7 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
                 {value ? (
                   <div>
                     <div className="font-bold text-[#202020] dark:text-white truncate">
-                      {formatDateLongIndo(value)}
+                      {formatDateLongEn(value)}
                     </div>
                     {selectedHolidayName && (
                       <div className="text-[10px] text-rose-500 font-semibold truncate flex items-center gap-1">
@@ -420,7 +441,7 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
                     )}
                   </div>
                 ) : (
-                  <span className="text-slate-400 italic">Belum ada tanggal dipilih</span>
+                  <span className="text-slate-400 italic">No date selected</span>
                 )}
               </div>
 

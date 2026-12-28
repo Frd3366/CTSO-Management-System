@@ -51,7 +51,7 @@ export const SettingsProfile: React.FC = () => {
   const userEmployee = employees.find(
     (e) => e.id === currentUser?.employeeId || e.employeeNo === currentUser?.employeeId || e.name === currentUser?.name
   );
-  const userJabatan = userEmployee?.level || (currentUser?.role === 'Admin' ? 'Lead Operations' : currentUser?.role === 'SPV' ? 'Supervisor Operasional' : 'NOC Engineer');
+  const userJabatan = userEmployee?.level || (currentUser?.role === 'Admin' ? 'Lead Operations' : currentUser?.role === 'SPV' ? 'Operations Supervisor' : 'NOC Engineer');
 
   const [displayName, setDisplayName] = useState(currentUser?.name || '');
   const [email, setEmail] = useState(currentUser?.email || '');
@@ -105,17 +105,17 @@ export const SettingsProfile: React.FC = () => {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAdmin) {
-      showToast('Hanya Admin yang dapat mengubah data profil di halaman Employees.', 'error');
+      showToast('Only Admins can modify profile data on the Employees page.', 'error');
       return;
     }
     setIsSavingProfile(true);
     try {
       const res = await updateOwnProfile({ name: displayName, email });
       if (!res.success) {
-        showToast(res.error || 'Gagal memperbarui profil.', 'error');
+        showToast(res.error || 'Failed to update profile.', 'error');
         return;
       }
-      showToast(res.message || 'Profil Anda berhasil diperbarui.', 'success');
+      showToast(res.message || 'Your profile has been updated.', 'success');
     } finally {
       setIsSavingProfile(false);
     }
@@ -124,15 +124,15 @@ export const SettingsProfile: React.FC = () => {
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentPassword) {
-      showToast('Masukkan password saat ini.', 'error');
+      showToast('Please enter your current password.', 'error');
       return;
     }
     if (newPassword.length < 8) {
-      showToast('Password baru minimal 8 karakter.', 'error');
+      showToast('New password must be at least 8 characters.', 'error');
       return;
     }
     if (newPassword !== confirmPassword) {
-      showToast('Konfirmasi password tidak cocok.', 'error');
+      showToast('Password confirmation does not match.', 'error');
       return;
     }
 
@@ -140,11 +140,11 @@ export const SettingsProfile: React.FC = () => {
     try {
       const res = await changeOwnPassword(currentPassword, newPassword);
       if (!res.success) {
-        showToast(res.error || 'Gagal mengubah password.', 'error');
+        showToast(res.error || 'Failed to change password.', 'error');
         return;
       }
       showToast(
-        res.message || 'Password berhasil diubah. Silakan gunakan password baru saat login berikutnya.',
+        res.message || 'Password updated. Please use your new password on your next sign-in.',
         'success'
       );
       setCurrentPassword('');
@@ -218,19 +218,19 @@ export const SettingsProfile: React.FC = () => {
             <div className="border-b border-slate-100 dark:border-white/10 pb-2 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
                 <UserIcon className="w-4 h-4 text-[#111111] dark:text-[#F9C900]" />
-                <span>Informasi Profil Mandiri</span>
+                <span>Profile Information</span>
               </h3>
               {!isAdmin && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                   <Lock className="w-3 h-3" />
-                  <span>Read-Only (Edit oleh Admin di Employees)</span>
+                  <span>Read-Only (Edited by Admin in Employees)</span>
                 </span>
               )}
             </div>
 
             <form onSubmit={handleSaveProfile} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Tampilan</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Display Name</label>
                 <input
                   type="text"
                   value={displayName}
@@ -247,7 +247,7 @@ export const SettingsProfile: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email Kontak</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Contact Email</label>
                 <input
                   type="email"
                   value={email}
@@ -271,12 +271,12 @@ export const SettingsProfile: React.FC = () => {
                     className="px-4 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
                   >
                     <Save className="w-3.5 h-3.5" />
-                    <span>{isSavingProfile ? 'Menyimpan...' : 'Simpan Perubahan Profil'}</span>
+                    <span>{isSavingProfile ? 'Saving...' : 'Save Profile Changes'}</span>
                   </button>
                 </div>
               ) : (
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-                  Perubahan nama atau email hanya dapat dilakukan oleh Admin melalui halaman <strong className="text-slate-700 dark:text-slate-200">Employees</strong>.
+                  Name or email changes can only be made by an Admin on the <strong className="text-slate-700 dark:text-slate-200">Employees</strong> page.
                 </p>
               )}
             </form>
@@ -287,15 +287,13 @@ export const SettingsProfile: React.FC = () => {
             <div className="border-b border-slate-100 dark:border-white/10 pb-2">
               <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
                 <KeyRound className="w-4 h-4 text-[#111111] dark:text-[#F9C900]" />
-                <span>Ganti Password Akun (Change Password)</span>
+                <span>Change Password</span>
               </h3>
             </div>
 
             <form onSubmit={handleChangePassword} className="space-y-3">
               <div>
-                <label htmlFor="current-password" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Password Saat Ini
-                </label>
+                <label htmlFor="current-password" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Current Password</label>
                 <input
                   id="current-password"
                   name="current-password"
@@ -311,9 +309,7 @@ export const SettingsProfile: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="new-password" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Password Baru
-                  </label>
+                  <label htmlFor="new-password" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">New Password</label>
                   <input
                     id="new-password"
                     name="new-password"
@@ -322,15 +318,13 @@ export const SettingsProfile: React.FC = () => {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     minLength={8}
-                    placeholder="Minimal 8 karakter"
+                    placeholder="Minimum 8 characters"
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-xs text-slate-900 dark:text-white"
                     required
                   />
                 </div>
                 <div>
-                  <label htmlFor="confirm-password" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Ulangi Password Baru
-                  </label>
+                  <label htmlFor="confirm-password" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Confirm New Password</label>
                   <input
                     id="confirm-password"
                     name="confirm-password"
@@ -338,7 +332,7 @@ export const SettingsProfile: React.FC = () => {
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Ketik ulang password baru"
+                    placeholder="Re-enter new password"
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-xs text-slate-900 dark:text-white"
                     required
                   />
@@ -352,7 +346,7 @@ export const SettingsProfile: React.FC = () => {
                   className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white dark:hover:bg-slate-200 hover:bg-slate-800 text-white dark:text-slate-900 text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-50"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>{isChangingPassword ? 'Menyimpan...' : 'Update Password'}</span>
+                  <span>{isChangingPassword ? 'Saving...' : 'Update Password'}</span>
                 </button>
               </div>
             </form>
@@ -363,7 +357,7 @@ export const SettingsProfile: React.FC = () => {
             <div className="border-b border-slate-100 dark:border-white/10 pb-2 flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
                 <History className="w-4 h-4 text-[#111111] dark:text-[#F9C900]" />
-                <span>Riwayat Login (10 Terakhir)</span>
+                <span>Login History (Last 10)</span>
               </h3>
               <button
                 type="button"
@@ -378,11 +372,11 @@ export const SettingsProfile: React.FC = () => {
 
             {isLoadingHistory ? (
               <p className="text-xs text-slate-400 dark:text-slate-500 py-4 text-center">
-                Memuat riwayat login...
+                Loading login history...
               </p>
             ) : loginHistory.length === 0 ? (
               <p className="text-xs text-slate-400 dark:text-slate-500 py-4 text-center">
-                Belum ada riwayat login tercatat.
+                No login history recorded yet.
               </p>
             ) : (
               <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">

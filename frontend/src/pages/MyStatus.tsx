@@ -19,7 +19,7 @@ export const MyStatus: React.FC = () => {
 
   const currentYear = currentAnchorDate.getFullYear();
   const currentMonth = currentAnchorDate.getMonth();
-  const monthName = currentAnchorDate.toLocaleString('id-ID', { month: 'long', year: 'numeric' });
+  const monthName = currentAnchorDate.toLocaleString('en-US', { month: 'long', year: 'numeric' });
 
   useEffect(() => {
     setHolidays(getStoredHolidays(currentYear));
@@ -75,7 +75,7 @@ export const MyStatus: React.FC = () => {
               My Status
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-gray-300 mt-0.5">
-              {myEmployee?.name || currentUser?.name || 'Akun Saya'}
+              {myEmployee?.name || currentUser?.name || 'My Account'}
               {(myEmployee?.employeeNo || currentUser?.employeeId) && (
                 <span className="font-mono text-slate-500 dark:text-gray-400">
                   {' '}• {myEmployee?.employeeNo || currentUser?.employeeId}
@@ -90,7 +90,7 @@ export const MyStatus: React.FC = () => {
             type="button"
             onClick={() => handleNavigateMonth('prev')}
             className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/10 rounded-lg text-slate-600 dark:text-gray-300 transition-colors cursor-pointer"
-            title="Bulan Sebelumnya"
+            title="Previous Month"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -102,7 +102,7 @@ export const MyStatus: React.FC = () => {
             type="button"
             onClick={() => handleNavigateMonth('next')}
             className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/10 rounded-lg text-slate-600 dark:text-gray-300 transition-colors cursor-pointer"
-            title="Bulan Berikutnya"
+            title="Next Month"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -111,7 +111,7 @@ export const MyStatus: React.FC = () => {
             onClick={() => setCurrentDateStr(getTodayIso())}
             className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-gray-200 hover:bg-[#F9C900] hover:text-[#0F172A] transition-colors cursor-pointer"
           >
-            Bulan Ini
+            This Month
           </button>
         </div>
       </div>

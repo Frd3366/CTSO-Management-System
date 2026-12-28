@@ -129,10 +129,10 @@ export const AgentDashboard: React.FC = () => {
       const next = [...customAgents, trimmed];
       setCustomAgents(next);
       saveStoredAgents(next);
-      showToast(`Agent "${trimmed}" berhasil ditambahkan.`, 'success');
+      showToast(`Agent "${trimmed}" added successfully.`, 'success');
       return true;
     } else {
-      showToast(`Agent "${trimmed}" sudah ada di daftar.`, 'info');
+      showToast(`Agent "${trimmed}" is already in the list.`, 'info');
       return false;
     }
   };
@@ -146,7 +146,7 @@ export const AgentDashboard: React.FC = () => {
     e.preventDefault();
     const trimmed = newAgentModalInput.trim();
     if (!trimmed) {
-      showToast('Masukkan nama / kode Agent terlebih dahulu.', 'warning');
+      showToast('Please enter an Agent name or code first.', 'warning');
       return;
     }
     const added = handleAddAgent(trimmed);
@@ -163,7 +163,7 @@ export const AgentDashboard: React.FC = () => {
     if (formAgent === name) {
       setFormAgent('');
     }
-    showToast(`Agent "${name}" berhasil dihapus dari opsi.`, 'info');
+    showToast(`Agent "${name}" removed from options.`, 'info');
   };
 
   // Active employees only (inactive employees & their data are hidden on Agent)
@@ -206,7 +206,7 @@ export const AgentDashboard: React.FC = () => {
     const dayOfWeek = start.getDay();
     const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
     start.setDate(start.getDate() + diffToMonday);
-    const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const todayIso = getTodayIso();
 
     const days: MatrixDay[] = [];
@@ -218,7 +218,7 @@ export const AgentDashboard: React.FC = () => {
         iso,
         dayName: dayNames[d.getDay()],
         dayNumber: d.getDate(),
-        monthName: d.toLocaleString('id-ID', { month: 'short' }),
+        monthName: d.toLocaleString('en-US', { month: 'short' }),
         isToday: iso === todayIso
       });
     }
@@ -230,7 +230,7 @@ export const AgentDashboard: React.FC = () => {
     const year = currentAnchorDate.getFullYear();
     const month = currentAnchorDate.getMonth();
     const totalDays = new Date(year, month + 1, 0).getDate();
-    const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const todayIso = getTodayIso();
 
     const days: MatrixDay[] = [];
@@ -241,7 +241,7 @@ export const AgentDashboard: React.FC = () => {
         iso,
         dayName: dayNames[d.getDay()],
         dayNumber: i,
-        monthName: d.toLocaleString('id-ID', { month: 'short' }),
+        monthName: d.toLocaleString('en-US', { month: 'short' }),
         isToday: iso === todayIso
       });
     }
@@ -320,13 +320,13 @@ export const AgentDashboard: React.FC = () => {
       ]);
 
     const headers = [
-      'Tanggal',
+      'Date',
       'Employee ID',
-      'Nama Karyawan',
+      'Employee Name',
       'Agent',
-      'Kode Jobdesk',
+      'Jobdesk Code',
       'Shift',
-      'Lokasi'
+      'Location'
     ];
     const csvContent =
       'data:text/csv;charset=utf-8,' +
@@ -338,7 +338,7 @@ export const AgentDashboard: React.FC = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('Data alokasi Agent berhasil diekspor ke CSV.', 'success');
+    showToast('Agent allocation data exported to CSV.', 'success');
   };
 
   const handleOpenAssignment = (item: ScheduleAssignment) => {
@@ -364,7 +364,7 @@ export const AgentDashboard: React.FC = () => {
     const trimmedNote = formNote.trim() || undefined;
 
     if (isCt1 && formAgent.trim()) {
-      showToast('Aturan operasional: Jobdesk CT1 tidak dapat diberikan Agent.', 'error');
+      showToast('Operational rule: Jobdesk CT1 cannot be assigned an Agent.', 'error');
       return;
     }
 
@@ -377,20 +377,20 @@ export const AgentDashboard: React.FC = () => {
       {
         undoScope: 'agent',
         undoLabel: assignedAgent
-          ? `Alokasi Agent ${assignedAgent} untuk ${editingItem.employeeName} (${editingItem.date})`
-          : `Kosongkan Agent ${editingItem.employeeName} (${editingItem.date})`
+          ? `Assign Agent ${assignedAgent} for ${editingItem.employeeName} (${editingItem.date})`
+          : `Clear Agent for ${editingItem.employeeName} (${editingItem.date})`
       }
     );
 
     if (!res.success) {
-      showToast(res.error || 'Gagal memperbarui alokasi Agent.', 'error');
+      showToast(res.error || 'Failed to update Agent allocation.', 'error');
       return;
     }
 
     showToast(
       assignedAgent
-        ? `${editingItem.employeeName} diperbarui ke ${assignedAgent}.`
-        : `Alokasi Agent untuk ${editingItem.employeeName} dikosongkan.`,
+        ? `${editingItem.employeeName} updated to ${assignedAgent}.`
+        : `Agent allocation for ${editingItem.employeeName} cleared.`,
       'success'
     );
     setEditingItem(null);
@@ -406,14 +406,14 @@ export const AgentDashboard: React.FC = () => {
       },
       {
         undoScope: 'agent',
-        undoLabel: `Kosongkan Agent ${editingItem.employeeName} (${editingItem.date})`
+        undoLabel: `Clear Agent for ${editingItem.employeeName} (${editingItem.date})`
       }
     );
     if (!res.success) {
-      showToast(res.error || 'Gagal mengosongkan Agent.', 'error');
+      showToast(res.error || 'Failed to clear Agent.', 'error');
       return;
     }
-    showToast(`Tag Agent untuk ${editingItem.employeeName} berhasil dikosongkan.`, 'info');
+    showToast(`Agent tag for ${editingItem.employeeName} cleared.`, 'info');
     setEditingItem(null);
   };
 
@@ -422,7 +422,7 @@ export const AgentDashboard: React.FC = () => {
     if (!canManageAgent || agentUndoList.length === 0) return;
     const res = undoScheduleAction('agent');
     if (res.success) {
-      showToast(`Undo berhasil: ${res.label}.`, 'info');
+      showToast(`Undo successful: ${res.label}.`, 'info');
     } else if (res.error) {
       showToast(res.error, 'warning');
     }
@@ -454,7 +454,7 @@ export const AgentDashboard: React.FC = () => {
             </h1>
           </div>
           <p className="text-xs text-[#64748B] dark:text-gray-400 mt-1">
-            Daftar Agent aktif dan alokasi personel yang terhubung langsung dengan Schedule & Jobdesk.
+            Active Agents list and personnel allocations synced directly with Schedule & Jobdesk.
           </p>
         </div>
 
@@ -468,7 +468,7 @@ export const AgentDashboard: React.FC = () => {
               title={
                 agentUndoList.length > 0
                   ? `Undo: ${agentUndoList[0].label} (Ctrl+Z / ⌘Z)`
-                  : 'Belum ada perubahan agent untuk di-undo'
+                  : 'No agent changes to undo'
               }
             >
               <Undo2 className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" aria-hidden="true" />
@@ -493,7 +493,7 @@ export const AgentDashboard: React.FC = () => {
         <div
           className="flex items-center p-1 rounded-xl bg-slate-100/90 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-xs font-bold"
           role="group"
-          aria-label="Mode tampilan periode agent"
+          aria-label="Agent period view mode"
         >
           <button
             type="button"
@@ -536,7 +536,7 @@ export const AgentDashboard: React.FC = () => {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            aria-label="Periode sebelumnya"
+            aria-label="Previous period"
             onClick={() => handleNavigateDate('prev')}
             className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-600 dark:text-gray-300 cursor-pointer"
           >
@@ -565,7 +565,7 @@ export const AgentDashboard: React.FC = () => {
                 />
               </div>
               <span className="whitespace-nowrap">
-                {currentAnchorDate.toLocaleString('id-ID', {
+                {currentAnchorDate.toLocaleString('en-US', {
                   month: 'long',
                   year: 'numeric'
                 })}
@@ -575,7 +575,7 @@ export const AgentDashboard: React.FC = () => {
 
           <button
             type="button"
-            aria-label="Periode berikutnya"
+            aria-label="Next period"
             onClick={() => handleNavigateDate('next')}
             className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-600 dark:text-gray-300 cursor-pointer"
           >
@@ -600,14 +600,14 @@ export const AgentDashboard: React.FC = () => {
           />
 
           <select
-            aria-label="Urutan Karyawan"
+            aria-label="Employee Sort Order"
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as EmployeeSortMode)}
             className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A]"
           >
-            <option value="default">Urutan Default</option>
-            <option value="az">Abjad (A → Z)</option>
-            <option value="za">Abjad (Z → A)</option>
+            <option value="default">Default Order</option>
+            <option value="az">Alphabetical (A → Z)</option>
+            <option value="za">Alphabetical (Z → A)</option>
           </select>
         </div>
       </div>
@@ -639,7 +639,7 @@ export const AgentDashboard: React.FC = () => {
               aria-hidden="true"
             />
             <span className="font-bold shrink-0">
-              {isHoliday ? 'Hari Besar (Day Off):' : 'Hari Penting:'}
+              {isHoliday ? 'Public Holiday (Day Off):' : 'Important Day:'}
             </span>
             <span className="font-semibold truncate">{label}</span>
           </div>
@@ -690,7 +690,7 @@ export const AgentDashboard: React.FC = () => {
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-xs font-bold text-slate-600 dark:text-gray-300 flex items-center gap-1.5 mr-1">
                   <Tag className="w-3.5 h-3.5 text-[#F9C900]" />
-                  <span>Daftar Agent:</span>
+                  <span>Agent List:</span>
                 </span>
                 {periodAgents.map((ag) => {
                   const pill = getAgentPillStyle(ag);
@@ -732,10 +732,10 @@ export const AgentDashboard: React.FC = () => {
                           isMonthly ? 'py-2 px-3 min-w-[210px] max-w-[260px]' : 'py-3 px-4 min-w-[200px]'
                         } sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]`}
                       >
-                        Karyawan CTSO ({filteredEmployees.length})
+                        CTSO Employees ({filteredEmployees.length})
                       </th>
                       {matrixDays.map((d) => {
-                        const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
+                        const isSunday = d.dayName === 'Sun' || d.dayName === 'Sunday';
                         const hasHoliday = !!holidays[d.iso];
                         const importantName = !hasHoliday ? importantDays[d.iso] : undefined;
                         const hasNote = hasHoliday || Boolean(importantName);
@@ -747,9 +747,9 @@ export const AgentDashboard: React.FC = () => {
                             }}
                             title={
                               hasHoliday
-                                ? `${d.dayNumber} ${d.monthName} • ${holidays[d.iso]} (Klik untuk lihat note)`
+                                ? `${d.dayNumber} ${d.monthName} • ${holidays[d.iso]} (Click to view note)`
                                 : importantName
-                                ? `${d.dayNumber} ${d.monthName} • Hari Penting: ${importantName} (Klik untuk lihat note)`
+                                ? `${d.dayNumber} ${d.monthName} • Important Day: ${importantName} (Click to view note)`
                                 : `${d.dayNumber} ${d.monthName}`
                             }
                             className={`${
@@ -812,7 +812,7 @@ export const AgentDashboard: React.FC = () => {
                                     ? 'mt-0.5 px-1 py-0.2 text-[7.5px] max-w-[50px]'
                                     : 'mt-1 px-1.5 py-0.5 text-[9px] max-w-[110px]'
                                 } rounded font-bold bg-amber-400 text-[#111111] truncate mx-auto shadow-2xs inline-flex items-center justify-center gap-1`}
-                                title={`Hari Penting: ${importantName}`}
+                                title={`Important Day: ${importantName}`}
                               >
                                 {!isMonthly && <Bookmark className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />}
                                 <span className="truncate">{importantName}</span>
@@ -853,7 +853,7 @@ export const AgentDashboard: React.FC = () => {
                                 s.employeeCode === emp.employeeNo) &&
                               s.date === day.iso
                           );
-                          const isSunday = day.dayName === 'Min' || day.dayName === 'Minggu';
+                          const isSunday = day.dayName === 'Sun' || day.dayName === 'Sunday';
                           const hasHoliday = !!holidays[day.iso];
                           const noteBadge = assignment
                             ? getScheduleNoteBadge(assignment.note)
@@ -869,7 +869,7 @@ export const AgentDashboard: React.FC = () => {
                                     return;
                                   }
                                   showToast(
-                                    `Karyawan sedang libur (${assignment.shiftCode}). Hari libur tidak dapat dialokasikan Agent.`,
+                                    `Employee is off duty (${assignment.shiftCode}). Off days cannot be assigned an Agent.`,
                                     'warning'
                                   );
                                   return;
@@ -877,8 +877,8 @@ export const AgentDashboard: React.FC = () => {
                                 if (!assignment && (isSunday || hasHoliday)) {
                                   showToast(
                                     hasHoliday
-                                      ? `Hari Libur (${holidays[day.iso]}) otomatis Weekly Day Off.`
-                                      : 'Hari Minggu otomatis Weekly Day Off.',
+                                      ? `Holiday (${holidays[day.iso]}) is automatically a Weekly Day Off.`
+                                      : 'Sundays are automatically Weekly Day Off.',
                                     'warning'
                                   );
                                   return;
@@ -887,7 +887,7 @@ export const AgentDashboard: React.FC = () => {
                                   handleOpenAssignment(assignment);
                                 } else if (canManageAgent) {
                                   showToast(
-                                    `${emp.name} belum memiliki jadwal shift pada ${formatDateDMY(day.iso)}. Tetapkan shift di halaman Schedule terlebih dahulu.`,
+                                    `${emp.name} has no shift scheduled on ${formatDateDMY(day.iso)}. Please assign a shift on the Schedule page first.`,
                                     'info'
                                   );
                                 }
@@ -981,7 +981,7 @@ export const AgentDashboard: React.FC = () => {
                                   isMonthly ? (
                                     <div
                                       className="h-8 w-full px-1 rounded-[5px] border border-dashed border-slate-300/75 dark:border-white/15 bg-slate-50/55 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 opacity-65 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center text-center transition-all"
-                                      title={`${assignment.shiftCode} - ${assignment.jobdeskCode}. Klik untuk alokasi Agent`}
+                                      title={`${assignment.shiftCode} - ${assignment.jobdeskCode}. Click to assign Agent`}
                                     >
                                       <span className="font-mono font-black text-[8.5px] uppercase tracking-tight leading-none whitespace-nowrap truncate">
                                         {assignment.jobdeskCode}
@@ -990,21 +990,21 @@ export const AgentDashboard: React.FC = () => {
                                   ) : (
                                     <div
                                       className="min-h-[48px] py-1.5 px-1.5 rounded-xl border border-dashed border-slate-300/75 dark:border-white/15 bg-slate-50/55 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 opacity-65 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex flex-col items-center justify-center text-center transition-all"
-                                      title={`${assignment.shiftCode} - ${assignment.jobdeskCode}. Klik untuk alokasi Agent`}
+                                      title={`${assignment.shiftCode} - ${assignment.jobdeskCode}. Click to assign Agent`}
                                     >
                                       <div className="font-mono font-black text-[10px] uppercase tracking-tight whitespace-nowrap">
                                         {assignment.shiftCode} - {assignment.jobdeskCode}
                                       </div>
                                       <div className="mt-1 px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[9px] font-bold flex items-center gap-1">
                                         <Plus className="w-2.5 h-2.5" />
-                                        <span>Isi Agent</span>
+                                        <span>Assign Agent</span>
                                       </div>
                                     </div>
                                   )
                                 ) : isMonthly ? (
                                   <div
                                     className="h-8 w-full flex items-center justify-center"
-                                    title="Belum ada Jobdesk"
+                                    title="No Jobdesk assigned"
                                   >
                                     <span className="w-4 h-4 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-[10px] flex items-center justify-center transition-all">
                                       +
@@ -1013,7 +1013,7 @@ export const AgentDashboard: React.FC = () => {
                                 ) : (
                                   <div
                                     className="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-xs flex items-center justify-center mx-auto transition-all"
-                                    title="Belum ada Jobdesk"
+                                    title="No Jobdesk assigned"
                                   >
                                     +
                                   </div>
@@ -1026,8 +1026,8 @@ export const AgentDashboard: React.FC = () => {
                                     }`}
                                     title={
                                       hasHoliday
-                                        ? `Libur Nasional: ${holidays[day.iso]}`
-                                        : 'Hari Minggu — Weekly Day Off otomatis'
+                                        ? `Public Holiday: ${holidays[day.iso]}`
+                                        : 'Sunday — automatic Weekly Day Off'
                                     }
                                   >
                                     <div className="font-mono font-black text-[8.5px] tracking-tighter leading-none whitespace-nowrap">
@@ -1041,8 +1041,8 @@ export const AgentDashboard: React.FC = () => {
                                     }`}
                                     title={
                                       hasHoliday
-                                        ? `Libur Nasional: ${holidays[day.iso]}`
-                                        : 'Hari Minggu — Weekly Day Off otomatis'
+                                        ? `Public Holiday: ${holidays[day.iso]}`
+                                        : 'Sunday — automatic Weekly Day Off'
                                     }
                                   >
                                     <div className="font-mono font-black text-[9px] text-center w-full leading-tight">WEEKLY DAY OFF</div>
@@ -1051,7 +1051,7 @@ export const AgentDashboard: React.FC = () => {
                               ) : isMonthly ? (
                                 <div
                                   className="h-8 w-full flex items-center justify-center"
-                                  title="Belum ada jadwal shift"
+                                  title="No shift scheduled"
                                 >
                                   <span className="w-4 h-4 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-[10px] flex items-center justify-center transition-all">
                                     +
@@ -1060,7 +1060,7 @@ export const AgentDashboard: React.FC = () => {
                               ) : (
                                 <div
                                   className="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-xs flex items-center justify-center mx-auto transition-all"
-                                  title="Belum ada jadwal shift"
+                                  title="No shift scheduled"
                                 >
                                   +
                                 </div>
@@ -1090,7 +1090,7 @@ export const AgentDashboard: React.FC = () => {
       <Modal
         isOpen={Boolean(editingItem)}
         onClose={() => setEditingItem(null)}
-        title="Alokasi Agent"
+        title="Agent Allocation"
         size="md"
       >
         {editingItem && (
@@ -1129,7 +1129,7 @@ export const AgentDashboard: React.FC = () => {
               <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200/80 dark:border-white/10">
                 <div className="text-slate-700 dark:text-gray-300 flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5 text-[#F9C900]" />
-                  <span>Jam Kerja:</span>
+                  <span>Working Hours:</span>
                   <strong className="font-mono text-slate-900 dark:text-white">
                     {getShiftHours(editingItem.shiftCode)}
                   </strong>
@@ -1148,7 +1148,7 @@ export const AgentDashboard: React.FC = () => {
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-700 dark:text-gray-300 flex items-center gap-1.5">
                   <Tag className="w-3.5 h-3.5 text-[#F9C900]" />
-                  <span>Pilih Agent</span>
+                  <span>Select Agent</span>
                 </label>
                 {formAgent && (
                   <span
@@ -1168,7 +1168,7 @@ export const AgentDashboard: React.FC = () => {
 
               {isEditingCt1 && (
                 <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/50 text-amber-900 dark:text-amber-200 text-[11px] font-semibold">
-                  Aturan operasional: Jobdesk <strong>CT1</strong> tidak dapat diberikan Agent.
+                  Operational rule: Jobdesk <strong>CT1</strong> cannot be assigned an Agent.
                 </div>
               )}
 
@@ -1179,7 +1179,7 @@ export const AgentDashboard: React.FC = () => {
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:border-[#F9C900] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <option value="">
-                  {isEditingCt1 ? '-- CT1 tidak dapat diberikan Agent --' : '-- Tanpa Agent (Kosongkan) --'}
+                  {isEditingCt1 ? '-- CT1 cannot be assigned an Agent --' : '-- No Agent (Clear) --'}
                 </option>
                 {customAgents.map((ag) => (
                   <option key={ag} value={ag}>
@@ -1221,15 +1221,15 @@ export const AgentDashboard: React.FC = () => {
               <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1 flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <StickyNote className="w-3.5 h-3.5 text-amber-500" />
-                  <span>Catatan / Note Roster</span>
+                  <span>Roster Notes</span>
                 </span>
-                <span className="text-[10px] text-slate-400 font-normal">Sinkron dengan Schedule & Jobdesk</span>
+                <span className="text-[10px] text-slate-400 font-normal">Synced with Schedule &amp; Jobdesk</span>
               </label>
               <textarea
                 value={formNote}
                 onChange={(e) => setFormNote(e.target.value)}
                 rows={2}
-                placeholder="Catatan tugas khusus, instruksi shift, serah terima..."
+                placeholder="Special task notes, shift instructions, handover..."
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] text-xs text-slate-800 dark:text-white focus:outline-none focus:border-[#F9C900] resize-none"
               />
             </div>
@@ -1241,7 +1241,7 @@ export const AgentDashboard: React.FC = () => {
                   onClick={handleClearAgentOnly}
                   className="px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 text-xs font-bold cursor-pointer"
                 >
-                  Kosongkan Agent
+                  Clear Agent
                 </button>
               ) : (
                 <span />
@@ -1252,15 +1252,11 @@ export const AgentDashboard: React.FC = () => {
                   type="button"
                   onClick={() => setEditingItem(null)}
                   className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
-                >
-                  Batal
-                </button>
+                >Cancel</button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-black shadow-sm cursor-pointer"
-                >
-                  Simpan Perubahan
-                </button>
+                >Save Changes</button>
               </div>
             </div>
           </form>
@@ -1271,7 +1267,7 @@ export const AgentDashboard: React.FC = () => {
       <Modal
         isOpen={Boolean(selectedAssignmentForView)}
         onClose={() => setSelectedAssignmentForView(null)}
-        title="Detail Penugasan Agent"
+        title="Agent Assignment Details"
         size="md"
       >
         {selectedAssignmentForView && (() => {
@@ -1361,7 +1357,7 @@ export const AgentDashboard: React.FC = () => {
                 <div className="pt-2 border-t border-slate-200 dark:border-white/10">
                   <div className="text-[11px] font-bold text-slate-600 dark:text-gray-300 flex items-center gap-1 mb-1">
                     <StickyNote className="w-3 h-3 text-amber-500" />
-                    <span>Catatan:</span>
+                    <span>Notes:</span>
                   </div>
                   <p className="text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-black/20 p-2.5 rounded-xl border border-slate-200/80 dark:border-white/10">
                     {selectedAssignmentForView.note}
@@ -1373,15 +1369,13 @@ export const AgentDashboard: React.FC = () => {
             <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-gray-400">
               <div className="flex items-center gap-1.5">
                 <Eye className="w-3.5 h-3.5" />
-                <span>Mode lihat (khusus Employee)</span>
+                <span>View-only mode (Employee)</span>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedAssignmentForView(null)}
                 className="px-4 py-1.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
-              >
-                Tutup
-              </button>
+              >Close</button>
             </div>
           </div>
           );
@@ -1398,14 +1392,14 @@ export const AgentDashboard: React.FC = () => {
         <form onSubmit={handleSubmitAddAgentModal} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1.5">
-              Nama / Kode Agent Baru
+              New Agent Name / Code
             </label>
             <input
               type="text"
               autoFocus
               value={newAgentModalInput}
               onChange={(e) => setNewAgentModalInput(e.target.value)}
-              placeholder="Contoh: Agent 5, Agent VIP, dll."
+              placeholder="e.g. Agent 5, Agent VIP, etc."
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#202023] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#F9C900]"
             />
           </div>
@@ -1413,7 +1407,7 @@ export const AgentDashboard: React.FC = () => {
           {newAgentModalInput.trim() && (
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-500 dark:text-gray-400">
-                Preview Label:
+                Label Preview:
               </span>
               <span
                 className={`px-3 py-1 rounded-full text-xs font-black font-mono inline-flex items-center gap-1.5 shadow-2xs ${
@@ -1435,9 +1429,7 @@ export const AgentDashboard: React.FC = () => {
               type="button"
               onClick={() => setIsAddAgentModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="submit"
               className="px-4 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-black shadow-sm flex items-center gap-1.5 cursor-pointer"

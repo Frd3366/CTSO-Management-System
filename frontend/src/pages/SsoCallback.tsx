@@ -82,7 +82,7 @@ export const SsoCallback: React.FC = () => {
               className="w-full py-2.5 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] text-xs font-extrabold flex items-center justify-center gap-1.5 border border-[#E5B800] transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Kembali ke Halaman Login</span>
+              <span>Back to Login</span>
             </Link>
           </>
         )}

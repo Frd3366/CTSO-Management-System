@@ -10,10 +10,8 @@ import {
 } from 'lucide-react';
 import { EmployeeItem, LeaveRecord, RosterChangeRequest } from '../../types';
 import {
-  MONTH_NAMES_INDO,
   expandDateRangeIso,
   formatDateDMY,
-  formatDateFullIndo,
   formatLocalDateIso,
   getTodayIso,
   parseLocalDate
@@ -58,7 +56,22 @@ type CalendarEntry =
       item: LeaveRecord;
     };
 
-const WEEKDAY_HEADERS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const WEEKDAY_HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+const MONTH_NAMES_EN = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+
+function formatDateFullEn(isoDate: string): string {
+  if (!isoDate) return '';
+  return parseLocalDate(isoDate).toLocaleDateString('en-US', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+}
 
 function getLeaveCategory(typeStr: string): 'cuti' | 'sakit' | 'ijin' {
   const t = (typeStr || '').toLowerCase();
@@ -107,9 +120,9 @@ function buildDayTooltip(
   isSunday?: boolean
 ): string {
   const parts = [formatDateDMY(iso)];
-  if (holidayName) parts.push(`Hari Libur: ${holidayName}`);
-  if (importantName) parts.push(`Hari Penting: ${importantName}`);
-  if (isSunday) parts.push('Hari Minggu');
+  if (holidayName) parts.push(`Holiday: ${holidayName}`);
+  if (importantName) parts.push(`Important Day: ${importantName}`);
+  if (isSunday) parts.push('Sunday');
   if (avatarNames.length > 0) parts.push(avatarNames.join(', '));
   return parts.join(' • ');
 }
@@ -185,8 +198,8 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
                 category: 'exchange',
                 badgeLabel: 'Shift Exchange',
                 detail: req.replacementName
-                  ? `Tukar shift dengan ${req.replacementName}`
-                  : 'Tukar shift',
+                  ? `Swap shift with ${req.replacementName}`
+                  : 'Shift exchange',
                 item: req
               });
               if (req.replacementName) {
@@ -198,7 +211,7 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
                   employeeName: req.replacementName,
                   category: 'exchange',
                   badgeLabel: 'Shift Exchange',
-                  detail: `Tukar shift dengan ${req.requesterName}`,
+                  detail: `Swap shift with ${req.requesterName}`,
                   item: req
                 });
               }
@@ -230,7 +243,7 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
         .filter((l) => l.status === 'Approved')
         .forEach((leave) => {
           const cat = getLeaveCategory(leave.type);
-          const label = cat === 'sakit' ? 'Sakit' : cat === 'ijin' ? 'Ijin' : 'Cuti';
+          const label = cat === 'sakit' ? 'Sick' : cat === 'ijin' ? 'Permit' : 'Leave';
           const dates = expandDateRangeIso(leave.startDate, leave.endDate, 366);
           dates.forEach((d) => {
             addEntry({
@@ -327,18 +340,18 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
         {selectedHoliday && (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-400/50">
             <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
-            <span>Hari Libur Nasional: {selectedHoliday}</span>
+            <span>National Holiday: {selectedHoliday}</span>
           </span>
         )}
         {selectedImportant && (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-300/80 dark:border-amber-400/50">
             <Bookmark className="w-3 h-3 text-amber-500 shrink-0" />
-            <span>Hari Penting: {selectedImportant}</span>
+            <span>Important Day: {selectedImportant}</span>
           </span>
         )}
         {selectedIsSunday && (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-50/70 dark:bg-rose-500/15 text-rose-600 dark:text-rose-200 border border-rose-200/70 dark:border-rose-400/35">
-            Hari Minggu
+            Sunday
           </span>
         )}
       </div>
@@ -353,7 +366,7 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
             <>
               <button
                 type="button"
-                aria-label="Bulan sebelumnya"
+                aria-label="Previous month"
                 onClick={handlePrevMonth}
                 className="w-9 h-9 rounded-full border border-slate-200 dark:border-white/20 bg-slate-50 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-white/15 flex items-center justify-center text-slate-700 dark:text-slate-100 cursor-pointer"
               >
@@ -361,21 +374,21 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
               </button>
               <button
                 type="button"
-                aria-label="Bulan berikutnya"
+                aria-label="Next month"
                 onClick={handleNextMonth}
                 className="w-9 h-9 rounded-full border border-slate-200 dark:border-white/20 bg-slate-50 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-white/15 flex items-center justify-center text-slate-700 dark:text-slate-100 cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
               <h2 className="text-lg sm:text-xl font-black text-[#111111] dark:text-white px-2">
-                {MONTH_NAMES_INDO[cursorMonth]} {cursorYear}
+                {MONTH_NAMES_EN[cursorMonth]} {cursorYear}
               </h2>
             </>
           ) : (
             <>
               <button
                 type="button"
-                aria-label="Tahun sebelumnya"
+                aria-label="Previous year"
                 onClick={() => setCursorYear((y) => y - 1)}
                 className="w-9 h-9 rounded-full border border-slate-200 dark:border-white/20 bg-slate-50 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-white/15 flex items-center justify-center text-slate-700 dark:text-slate-100 cursor-pointer"
               >
@@ -383,14 +396,14 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
               </button>
               <button
                 type="button"
-                aria-label="Tahun berikutnya"
+                aria-label="Next year"
                 onClick={() => setCursorYear((y) => y + 1)}
                 className="w-9 h-9 rounded-full border border-slate-200 dark:border-white/20 bg-slate-50 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-white/15 flex items-center justify-center text-slate-700 dark:text-slate-100 cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
               <h2 className="text-lg sm:text-xl font-black text-[#111111] dark:text-white px-2">
-                Kalender {cursorYear}
+                {cursorYear} Calendar
               </h2>
             </>
           )}
@@ -409,7 +422,7 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
           <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/20 text-[11px] font-bold">
             {(
               [
-                { id: 'all', label: 'Semua' },
+                { id: 'all', label: 'All' },
                 { id: 'shifts', label: 'Shift' },
                 { id: 'leaves', label: 'Leaves' }
               ] as const
@@ -441,7 +454,7 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
               }`}
             >
               <Minimize2 className="w-3 h-3" />
-              <span>Per Bulan</span>
+              <span>Monthly</span>
             </button>
             <button
               type="button"
@@ -453,7 +466,7 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
               }`}
             >
               <Maximize2 className="w-3 h-3" />
-              <span>1 Tahun</span>
+              <span>1 Year</span>
             </button>
           </div>
         </div>
@@ -471,23 +484,21 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-sm bg-[#F9C900]" />
-          Cuti
+          Leave
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-sm bg-rose-300" />
-          Sakit / Ijin
+          Sick / Permit
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-sm bg-rose-100 dark:bg-rose-500/20 border border-rose-400 dark:border-rose-400/60" />
-          Hari Minggu
+          Sunday
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-rose-500" />
-          Hari Libur
-        </span>
+          <span className="w-2 h-2 rounded-full bg-rose-500" />Holidays</span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-amber-500" />
-          Hari Penting
+          Important Day
         </span>
         <span className="ml-auto text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
           Approved Only
@@ -551,13 +562,13 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
                       {isHoliday && (
                         <span
                           className="w-2 h-2 rounded-full bg-rose-500 ring-1 ring-white dark:ring-[#22242C]"
-                          title={`Hari Libur: ${holidayName}`}
+                          title={`Holiday: ${holidayName}`}
                         />
                       )}
                       {isImportant && (
                         <span
                           className="w-2 h-2 rounded-full bg-amber-500 ring-1 ring-white dark:ring-[#22242C]"
-                          title={`Hari Penting: ${importantName}`}
+                          title={`Important Day: ${importantName}`}
                         />
                       )}
                     </div>
@@ -622,13 +633,13 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
           <div className="pt-4 border-t border-slate-100 dark:border-white/15 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-slate-500 dark:text-neutral-300 font-medium">
-                {formatDateFullIndo(selectedDate)}:{' '}
+                {formatDateFullEn(selectedDate)}:{' '}
                 <strong className="text-slate-900 dark:text-white">
-                  {selectedEntries.length} pengajuan disetujui
+                  {selectedEntries.length} approved requests
                 </strong>
               </span>
               <span className="font-bold font-mono text-[#111111] dark:text-[#F9C900]">
-                {monthApprovedCount} Total Bulan Ini
+                {monthApprovedCount} Total This Month
               </span>
             </div>
 
@@ -686,14 +697,14 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
       {viewMode === 'year' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-neutral-300">
-            <span>Klik bulan untuk membuka detail per bulan, atau klik tanggal aktif untuk melihat daftar.</span>
+            <span>Click a month to open monthly details, or click an active date to view the list.</span>
             <span className="font-bold font-mono text-[#111111] dark:text-[#F9C900]">
               {yearApprovedCount} Approved ({cursorYear})
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            {MONTH_NAMES_INDO.map((monthName, mIdx) => {
+            {MONTH_NAMES_EN.map((monthName, mIdx) => {
               const cells = buildMonthCells(cursorYear, mIdx);
               const mPrefix = `${cursorYear}-${String(mIdx + 1).padStart(2, '0')}`;
               let mActiveDays = 0;
@@ -718,7 +729,7 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
                       {monthName}
                     </span>
                     <span className="text-[10px] font-mono font-bold text-slate-400 dark:text-neutral-300">
-                      {mActiveDays > 0 ? `${mActiveDays} hari aktif` : '-'}
+                      {mActiveDays > 0 ? `${mActiveDays} active days` : '-'}
                     </span>
                   </button>
 
@@ -821,7 +832,7 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
             selectedIsSunday) && (
             <div className="pt-4 border-t border-slate-100 dark:border-white/15 space-y-2.5">
               <div className="text-xs font-bold text-slate-800 dark:text-white">
-                Detail Tanggal Terpilih: {formatDateFullIndo(selectedDate)} ({selectedEntries.length})
+                Selected Date Details: {formatDateFullEn(selectedDate)} ({selectedEntries.length})
               </div>
               {selectedDayNotices}
               {selectedEntries.length > 0 && (

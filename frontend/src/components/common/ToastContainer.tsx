@@ -46,7 +46,7 @@ export const ToastContainer: React.FC = () => {
     <div
       className="fixed bottom-6 left-6 z-[200] pointer-events-none flex flex-col gap-2 max-w-sm w-full transition-all duration-200"
       aria-live="polite"
-      aria-label="Notifikasi toast operasional"
+      aria-label="Operational toast notifications"
     >
       {visibleToasts.map((toast) => {
         const style = TOAST_STYLES[toast.type];
@@ -67,7 +67,7 @@ export const ToastContainer: React.FC = () => {
               type="button"
               onClick={() => dismissToast(toast.id)}
               className="text-[#647084] hover:text-[#111111] p-1 rounded transition-colors shrink-0"
-              aria-label="Tutup notifikasi"
+              aria-label="Close notification"
             >
               <X className="w-3.5 h-3.5" />
             </button>

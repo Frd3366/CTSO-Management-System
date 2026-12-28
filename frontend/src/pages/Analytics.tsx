@@ -215,11 +215,11 @@ const EmployeeComboChart: React.FC<EmployeeComboChartProps> = ({
             <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 animate-pulse" />
             <h2 className="text-sm font-black text-[#0F172A] dark:text-white tracking-tight flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>Grafik Garis & Batang: Beban Kerja & Hari Libur Karyawan</span>
+              <span>Line &amp; Bar Chart: Employee Workload &amp; Holiday Work</span>
             </h2>
           </div>
           <p className="text-xs text-slate-500 dark:text-gray-400 mt-1">
-            Kombinasi grafik batang (Total Hari Masuk Kerja) dan garis (Hari Kerja Jatuh di Hari Libur & Minggu) per personel periode {monthName}.
+            Combined bar chart (Total Working Days) and line chart (Working Days on Holidays &amp; Sundays) per employee for {monthName}.
           </p>
         </div>
 
@@ -229,15 +229,15 @@ const EmployeeComboChart: React.FC<EmployeeComboChartProps> = ({
           <div className="flex items-center gap-3 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-[11px] font-semibold text-slate-700 dark:text-gray-300">
             <div className="flex items-center gap-1.5">
               <span className="w-3.5 h-3 rounded-xs bg-indigo-600" />
-              <span>Batang: Hari Kerja</span>
+              <span>Bars: Working Days</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-rose-200 dark:ring-rose-950" />
-              <span>Garis: Libur / Minggu</span>
+              <span>Line: Holiday / Sunday</span>
             </div>
             <div className="hidden sm:flex items-center gap-1.5 text-slate-400 dark:text-gray-500">
               <span className="w-3 h-0.5 border-b border-dashed border-slate-400" />
-              <span>Rerata Tim</span>
+              <span>Team Avg</span>
             </div>
           </div>
 
@@ -245,14 +245,14 @@ const EmployeeComboChart: React.FC<EmployeeComboChartProps> = ({
           <div className="flex items-center gap-1 text-xs">
             <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
             <select
-              aria-label="Urutkan data grafik"
+              aria-label="Sort chart data"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
               className="text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-slate-400 cursor-pointer"
             >
-              <option value="working-desc">Hari Kerja Terbanyak</option>
-              <option value="holiday-desc">Kerja Libur Terbanyak</option>
-              <option value="name-asc">Nama Karyawan (A-Z)</option>
+              <option value="working-desc">Most Working Days</option>
+              <option value="holiday-desc">Most Holiday Work</option>
+              <option value="name-asc">Employee Name (A-Z)</option>
             </select>
           </div>
 
@@ -260,12 +260,12 @@ const EmployeeComboChart: React.FC<EmployeeComboChartProps> = ({
           <div className="flex items-center gap-1 text-xs">
             <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
             <select
-              aria-label="Batasi jumlah personel di grafik"
+              aria-label="Limit employees shown in chart"
               value={limit}
               onChange={(e) => setLimit(e.target.value as any)}
               className="text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-slate-400 cursor-pointer"
             >
-              <option value="all">Semua ({data.length})</option>
+              <option value="all">All ({data.length})</option>
               <option value="15">Top 15</option>
               <option value="10">Top 10</option>
             </select>
@@ -277,49 +277,49 @@ const EmployeeComboChart: React.FC<EmployeeComboChartProps> = ({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/20">
           <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
-            Masuk Kerja Tertinggi
+            Highest Working Days
           </div>
           <div className="text-sm font-black text-slate-900 dark:text-white mt-0.5 truncate">
             {stats.maxWorkingEmp}
           </div>
           <div className="text-[11px] font-mono font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">
-            {stats.maxWorking} Hari Kerja
+            {stats.maxWorking} Working Days
           </div>
         </div>
 
         <div className="p-3 rounded-xl bg-rose-50/60 dark:bg-rose-950/20">
           <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
-            Kerja Libur Tertinggi
+            Highest Holiday Work
           </div>
           <div className="text-sm font-black text-slate-900 dark:text-white mt-0.5 truncate">
             {stats.maxHolidayEmp}
           </div>
           <div className="text-[11px] font-mono font-bold text-rose-600 dark:text-rose-400 mt-0.5">
-            {stats.maxHoliday} Shift Libur / Minggu
+            {stats.maxHoliday} Holiday / Sun Shifts
           </div>
         </div>
 
         <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-gray-400">
-            Rata-rata Tim
+            Team Average
           </div>
           <div className="text-sm font-black text-slate-900 dark:text-white mt-0.5">
-            {stats.avgWorking.toFixed(1)} <span className="text-[11px] font-normal text-slate-500">hari/orang</span>
+            {stats.avgWorking.toFixed(1)} <span className="text-[11px] font-normal text-slate-500">days/emp</span>
           </div>
           <div className="text-[10px] text-slate-500 dark:text-gray-400 mt-0.5 truncate">
-            Baseline shift bulanan
+            Monthly shift baseline
           </div>
         </div>
 
         <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/20">
           <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-            Personel Masuk Libur
+            Holiday Duty Employees
           </div>
           <div className="text-sm font-black text-slate-900 dark:text-white mt-0.5">
-            {stats.staffOnHolidays} <span className="text-[11px] font-normal text-slate-500">orang</span>
+            {stats.staffOnHolidays} <span className="text-[11px] font-normal text-slate-500">employees</span>
           </div>
           <div className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5 font-medium truncate">
-            Total {stats.totalHolidayShifts} shift di hari libur
+            Total {stats.totalHolidayShifts} shifts on holidays
           </div>
         </div>
       </div>
@@ -327,7 +327,7 @@ const EmployeeComboChart: React.FC<EmployeeComboChartProps> = ({
       {/* SVG Combo Chart Display */}
       {sortedData.length === 0 ? (
         <div className="py-12 text-center text-xs text-slate-500 italic border border-dashed border-slate-200 dark:border-white/10 rounded-xl">
-          Tidak ada data karyawan yang sesuai dengan kriteria filter saat ini.
+          No employee data matches the current filter criteria.
         </div>
       ) : (
         <div className="relative overflow-x-auto pb-2 select-none">
@@ -351,29 +351,29 @@ const EmployeeComboChart: React.FC<EmployeeComboChartProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1.5 text-indigo-300 dark:text-indigo-600 font-semibold">
                       <span className="w-2.5 h-2.5 rounded-xs bg-indigo-500" />
-                      Hari Kerja:
+                      Working Days:
                     </span>
-                    <span className="font-mono font-black">{hoveredItem.data.totalWorkingShifts} hari</span>
+                    <span className="font-mono font-black">{hoveredItem.data.totalWorkingShifts} days</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1.5 text-rose-300 dark:text-rose-600 font-semibold">
                       <span className="w-2 h-2 rounded-full bg-rose-500" />
-                      Kerja di Libur:
+                      Holiday Work:
                     </span>
                     <span className="font-mono font-black text-rose-300 dark:text-rose-600">
-                      {hoveredItem.data.totalWorkOnHolidays} hari
+                      {hoveredItem.data.totalWorkOnHolidays} days
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500">
-                    <span>Libur Nasional: {hoveredItem.data.holidayWorkCount} &bull; Minggu: {hoveredItem.data.sundayWorkCount}</span>
+                    <span>Public Holidays: {hoveredItem.data.holidayWorkCount} &bull; Sundays: {hoveredItem.data.sundayWorkCount}</span>
                   </div>
                   <div className="flex items-center justify-between text-[11px] pt-1">
-                    <span className="text-slate-400 dark:text-slate-500">Hari Off:</span>
-                    <span className="font-mono">{hoveredItem.data.totalOffShifts} hari</span>
+                    <span className="text-slate-400 dark:text-slate-500">Off Days:</span>
+                    <span className="font-mono">{hoveredItem.data.totalOffShifts} days</span>
                   </div>
                 </div>
                 <div className="mt-2 pt-1 border-t border-slate-800 dark:border-slate-100 text-[9px] text-indigo-400 dark:text-indigo-600 text-center font-bold">
-                  Klik untuk melihat kalender detail
+                  Click to view calendar details
                 </div>
               </div>
             </div>
@@ -459,7 +459,7 @@ const EmployeeComboChart: React.FC<EmployeeComboChartProps> = ({
                   fontWeight="bold"
                   className="fill-slate-600 dark:fill-slate-300 font-mono"
                 >
-                  Rerata {stats.avgWorking.toFixed(1)}
+                  Avg {stats.avgWorking.toFixed(1)}
                 </text>
               </g>
             )}
@@ -634,7 +634,7 @@ const EmployeeShiftLineChart: React.FC<EmployeeShiftLineChartProps> = ({ empId, 
   if (points.length === 0) {
     return (
       <div className="h-[112px] rounded-xl bg-slate-50/70 dark:bg-white/[0.02] border border-slate-100 dark:border-white/10 flex items-center justify-center text-[11px] text-slate-400 italic">
-        Belum ada master shift aktif
+        No active shift master data
       </div>
     );
   }
@@ -668,7 +668,7 @@ const EmployeeShiftLineChart: React.FC<EmployeeShiftLineChartProps> = ({ empId, 
         viewBox={`0 0 ${width} ${height}`}
         className="w-full h-[112px] overflow-visible"
         role="img"
-        aria-label="Grafik garis perbandingan shift kerja"
+        aria-label="Work shift comparison line chart"
       >
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -719,7 +719,7 @@ const EmployeeShiftLineChart: React.FC<EmployeeShiftLineChartProps> = ({ empId, 
               stroke="#FFFFFF"
               strokeWidth={1.6}
             >
-              <title>{`${c.name} (${c.code}): ${c.count} kali`}</title>
+              <title>{`${c.name} (${c.code}): ${c.count} times`}</title>
             </circle>
             <text
               x={c.x}
@@ -841,7 +841,7 @@ const SummaryShiftLineChart: React.FC<{
               Schedule
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-gray-400">
-              Periode {periodLabel} • Klik legenda di bawah untuk sembunyikan/tampilkan garis
+              Period {periodLabel} • Click legend below to show/hide lines
             </p>
           </div>
         </div>
@@ -849,7 +849,7 @@ const SummaryShiftLineChart: React.FC<{
 
       {count === 0 ? (
         <div className="py-12 text-center text-xs text-slate-400 italic">
-          Tidak ada tanggal pada rentang periode yang dipilih.
+          No dates in the selected period range.
         </div>
       ) : (
         <div className="relative overflow-x-auto">
@@ -1078,7 +1078,7 @@ const SummaryJobdeskDonutChart: React.FC<{
 
       {total === 0 ? (
         <div className="py-14 text-center text-xs text-slate-400 italic">
-          Belum ada data alokasi jobdesk pada periode ini.
+          No jobdesk allocation data in this period.
         </div>
       ) : (
         <div className="flex flex-col sm:flex-row items-center justify-center gap-6 py-2">
@@ -1209,7 +1209,7 @@ const SummaryAgentBarChart: React.FC<{
 
       {sorted.length === 0 || total === 0 ? (
         <div className="py-14 text-center text-xs text-slate-400 italic">
-          Belum ada data alokasi agent pada periode ini.
+          No agent allocation data in this period.
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-5">
@@ -1397,14 +1397,14 @@ export const Analytics: React.FC = () => {
 
   const currentYear = currentAnchorDate.getFullYear();
   const currentMonth = currentAnchorDate.getMonth(); // 0-indexed
-  const monthName = currentAnchorDate.toLocaleString('id-ID', { month: 'long', year: 'numeric' });
+  const monthName = currentAnchorDate.toLocaleString('en-US', { month: 'long', year: 'numeric' });
 
   // Generate all days in the current month
   const daysInMonth = useMemo(() => {
     const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
     const list = [];
-    const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-    const fullDayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const fullDayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
     for (let i = 1; i <= totalDays; i++) {
       const d = new Date(currentYear, currentMonth, i);
@@ -1593,7 +1593,7 @@ export const Analytics: React.FC = () => {
 
             holidayWorkAssignments.push({
               ...s,
-              holidayReason: holidayName ? `Libur Nasional: ${holidayName}` : 'Hari Minggu (Weekend Rest)'
+              holidayReason: holidayName ? `Public Holiday: ${holidayName}` : 'Sunday (Weekend Rest)'
             });
           }
         }
@@ -1734,15 +1734,15 @@ export const Analytics: React.FC = () => {
   const handleExportCSV = () => {
     if (activeTab === 'employee') {
       const headers = [
-        'Nama Karyawan',
+        'Employee Name',
         'Employee ID',
-        'Posisi',
-        'Lokasi',
-        'Total Shift Kerja',
-        'Total Libur/OFF',
-        'Kerja Hari Libur (Total)',
-        'Kerja Libur Nasional',
-        'Kerja Hari Minggu',
+        'Position',
+        'Location',
+        'Total Working Shifts',
+        'Total Off Days',
+        'Holiday Work (Total)',
+        'Public Holiday Work',
+        'Sunday Work',
         ...shifts.map((s) => `Shift ${s.code}`),
         ...jobdesks.map((j) => `Jobdesk ${j.code}`),
         'Jobdesk Unassigned'
@@ -1767,34 +1767,34 @@ export const Analytics: React.FC = () => {
       const encodedUri = encodeURI(csvContent);
       const link = document.createElement('a');
       link.setAttribute('href', encodedUri);
-      link.setAttribute('download', `Analisis_Employee_${currentYear}_${currentMonth + 1}.csv`);
+      link.setAttribute('download', `Employee_Analytics_${currentYear}_${currentMonth + 1}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
     } else if (activeTab === 'shifting') {
       const headers = [
-        'Tanggal',
-        'Hari',
-        'Status Libur',
-        'Total Staf Kerja',
-        'Total Off Day',
+        'Date',
+        'Day',
+        'Holiday Status',
+        'Total Working Staff',
+        'Total Off Days',
         ...shifts.map((s) => `Shift ${s.code}`),
         ...jobdesks.map((j) => `Jobdesk ${j.code}`),
-        'Jobdesk Tanpa Alokasi',
+        'Unassigned Jobdesk',
         ...allAgents.map((a) => `Agent ${a}`),
-        'Tanpa Agent'
+        'No Agent'
       ];
 
       const rows = dailyShiftingData.map((d) => [
         d.iso,
         d.fullDayName,
         d.holidayName
-          ? `Libur (${d.holidayName})`
+          ? `Holiday (${d.holidayName})`
           : d.importantName
-          ? `Hari Penting (${d.importantName})`
+          ? `Important Day (${d.importantName})`
           : d.isSunday
-          ? 'Minggu'
-          : 'Hari Kerja',
+          ? 'Sunday'
+          : 'Workday',
         d.totalWorking,
         d.totalOff,
         ...shifts.map((s) => d.shiftCounts[s.code] || 0),
@@ -1808,7 +1808,7 @@ export const Analytics: React.FC = () => {
       const encodedUri = encodeURI(csvContent);
       const link = document.createElement('a');
       link.setAttribute('href', encodedUri);
-      link.setAttribute('download', `Analisis_Shifting_Harian_${currentYear}_${currentMonth + 1}.csv`);
+      link.setAttribute('download', `Daily_Shifting_Analytics_${currentYear}_${currentMonth + 1}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -1821,9 +1821,9 @@ export const Analytics: React.FC = () => {
         <div className="w-14 h-14 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/40 flex items-center justify-center mx-auto mb-4">
           <AlertTriangle className="w-7 h-7" />
         </div>
-        <h2 className="text-xl font-black text-[#0F172A] dark:text-white">Akses Dibatasi</h2>
+        <h2 className="text-xl font-black text-[#0F172A] dark:text-white">Access Restricted</h2>
         <p className="text-xs text-slate-500 dark:text-gray-400 mt-2 leading-relaxed">
-          Hanya pengguna dengan peran <strong>Admin</strong> atau <strong>Supervisor (SPV)</strong> yang diizinkan untuk mengakses halaman analitik.
+          Only users with the <strong>Admin</strong> or <strong>Supervisor (SPV)</strong> role are allowed to access the analytics page.
         </p>
       </div>
     );
@@ -1835,10 +1835,10 @@ export const Analytics: React.FC = () => {
       <div className="bg-white dark:bg-[#18181A] p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-[#0F172A] dark:text-[#F2F4F7] tracking-tight">
-            Analisis Shifting & Personel
+            Employee & Schedule Analytics
           </h1>
           <p className="text-xs text-slate-600 dark:text-gray-300 mt-0.5">
-            Monitoring beban shifting per karyawan, alokasi kode jobdesk, dan kerja di hari libur.
+            Monitor employee shift workload, jobdesk code allocation, and holiday work.
           </p>
         </div>
 
@@ -1848,7 +1848,7 @@ export const Analytics: React.FC = () => {
             <button
               type="button"
               onClick={() => handleNavigateMonth('prev')}
-              aria-label="Bulan sebelumnya"
+              aria-label="Previous month"
               className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -1862,7 +1862,7 @@ export const Analytics: React.FC = () => {
             <button
               type="button"
               onClick={() => handleNavigateMonth('next')}
-              aria-label="Bulan berikutnya"
+              aria-label="Next month"
               className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 transition-colors"
             >
               <ChevronRight className="w-4 h-4" />
@@ -1873,7 +1873,7 @@ export const Analytics: React.FC = () => {
           <div
             className="flex items-center p-1 rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-100/80 dark:bg-white/5 text-xs"
             role="group"
-            aria-label="Filter Lokasi Hub"
+            aria-label="Hub Location Filter"
           >
             {(['All', 'Badung', 'Denpasar'] as const).map((loc) => {
               const label = loc === 'All' ? 'All Hubs' : loc;
@@ -1913,7 +1913,7 @@ export const Analytics: React.FC = () => {
         {/* 1. Karyawan Teranalisis */}
         <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col justify-between min-h-[120px]">
           <div className="flex items-center justify-between w-full">
-            <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Personel Dianalisis</span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Employees Analyzed</span>
             <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 flex items-center justify-center">
               <Users className="w-4 h-4" />
             </div>
@@ -1923,7 +1923,7 @@ export const Analytics: React.FC = () => {
               {kpis.activeStaffCount}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-gray-400 mt-1">
-              Karyawan tercakup di {locationFilter === 'All' ? 'semua hub' : locationFilter}
+              Employees covered across {locationFilter === 'All' ? 'all hubs' : locationFilter}
             </div>
           </div>
         </div>
@@ -1931,7 +1931,7 @@ export const Analytics: React.FC = () => {
         {/* 2. Total Shift Kerja */}
         <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col justify-between min-h-[120px]">
           <div className="flex items-center justify-between w-full">
-            <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Total Hari Kerja Aktif</span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Total Active Working Days</span>
             <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
               <UserCheck className="w-4 h-4" />
             </div>
@@ -1941,7 +1941,7 @@ export const Analytics: React.FC = () => {
               {kpis.totalWorkingShiftsMonth}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-gray-400 mt-1">
-              Shift tugas dinas (tidak termasuk OFF/Cuti)
+              Active duty shifts (excluding OFF/Leave)
             </div>
           </div>
         </div>
@@ -1949,7 +1949,7 @@ export const Analytics: React.FC = () => {
         {/* 3. Kerja di Hari Libur */}
         <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col justify-between min-h-[120px]">
           <div className="flex items-center justify-between w-full">
-            <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Dinas di Hari Libur</span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Holiday Duty</span>
             <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 flex items-center justify-center">
               <AlertTriangle className="w-4 h-4" />
             </div>
@@ -1959,7 +1959,7 @@ export const Analytics: React.FC = () => {
               {kpis.totalHolidayWorkMonth}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-gray-400 mt-1">
-              Hari kerja jatuh pada Minggu / Tanggal Merah
+              Workdays falling on Sundays / Public Holidays
             </div>
           </div>
         </div>
@@ -1967,17 +1967,17 @@ export const Analytics: React.FC = () => {
         {/* 4. Rata-rata Shift per Karyawan */}
         <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col justify-between min-h-[120px]">
           <div className="flex items-center justify-between w-full">
-            <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Rerata Shift / Personel</span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Avg Shifts / Employee</span>
             <div className="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40 flex items-center justify-center">
               <Clock className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2">
             <div className="text-2xl sm:text-3xl font-black text-[#0F172A] dark:text-white font-mono tracking-tight">
-              {kpis.avgShiftsPerStaff} <span className="text-xs font-normal text-slate-500">shift/bln</span>
+              {kpis.avgShiftsPerStaff} <span className="text-xs font-normal text-slate-500">shifts/mo</span>
             </div>
             <div className="text-[11px] text-slate-500 dark:text-gray-400 mt-1">
-              Keseimbangan beban kerja operasional
+              Operational workload balance
             </div>
           </div>
         </div>
@@ -2068,8 +2068,8 @@ export const Analytics: React.FC = () => {
               }`}
               title={
                 summaryDateMode === 'custom'
-                  ? 'Klik untuk kembali mengikuti bulan utama'
-                  : 'Aktifkan rentang tanggal kustom'
+                  ? 'Click to return to main month'
+                  : 'Enable custom date range'
               }
             >
               <Calendar className="w-3.5 h-3.5" />
@@ -2085,7 +2085,7 @@ export const Analytics: React.FC = () => {
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Cari karyawan, Employee ID..."
+                  placeholder="Search employee, Employee ID..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-8 pr-2.5 h-8 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-white placeholder-slate-400 w-44 sm:w-56 focus:outline-none focus:ring-1 focus:ring-[#F9C900]"
@@ -2095,7 +2095,7 @@ export const Analytics: React.FC = () => {
 
             <div
               role="group"
-              aria-label="Pilihan tampilan"
+              aria-label="View option"
               className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10"
             >
               <button
@@ -2140,7 +2140,7 @@ export const Analytics: React.FC = () => {
           <div className="space-y-4">
             {employeeAnalysisData.length === 0 ? (
               <div className="bg-white dark:bg-[#18181A] p-12 rounded-2xl border border-slate-200/80 dark:border-white/10 text-center text-xs text-slate-500 italic shadow-xs">
-                Tidak ada karyawan yang sesuai dengan kriteria filter.
+                No employees match the filter criteria.
               </div>
             ) : viewLayout === 'list' ? (
               <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs overflow-hidden">
@@ -2148,10 +2148,10 @@ export const Analytics: React.FC = () => {
                   <table className="w-full text-left border-collapse text-xs">
                     <thead className="bg-slate-50 dark:bg-white/[0.04] border-b border-slate-200 dark:border-white/10 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
                       <tr>
-                        <th className="py-3 px-4 whitespace-nowrap">Karyawan</th>
-                        <th className="py-3 px-3 text-center whitespace-nowrap">Hari Kerja</th>
-                        <th className="py-3 px-3 text-center whitespace-nowrap">Libur</th>
-                        <th className="py-3 px-3 text-center whitespace-nowrap">Kerja di Libur</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Employee</th>
+                        <th className="py-3 px-3 text-center whitespace-nowrap">Working Days</th>
+                        <th className="py-3 px-3 text-center whitespace-nowrap">Off</th>
+                        <th className="py-3 px-3 text-center whitespace-nowrap">Holiday Work</th>
                         {workingShiftsMaster.map((sh) => (
                           <th key={`emp-th-${sh.code}`} className="py-3 px-2.5 text-center whitespace-nowrap">
                             <span className="inline-flex items-center gap-1 font-mono">
@@ -2163,7 +2163,7 @@ export const Analytics: React.FC = () => {
                             </span>
                           </th>
                         ))}
-                        <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
+                        <th className="py-3 px-4 text-right whitespace-nowrap">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
@@ -2235,7 +2235,7 @@ export const Analytics: React.FC = () => {
                                 }}
                                 className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 text-[11px] font-bold transition-colors cursor-pointer"
                               >
-                                Rincian
+                                Details
                               </button>
                             </td>
                           </tr>
@@ -2301,7 +2301,7 @@ export const Analytics: React.FC = () => {
                           onClick={() => setSelectedEmpModal(d)}
                           className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 text-[11px] font-bold transition-colors shrink-0 cursor-pointer"
                         >
-                          Rincian
+                          Details
                         </button>
                       </div>
 
@@ -2311,18 +2311,14 @@ export const Analytics: React.FC = () => {
                           <div className="text-base font-black font-mono text-[#0F172A] dark:text-white leading-none">
                             {d.totalWorkingShifts}
                           </div>
-                          <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
-                            Hari Kerja
-                          </div>
+                          <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">Working Days</div>
                         </div>
 
                         <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
                           <div className="text-base font-black font-mono text-[#0F172A] dark:text-white leading-none">
                             {d.totalOffShifts}
                           </div>
-                          <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
-                            Libur
-                          </div>
+                          <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">Off</div>
                         </div>
 
                         <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
@@ -2330,7 +2326,7 @@ export const Analytics: React.FC = () => {
                             {d.totalWorkOnHolidays}
                           </div>
                           <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
-                            Kerja di Libur
+                            Holiday Work
                           </div>
                         </div>
                       </div>
@@ -2340,7 +2336,7 @@ export const Analytics: React.FC = () => {
                         <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 dark:text-gray-400">
                           <span className="flex items-center gap-1">
                             <TrendingUp className="w-3 h-3 text-[#E5B800] dark:text-[#F9C900]" />
-                            <span>Perbandingan Shift ({monthName})</span>
+                            <span>Shift Comparison ({monthName})</span>
                           </span>
                         </div>
                         <EmployeeShiftLineChart empId={emp.id} points={linePoints} />
@@ -2369,7 +2365,7 @@ export const Analytics: React.FC = () => {
             {/* Daily Shifting: Card View or List View */}
             {visibleDays.length === 0 ? (
               <div className="bg-white dark:bg-[#18181A] p-12 rounded-2xl border border-slate-200/80 dark:border-white/10 text-center text-xs text-slate-400 italic shadow-xs">
-                Belum ada jadwal aktif pada bulan ini.
+                No active schedules for this month.
               </div>
             ) : viewLayout === 'list' ? (
               <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs overflow-hidden">
@@ -2377,9 +2373,9 @@ export const Analytics: React.FC = () => {
                   <table className="w-full text-left border-collapse text-xs">
                     <thead className="bg-slate-50 dark:bg-white/[0.04] border-b border-slate-200 dark:border-white/10 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
                       <tr>
-                        <th className="py-3 px-4 whitespace-nowrap">Tanggal</th>
-                        <th className="py-3 px-3 text-center whitespace-nowrap">Aktif</th>
-                        <th className="py-3 px-3 text-center whitespace-nowrap">Libur</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Date</th>
+                        <th className="py-3 px-3 text-center whitespace-nowrap">Active</th>
+                        <th className="py-3 px-3 text-center whitespace-nowrap">Off</th>
                         {workingShiftsMaster.map((sh) => (
                           <th key={`day-th-${sh.code}`} className="py-3 px-2.5 text-center whitespace-nowrap">
                             <span className="inline-flex items-center gap-1 font-mono">
@@ -2393,7 +2389,7 @@ export const Analytics: React.FC = () => {
                         ))}
                         <th className="py-3 px-3 whitespace-nowrap">Jobdesk</th>
                         {hasAgents && <th className="py-3 px-3 whitespace-nowrap">Agent</th>}
-                        <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
+                        <th className="py-3 px-4 text-right whitespace-nowrap">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
@@ -2425,9 +2421,7 @@ export const Analytics: React.FC = () => {
                                   {formatDateDMY(d.iso)}
                                 </span>
                                 {d.isToday && (
-                                  <span className="px-1.5 py-0.5 rounded-md text-[8.5px] font-black bg-[#F9C900] text-[#0F172A]">
-                                    HARI INI
-                                  </span>
+                                  <span className="px-1.5 py-0.5 rounded-md text-[8.5px] font-black bg-[#F9C900] text-[#0F172A]">TODAY</span>
                                 )}
                               </div>
                               {d.holidayName && (
@@ -2511,9 +2505,7 @@ export const Analytics: React.FC = () => {
                                   setSelectedDayModal(d);
                                 }}
                                 className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 text-[11px] font-bold transition-colors cursor-pointer"
-                              >
-                                Detail
-                              </button>
+                              >Details</button>
                             </td>
                           </tr>
                         );
@@ -2572,9 +2564,7 @@ export const Analytics: React.FC = () => {
                                 {d.fullDayName}
                               </span>
                               {d.isToday && (
-                                <span className="px-1.5 py-0.5 rounded-md text-[8.5px] font-black bg-[#F9C900] text-[#0F172A]">
-                                  HARI INI
-                                </span>
+                                <span className="px-1.5 py-0.5 rounded-md text-[8.5px] font-black bg-[#F9C900] text-[#0F172A]">TODAY</span>
                               )}
                             </div>
                             <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
@@ -2599,17 +2589,13 @@ export const Analytics: React.FC = () => {
                             <div className="text-xs font-black font-mono text-[#0F172A] dark:text-white leading-none">
                               {d.totalWorking}
                             </div>
-                            <div className="text-[8.5px] font-bold text-slate-500 dark:text-gray-400 mt-0.5">
-                              Aktif
-                            </div>
+                            <div className="text-[8.5px] font-bold text-slate-500 dark:text-gray-400 mt-0.5">Active</div>
                           </div>
                           <div className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/10 text-center min-w-[42px]">
                             <div className="text-xs font-black font-mono text-slate-600 dark:text-gray-300 leading-none">
                               {d.totalOff}
                             </div>
-                            <div className="text-[8.5px] font-bold text-slate-400 dark:text-gray-500 mt-0.5">
-                              Libur
-                            </div>
+                            <div className="text-[8.5px] font-bold text-slate-400 dark:text-gray-500 mt-0.5">Off</div>
                           </div>
                         </div>
                       </div>
@@ -2634,7 +2620,7 @@ export const Analytics: React.FC = () => {
                                       width: `${pct}%`,
                                       backgroundColor: sh.color || '#0284C7'
                                     }}
-                                    title={`Shift ${sh.code}: ${count} personel`}
+                                    title={`Shift ${sh.code}: ${count} employees`}
                                   />
                                 );
                               })}
@@ -2655,7 +2641,7 @@ export const Analytics: React.FC = () => {
                                     ? 'bg-slate-50 dark:bg-white/[0.05] border-slate-200/90 dark:border-white/15'
                                     : 'bg-transparent border-slate-100 dark:border-white/5 opacity-45'
                                 }`}
-                                title={`${sh.code} (${sh.name}): ${count} personel`}
+                                title={`${sh.code} (${sh.name}): ${count} employees`}
                               >
                                 <div className="flex items-center justify-center gap-1">
                                   <span
@@ -2725,10 +2711,10 @@ export const Analytics: React.FC = () => {
                       {/* Footer Link */}
                       <div className="w-full pt-2 border-t border-slate-100 dark:border-white/5 flex items-center justify-between text-[11px]">
                         <span className="text-slate-400 dark:text-gray-500 font-medium">
-                          {isEmptyDay ? 'Belum ada roster' : `${d.dayAssignments.length} total penugasan`}
+                          {isEmptyDay ? 'No roster yet' : `${d.dayAssignments.length} total assignments`}
                         </span>
                         <span className="inline-flex items-center gap-0.5 font-bold text-slate-600 dark:text-gray-300 group-hover:text-[#0F172A] dark:group-hover:text-[#F9C900] transition-colors">
-                          <span>Lihat Tabel Detail</span>
+                          <span>View Detail Table</span>
                           <ChevronRight className="w-3.5 h-3.5" />
                         </span>
                       </div>
@@ -2786,7 +2772,7 @@ export const Analytics: React.FC = () => {
             return true;
           });
 
-          const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+          const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
           const rows: SummaryDailyRow[] = [];
           const cur = parseLocalDate(summaryStartDate);
           const end = parseLocalDate(summaryEndDate);
@@ -2931,10 +2917,10 @@ export const Analytics: React.FC = () => {
                 })()}
                 <div className="min-w-0">
                   <h3 className="text-base font-black text-[#111111] dark:text-white truncate">
-                    Status & Rincian Karyawan: {selectedEmpModal.employee.name}
+                    Employee Status &amp; Details: {selectedEmpModal.employee.name}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-gray-300 font-mono mt-0.5">
-                    {selectedEmpModal.employee.employeeNo} &bull; Periode: {monthName}
+                    {selectedEmpModal.employee.employeeNo} &bull; Period: {monthName}
                   </p>
                 </div>
               </div>
@@ -2968,9 +2954,7 @@ export const Analytics: React.FC = () => {
                 type="button"
                 onClick={() => setSelectedEmpModal(null)}
                 className="px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] dark:bg-white dark:text-[#111111] text-xs font-bold cursor-pointer"
-              >
-                Tutup
-              </button>
+              >Close</button>
             </div>
           </div>
         </div>
@@ -2993,10 +2977,10 @@ export const Analytics: React.FC = () => {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
               <div>
                 <h3 className="text-base font-black text-[#111111] dark:text-white">
-                  Roster Shifting: {selectedDayModal.fullDayName}, {formatDateDMY(selectedDayModal.iso)}
+                  Shifting Roster: {selectedDayModal.fullDayName}, {formatDateDMY(selectedDayModal.iso)}
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-gray-300">
-                  Total {selectedDayModal.totalWorking} personel bertugas aktif &bull; {selectedDayModal.totalOff} libur
+                  Total {selectedDayModal.totalWorking} employees on active duty &bull; {selectedDayModal.totalOff} off
                 </p>
               </div>
               <button
@@ -3011,13 +2995,13 @@ export const Analytics: React.FC = () => {
             <div className="max-h-[420px] overflow-auto border border-slate-200/80 dark:border-white/10 rounded-xl">
               {selectedDayModal.dayAssignments.length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-500 italic">
-                  Tidak ada jadwal tercatat pada tanggal ini.
+                  No schedules recorded on this date.
                 </div>
               ) : (
                 <table className="w-full text-left text-xs border-collapse">
                   <thead className="bg-[#F8FAFC] dark:bg-[#202023] text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10 sticky top-0 z-10">
                     <tr>
-                      <th className="py-2.5 px-3 whitespace-nowrap">Karyawan</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Employee</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Shift</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Jobdesk</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">Agent</th>
@@ -3120,9 +3104,7 @@ export const Analytics: React.FC = () => {
                 type="button"
                 onClick={() => setSelectedDayModal(null)}
                 className="px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] dark:bg-white dark:text-[#111111] text-xs font-bold"
-              >
-                Tutup
-              </button>
+              >Close</button>
             </div>
           </div>
         </div>

@@ -1,7 +1,17 @@
 import React from 'react';
 import { Bookmark, Calendar } from 'lucide-react';
 import { Modal } from './Modal';
-import { formatDateFullIndo } from '../../utils/dateUtils';
+import { parseLocalDate } from '../../utils/dateUtils';
+
+const formatDateFullEn = (isoDate: string): string => {
+  if (!isoDate) return '';
+  return parseLocalDate(isoDate).toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+};
 
 export interface DateMarkerInfo {
   date: string;
@@ -21,7 +31,7 @@ export const DateMarkerModal: React.FC<DateMarkerModalProps> = ({ marker, onClos
     <Modal
       isOpen={Boolean(marker)}
       onClose={onClose}
-      title={isHoliday ? 'Hari Libur Nasional / Hari Besar' : 'Catatan Hari Penting'}
+      title={isHoliday ? 'National / Public Holiday' : 'Important Day Note'}
       size="sm"
     >
       {marker && (
@@ -35,12 +45,12 @@ export const DateMarkerModal: React.FC<DateMarkerModalProps> = ({ marker, onClos
               }`}
             >
               <Bookmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{isHoliday ? 'Hari Besar / Libur Nasional' : 'Hari Penting'}</span>
+              <span>{isHoliday ? 'Public / National Holiday' : 'Important Day'}</span>
             </span>
 
             <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-slate-600 dark:text-gray-300">
               <Calendar className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-              <span>{formatDateFullIndo(marker.date)}</span>
+              <span>{formatDateFullEn(marker.date)}</span>
             </span>
           </div>
 
@@ -56,8 +66,8 @@ export const DateMarkerModal: React.FC<DateMarkerModalProps> = ({ marker, onClos
 
           <p className="text-[11px] text-slate-500 dark:text-gray-400 leading-relaxed">
             {isHoliday
-              ? 'Tanggal merah / hari libur nasional (otomatis Weekly Day Off kecuali terdapat penugasan shift).'
-              : 'Penanda informasi tanggal penting untuk seluruh tim CTSO (jadwal kerja tetap berjalan normal).'}
+              ? 'Public / national holiday (automatic Weekly Day Off unless a shift is assigned).'
+              : 'Important date marker for the entire CTSO team (work schedule proceeds normally).'}
           </p>
         </div>
       )}

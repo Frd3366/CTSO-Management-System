@@ -168,7 +168,7 @@ export const JobdeskView: React.FC = () => {
       const next = [...customAgents, trimmed];
       saveAgents(next);
       setFormAgent(trimmed);
-      showToast(`Agent "${trimmed}" berhasil ditambahkan.`, 'success');
+      showToast(`Agent "${trimmed}" added successfully.`, 'success');
     }
     setNewAgentInput('');
   };
@@ -179,7 +179,7 @@ export const JobdeskView: React.FC = () => {
     if (formAgent === name) {
       setFormAgent('');
     }
-    showToast(`Agent "${name}" berhasil dihapus dari opsi.`, 'info');
+    showToast(`Agent "${name}" removed from options.`, 'info');
   };
 
   const canManageJobdesk = currentUser?.role === 'Admin' || currentUser?.role === 'SPV';
@@ -236,12 +236,12 @@ export const JobdeskView: React.FC = () => {
       const d = new Date(start);
       d.setDate(d.getDate() + i);
       const iso = formatLocalDateIso(d);
-      const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       days.push({
         iso,
         dayName: dayNames[d.getDay()],
         dayNumber: d.getDate(),
-        monthName: d.toLocaleString('id-ID', { month: 'short' }),
+        monthName: d.toLocaleString('en-US', { month: 'short' }),
         isToday: iso === getTodayIso()
       });
     }
@@ -261,8 +261,8 @@ export const JobdeskView: React.FC = () => {
       days.push({
         iso,
         dayNumber: i,
-        dayName: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][d.getDay()],
-        monthName: d.toLocaleString('id-ID', { month: 'short' }),
+        dayName: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()],
+        monthName: d.toLocaleString('en-US', { month: 'short' }),
         isToday: iso === getTodayIso()
       });
     }
@@ -357,7 +357,7 @@ export const JobdeskView: React.FC = () => {
     if (!selectedJobdeskDetail) return;
     const serialized = serializeJobdeskTaskDetails(editJdTasks);
     if (!serialized) {
-      showToast('Tambahkan minimal 1 task list untuk kode jobdesk ini.', 'error');
+      showToast('Please add at least 1 task item for this jobdesk code.', 'error');
       return;
     }
     updateJobdesk(selectedJobdeskDetail.id, {
@@ -365,7 +365,7 @@ export const JobdeskView: React.FC = () => {
       description: serialized,
       status: editJdStatus
     });
-    showToast(`Master Jobdesk ${selectedJobdeskDetail.code} berhasil diperbarui.`, 'success');
+    showToast(`Jobdesk Master ${selectedJobdeskDetail.code} updated.`, 'success');
     setIsEditingJobdeskMaster(false);
   };
 
@@ -393,7 +393,7 @@ export const JobdeskView: React.FC = () => {
 
   // Export Jobdesk Matrix (PRD 12.3)
   const handleExport = () => {
-    const headers = ['Tanggal', 'Employee ID', 'Nama Karyawan', 'Kode Jobdesk', 'Agent', 'Shift', 'Lokasi'];
+    const headers = ['Date', 'Employee ID', 'Employee Name', 'Jobdesk Code', 'Agent', 'Shift', 'Location'];
     const rows = visibleSchedules
       .filter((s) => s.jobdeskCode || s.agent)
       .map((s) => [s.date, s.employeeCode, `"${s.employeeName}"`, s.jobdeskCode || '-', s.agent || '-', s.shiftCode, s.location || '-']);
@@ -406,7 +406,7 @@ export const JobdeskView: React.FC = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('Data pembagian Jobdesk berhasil diekspor.', 'success');
+    showToast('Jobdesk allocation data exported.', 'success');
   };
 
   // Open Add / Assign Jobdesk Modal
@@ -417,7 +417,7 @@ export const JobdeskView: React.FC = () => {
     preselectedShiftCode?: string
   ) => {
     if (!canManageJobdesk) {
-      showToast('Hanya Admin dan SPV yang dapat mengalokasikan jobdesk.', 'warning');
+      showToast('Only Admin and SPV can assign jobdesks.', 'warning');
       return;
     }
     const empId = preselectedEmployeeId || employees[0]?.id || '';
@@ -444,7 +444,7 @@ export const JobdeskView: React.FC = () => {
     e.preventDefault();
     const emp = employees.find((e) => e.id === formEmployeeId);
     if (!emp) {
-      showToast('Pilih karyawan yang valid.', 'error');
+      showToast('Please select a valid employee.', 'error');
       return;
     }
 
@@ -453,7 +453,7 @@ export const JobdeskView: React.FC = () => {
 
     if (!existing) {
       showToast(
-        `Karyawan ${emp.name} belum memiliki jadwal shift pada ${formDate}. Tetapkan shift di halaman Schedule terlebih dahulu.`,
+        `Employee ${emp.name} does not have a shift scheduled on ${formDate}. Assign a shift on the Schedule page first.`,
         'warning'
       );
       return;
@@ -461,7 +461,7 @@ export const JobdeskView: React.FC = () => {
 
     if (isOffShiftCode(existing.shiftCode, shifts) && assignedCode) {
       showToast(
-        `Karyawan ${emp.name} berstatus libur (${existing.shiftCode}) pada ${formDate}. Ubah shift di halaman Schedule terlebih dahulu sebelum menetapkan jobdesk.`,
+        `Employee ${emp.name} is off duty (${existing.shiftCode}) on ${formDate}. Update the shift on the Schedule page before assigning a jobdesk.`,
         'warning'
       );
       return;
@@ -476,12 +476,12 @@ export const JobdeskView: React.FC = () => {
       {
         undoScope: 'jobdesk',
         undoLabel: assignedCode
-          ? `Alokasi jobdesk ${assignedCode} untuk ${emp.name} (${formDate})`
-          : `Kosongkan jobdesk ${emp.name} (${formDate})`
+          ? `Assign jobdesk ${assignedCode} for ${emp.name} (${formDate})`
+          : `Clear jobdesk for ${emp.name} (${formDate})`
       }
     );
     if (!res.success) {
-      showToast(res.error || 'Gagal mengalokasikan jobdesk.', 'error');
+      showToast(res.error || 'Failed to assign jobdesk.', 'error');
       return;
     }
 
@@ -504,7 +504,7 @@ export const JobdeskView: React.FC = () => {
           .map((item) => `${item.emp.name} (${item.schedule.shiftCode})`)
           .join(', ');
         showToast(
-          `Alokasi jobdesk CT1 disimpan. Peringatan Hari Jumat: terdapat ${conflicts[0].entries.length} CTSO Muslim laki-laki pada CT1 shift Pagi/Siang (${names}).`,
+          `CT1 jobdesk allocation saved. Friday Warning: ${conflicts[0].entries.length} Muslim male CTSO staff on CT1 Morning/Midday shift (${names}).`,
           'warning'
         );
         setIsAddModalOpen(false);
@@ -514,8 +514,8 @@ export const JobdeskView: React.FC = () => {
 
     showToast(
       assignedCode
-        ? `Alokasi jobdesk ${assignedCode} berhasil disimpan untuk ${emp.name}.`
-        : `Jobdesk berhasil dikosongkan untuk ${emp.name}.`,
+        ? `Jobdesk ${assignedCode} saved for ${emp.name}.`
+        : `Jobdesk cleared for ${emp.name}.`,
       'success'
     );
 
@@ -532,29 +532,29 @@ export const JobdeskView: React.FC = () => {
       {
         undoScope: 'jobdesk',
         undoLabel: target
-          ? `Hapus jobdesk ${target.employeeName} (${target.date})`
-          : 'Hapus alokasi jobdesk'
+          ? `Remove jobdesk ${target.employeeName} (${target.date})`
+          : 'Remove jobdesk allocation'
       }
     );
     if (res.success) {
-      showToast('Alokasi jobdesk berhasil dihapus (personel dipindahkan ke belum ditugaskan).', 'success');
+      showToast('Jobdesk allocation removed (personnel moved to unassigned).', 'success');
       setIsAddModalOpen(false);
     } else {
-      showToast(res.error || 'Gagal menghapus alokasi jobdesk.', 'error');
+      showToast(res.error || 'Failed to remove jobdesk allocation.', 'error');
     }
   };
 
   const handleDeleteSchedule = (scheduleId: string) => {
     if (!canManageJobdesk) {
-      showToast('Akses ditolak: Hanya Admin/SPV yang dapat menghapus roster.', 'error');
+      showToast('Access denied: Only Admin/SPV can delete rosters.', 'error');
       return;
     }
     const success = deleteSchedule(scheduleId, { undoScope: 'jobdesk' });
     if (success) {
-      showToast('Block event jadwal berhasil dihapus dari sistem.', 'info');
+      showToast('Schedule event block deleted from system.', 'info');
       setIsAddModalOpen(false);
     } else {
-      showToast('Gagal menghapus jadwal.', 'error');
+      showToast('Failed to delete schedule.', 'error');
     }
   };
 
@@ -563,7 +563,7 @@ export const JobdeskView: React.FC = () => {
     if (!canManageJobdesk || jobdeskUndoList.length === 0) return;
     const res = undoScheduleAction('jobdesk');
     if (res.success) {
-      showToast(`Undo berhasil: ${res.label}.`, 'info');
+      showToast(`Undo successful: ${res.label}.`, 'info');
     } else if (res.error) {
       showToast(res.error, 'warning');
     }
@@ -610,7 +610,7 @@ export const JobdeskView: React.FC = () => {
               title={
                 jobdeskUndoList.length > 0
                   ? `Undo: ${jobdeskUndoList[0].label} (Ctrl+Z / ⌘Z)`
-                  : 'Belum ada perubahan jobdesk untuk di-undo'
+                  : 'No jobdesk changes to undo'
               }
             >
               <Undo2 className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" aria-hidden="true" />
@@ -642,7 +642,7 @@ export const JobdeskView: React.FC = () => {
 
       {/* Control Strip */}
       <div className="bg-white dark:bg-[#18181A] p-4 rounded-2xl border border-slate-200/80 dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center p-1 rounded-xl bg-slate-100/90 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-xs font-bold" role="group" aria-label="Mode tampilan jobdesk">
+        <div className="flex items-center p-1 rounded-xl bg-slate-100/90 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-xs font-bold" role="group" aria-label="Jobdesk view mode">
           <button
             type="button"
             aria-pressed={viewMode === 'daily'}
@@ -684,7 +684,7 @@ export const JobdeskView: React.FC = () => {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            aria-label="Periode sebelumnya"
+            aria-label="Previous period"
             onClick={() => handleNavigateDate('prev')}
             className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-600 dark:text-gray-300"
           >
@@ -710,14 +710,14 @@ export const JobdeskView: React.FC = () => {
                 <CalendarIcon className="w-3.5 h-3.5 text-[#202020] dark:text-[#FFD416]" aria-hidden="true" />
               </div>
               <span className="whitespace-nowrap">
-                {currentAnchorDate.toLocaleString('id-ID', { month: 'long', year: 'numeric' })}
+                {currentAnchorDate.toLocaleString('en-US', { month: 'long', year: 'numeric' })}
               </span>
             </div>
           )}
 
           <button
             type="button"
-            aria-label="Periode berikutnya"
+            aria-label="Next period"
             onClick={() => handleNavigateDate('next')}
             className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-600 dark:text-gray-300"
           >
@@ -743,14 +743,14 @@ export const JobdeskView: React.FC = () => {
           />
 
           <select
-            aria-label="Urutan Karyawan"
+            aria-label="Employee Sort Order"
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as EmployeeSortMode)}
             className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A]"
           >
-            <option value="default">Urutan Default</option>
-            <option value="az">Abjad (A → Z)</option>
-            <option value="za">Abjad (Z → A)</option>
+            <option value="default">Default Order</option>
+            <option value="az">Alphabetical (A → Z)</option>
+            <option value="za">Alphabetical (Z → A)</option>
           </select>
         </div>
       </div>
@@ -786,7 +786,7 @@ export const JobdeskView: React.FC = () => {
                   type="button"
                   onClick={() => handleOpenJobdeskDetail(card.code)}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 hover:bg-slate-200/80 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/10 transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500"
-                  title={`Lihat keterangan tugas ${card.code}`}
+                  title={`View ${card.code} task details`}
                 >
                   <Eye className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                   <span>View Jobdesk</span>
@@ -810,7 +810,7 @@ export const JobdeskView: React.FC = () => {
           className="rounded-2xl px-4 py-2.5 border bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 flex items-center gap-2 text-xs cursor-pointer hover:opacity-95 transition-opacity"
         >
           <Bookmark className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-          <span className="font-bold shrink-0">Hari Penting:</span>
+          <span className="font-bold shrink-0">Important Day:</span>
           <span className="font-semibold truncate">{importantDays[currentDateStr]}</span>
         </div>
       )}
@@ -837,7 +837,7 @@ export const JobdeskView: React.FC = () => {
             <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="text-xs leading-relaxed">
               <div className="font-bold">
-                Peringatan Hari Jumat (CT1): Terdeteksi ≥ 2 CTSO Muslim laki-laki pada shift Pagi/Siang
+                Friday Warning (CT1): ≥ 2 Muslim male CTSO staff detected on Morning/Midday shift
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-amber-800 dark:text-amber-300 mt-1">
                 {conflicts.map((c) => (
@@ -928,7 +928,7 @@ export const JobdeskView: React.FC = () => {
                       type="button"
                       onClick={() => handleOpenJobdeskDetail(col.code)}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white hover:bg-slate-100 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-white/15 transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500"
-                      title={`Lihat keterangan tugas ${col.code}`}
+                      title={`View ${col.code} task details`}
                     >
                       <Eye className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                       <span>View Jobdesk</span>
@@ -940,7 +940,7 @@ export const JobdeskView: React.FC = () => {
                       {col.name}
                     </h3>
                     <span className="px-2 py-0.5 rounded-full bg-white dark:bg-white/10 border border-slate-200 dark:border-white/15 text-[10px] font-bold font-mono text-slate-600 dark:text-slate-300 shrink-0">
-                      {dailyItems.length} personel
+                      {dailyItems.length} employees
                     </span>
                   </div>
                 </div>
@@ -949,7 +949,7 @@ export const JobdeskView: React.FC = () => {
                 <div className="p-3 space-y-2 flex-1 min-h-[220px]">
                   {dailyItems.length === 0 ? (
                     <div className="py-10 text-center text-xs text-slate-400 dark:text-gray-500 italic">
-                      Tidak ada personel bertugas di {col.code} pada tanggal ini.
+                      No personnel assigned to {col.code} on this date.
                     </div>
                   ) : (
                     dailyItems.map((item) => {
@@ -969,7 +969,7 @@ export const JobdeskView: React.FC = () => {
                           cardClassName={getJobdeskBadgeStyle(col.code).card}
                           noteBadge={getScheduleNoteBadge(item.note)}
                           employees={employees}
-                          title={canManageJobdesk ? 'Klik untuk ubah jobdesk' : 'Klik untuk melihat detail & catatan'}
+                          title={canManageJobdesk ? 'Click to change jobdesk' : 'Click to view details & notes'}
                           onClick={() => {
                             if (canManageJobdesk) {
                               handleOpenAddJobdesk(item.jobdeskCode, item.date, item.employeeId);
@@ -990,7 +990,7 @@ export const JobdeskView: React.FC = () => {
                       onClick={() => handleOpenAddJobdesk(col.code, currentDateStr)}
                       className="w-full py-2 border border-dashed border-slate-200 dark:border-white/10 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-xl text-xs font-semibold text-slate-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center justify-center gap-1.5 transition-colors bg-white/40 dark:bg-white/[0.01] cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5" /> Tambah Personel {col.code}
+                      <Plus className="w-3.5 h-3.5" /> Add Employee {col.code}
                     </button>
                   </div>
                 )}
@@ -1008,10 +1008,10 @@ export const JobdeskView: React.FC = () => {
               <thead className="text-slate-700 dark:text-gray-300 font-bold">
                 <tr>
                   <th className="py-3 px-4 min-w-[200px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
-                    Karyawan CTSO ({filteredEmployees.length})
+                    CTSO Employees ({filteredEmployees.length})
                   </th>
                   {weeklyDays.map((d) => {
-                    const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
+                    const isSunday = d.dayName === 'Sun' || d.dayName === 'Sunday';
                     const holidayName = holidays[d.iso];
                     const importantName = !holidayName ? importantDays[d.iso] : undefined;
                     const hasNote = Boolean(holidayName || importantName);
@@ -1023,9 +1023,9 @@ export const JobdeskView: React.FC = () => {
                         }}
                         title={
                           holidayName
-                            ? `Hari Besar: ${holidayName} (Klik untuk lihat note)`
+                            ? `Public Holiday: ${holidayName} (Click to view note)`
                             : importantName
-                            ? `Hari Penting: ${importantName} (Klik untuk lihat note)`
+                            ? `Important Day: ${importantName} (Click to view note)`
                             : `${d.dayNumber} ${d.monthName}`
                         }
                         className={`py-3 px-3 text-center min-w-[120px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
@@ -1049,7 +1049,7 @@ export const JobdeskView: React.FC = () => {
                         {importantName && (
                           <div
                             className="mt-1 px-1.5 py-0.5 rounded-md bg-amber-400 text-[#111111] font-extrabold text-[9px] uppercase tracking-wide truncate shadow-2xs inline-flex items-center justify-center gap-1 max-w-full"
-                            title={`Hari Penting: ${importantName}`}
+                            title={`Important Day: ${importantName}`}
                           >
                             <Bookmark className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
                             <span className="truncate">{importantName}</span>
@@ -1078,7 +1078,7 @@ export const JobdeskView: React.FC = () => {
                             s.employeeCode === emp.employeeNo) &&
                           s.date === day.iso
                       );
-                      const isSunday = day.dayName === 'Min' || day.dayName === 'Minggu';
+                      const isSunday = day.dayName === 'Sun' || day.dayName === 'Sunday';
 
                       return (
                         <td
@@ -1089,12 +1089,12 @@ export const JobdeskView: React.FC = () => {
                                 setSelectedAssignmentForView(assignment);
                                 return;
                               }
-                              showToast(`Karyawan sedang libur (${assignment.shiftCode}). Hari libur tidak dapat dialokasikan jobdesk.`, 'warning');
+                              showToast(`Employee is off duty (${assignment.shiftCode}). Off days cannot be assigned a jobdesk.`, 'warning');
                               return;
                             }
                             if (!assignment && isSunday) {
                               showToast(
-                                'Hari Minggu otomatis Weekly Day Off. Tetapkan shift kerja di Shift Schedule terlebih dahulu jika ada dinas.',
+                                'Sundays are automatically Weekly Day Off. Assign a work shift in Shift Schedule first if on duty.',
                                 'warning'
                               );
                               return;
@@ -1153,14 +1153,14 @@ export const JobdeskView: React.FC = () => {
                                   ) : (
                                     <div
                                       className="min-h-[48px] py-1.5 px-1.5 rounded-xl border border-dashed border-slate-300/75 dark:border-white/15 bg-slate-50/55 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 opacity-65 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex flex-col items-center justify-center text-center transition-all"
-                                      title={`Shift: ${assignment.shiftCode}. Klik untuk alokasi Jobdesk`}
+                                      title={`Shift: ${assignment.shiftCode}. Click to assign Jobdesk`}
                                     >
                                       <div className="font-mono font-black text-[10px] uppercase tracking-tight leading-tight">
                                         {assignment.shiftCode}
                                       </div>
                                       <div className="mt-1 px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[9px] font-bold flex items-center gap-1">
                                         <Plus className="w-2.5 h-2.5" />
-                                        <span>Isi Jobdesk</span>
+                                        <span>Assign Jobdesk</span>
                                       </div>
                                     </div>
                                   )}
@@ -1170,14 +1170,14 @@ export const JobdeskView: React.FC = () => {
                           ) : isSunday ? (
                             <div
                               className={`py-2 px-1.5 rounded-xl border-0 flex flex-col items-center justify-center text-center font-black text-[10px] tracking-wider uppercase transition-all opacity-90 ${getShiftBadgeStyle('OFF').card}`}
-                              title="Hari Minggu — Weekly Day Off otomatis"
+                              title="Sunday — automatic Weekly Day Off"
                             >
                               <div className="font-mono font-black text-[9px] text-center w-full leading-tight">WEEKLY DAY OFF</div>
                             </div>
                           ) : (
                             <div
                               className="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-[#F9C900] hover:text-[#111111] text-slate-500 dark:text-gray-400 font-extrabold text-xs flex items-center justify-center mx-auto transition-all"
-                              title="Tambah Jobdesk"
+                              title="Add Jobdesk"
                             >
                               +
                             </div>
@@ -1201,10 +1201,10 @@ export const JobdeskView: React.FC = () => {
               <thead className="text-slate-700 dark:text-gray-300 font-bold">
                 <tr>
                   <th className="py-2 px-3 min-w-[210px] max-w-[260px] sticky left-0 top-0 bg-slate-50 dark:bg-[#1E1E22] z-30 border-r border-b border-slate-200 dark:border-white/10 text-slate-900 dark:text-white font-bold shadow-[2px_2px_6px_-2px_rgba(15,23,42,0.08)]">
-                    Karyawan CTSO ({filteredEmployees.length})
+                    CTSO Employees ({filteredEmployees.length})
                   </th>
                   {monthlyDays.map((d) => {
-                    const isSunday = d.dayName === 'Min' || d.dayName === 'Minggu';
+                    const isSunday = d.dayName === 'Sun' || d.dayName === 'Sunday';
                     const holidayName = holidays[d.iso];
                     const importantName = !holidayName ? importantDays[d.iso] : undefined;
                     const hasNote = Boolean(holidayName || importantName);
@@ -1216,9 +1216,9 @@ export const JobdeskView: React.FC = () => {
                         }}
                         title={
                           holidayName
-                            ? `${d.dayNumber} ${d.monthName} • Hari Besar: ${holidayName} (Klik untuk lihat note)`
+                            ? `${d.dayNumber} ${d.monthName} • Public Holiday: ${holidayName} (Click to view note)`
                             : importantName
-                            ? `${d.dayNumber} ${d.monthName} • Hari Penting: ${importantName} (Klik untuk lihat note)`
+                            ? `${d.dayNumber} ${d.monthName} • Important Day: ${importantName} (Click to view note)`
                             : `${d.dayNumber} ${d.monthName}`
                         }
                         className={`py-1.5 px-0.5 text-center min-w-[56px] sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 transition-colors ${
@@ -1267,7 +1267,7 @@ export const JobdeskView: React.FC = () => {
                             s.employeeCode === emp.employeeNo) &&
                           s.date === day.iso
                       );
-                      const isSunday = day.dayName === 'Min' || day.dayName === 'Minggu';
+                      const isSunday = day.dayName === 'Sun' || day.dayName === 'Sunday';
 
                       return (
                         <td
@@ -1278,12 +1278,12 @@ export const JobdeskView: React.FC = () => {
                                 setSelectedAssignmentForView(assignment);
                                 return;
                               }
-                              showToast(`Karyawan sedang libur (${assignment.shiftCode}). Hari libur tidak dapat dialokasikan jobdesk.`, 'warning');
+                              showToast(`Employee is off duty (${assignment.shiftCode}). Off days cannot be assigned a jobdesk.`, 'warning');
                               return;
                             }
                             if (!assignment && isSunday) {
                               showToast(
-                                'Hari Minggu otomatis Weekly Day Off. Tetapkan shift kerja di Shift Schedule terlebih dahulu jika ada dinas.',
+                                'Sundays are automatically Weekly Day Off. Assign a work shift in Shift Schedule first if on duty.',
                                 'warning'
                               );
                               return;
@@ -1339,7 +1339,7 @@ export const JobdeskView: React.FC = () => {
                                   ) : (
                                     <div
                                       className="h-8 w-full px-1 rounded-[5px] border border-dashed border-slate-300/75 dark:border-white/15 bg-slate-50/55 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 opacity-65 hover:opacity-100 hover:border-[#F9C900] dark:hover:border-[#F9C900]/60 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center text-center transition-all"
-                                      title={`Shift: ${assignment.shiftCode}. Klik untuk alokasi Jobdesk`}
+                                      title={`Shift: ${assignment.shiftCode}. Click to assign Jobdesk`}
                                     >
                                       <span className="font-mono font-black text-[8.5px] uppercase tracking-tight leading-none whitespace-nowrap truncate">
                                         {assignment.shiftCode}
@@ -1352,7 +1352,7 @@ export const JobdeskView: React.FC = () => {
                           ) : isSunday ? (
                             <div
                               className={`h-8 w-full px-1 rounded-[5px] border-0 flex items-center justify-center text-center font-black uppercase transition-all opacity-90 ${getShiftBadgeStyle('OFF').card}`}
-                              title="Hari Minggu — Weekly Day Off otomatis"
+                              title="Sunday — automatic Weekly Day Off"
                             >
                               <div className="font-mono font-black text-[8.5px] tracking-tighter leading-none whitespace-nowrap">
                                 DAY OFF
@@ -1361,7 +1361,7 @@ export const JobdeskView: React.FC = () => {
                           ) : (
                             <div
                               className="h-8 w-full flex items-center justify-center"
-                              title="Tambah Jobdesk"
+                              title="Add Jobdesk"
                             >
                               <span className="w-4 h-4 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-slate-500 dark:text-gray-400 font-extrabold text-[10px] flex items-center justify-center transition-all">
                                 +
@@ -1383,13 +1383,13 @@ export const JobdeskView: React.FC = () => {
       <Modal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
-        title="Alokasi Jobdesk Personel"
+        title="Employee Jobdesk Allocation"
         size="md"
       >
         <form onSubmit={handleSaveJobdesk} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-              Karyawan CTSO
+              CTSO Employees
             </label>
             <select
               value={formEmployeeId}
@@ -1405,7 +1405,7 @@ export const JobdeskView: React.FC = () => {
                     ? isOffShiftCode(sched.shiftCode, shifts)
                       ? (sched.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : sched.shiftCode)
                       : `Shift ${sched.shiftCode} (${getShiftHours(sched.shiftCode)})`
-                    : 'Belum Ada Shift';
+                    : 'No Shift Assigned';
                   return (
                     <option
                       key={e.id}
@@ -1424,7 +1424,7 @@ export const JobdeskView: React.FC = () => {
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-slate-600 dark:text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-[#F9C900]" />
-                Jadwal Shift Karyawan ({formDate})
+                Employee Shift Schedule ({formDate})
               </span>
               {selectedEmployeeSchedule ? (
                 <span
@@ -1438,7 +1438,7 @@ export const JobdeskView: React.FC = () => {
                 </span>
               ) : (
                 <span className="text-[10px] text-amber-700 dark:text-amber-400 font-bold bg-amber-100/70 dark:bg-amber-950/40 px-2 py-0.5 rounded-md border border-amber-300 dark:border-amber-800/40">
-                  Belum Ada Shift di Schedule
+                  No Shift in Schedule
                 </span>
               )}
             </div>
@@ -1447,7 +1447,7 @@ export const JobdeskView: React.FC = () => {
               <div className="space-y-2 pt-1 border-t border-slate-200/80 dark:border-white/10">
                 <div className="flex items-center justify-between text-xs">
                   <div className="text-slate-700 dark:text-gray-300">
-                    Jam Kerja: <strong className="font-mono text-slate-900 dark:text-white">{getShiftHours(selectedEmployeeSchedule.shiftCode)}</strong>
+                    Working Hours: <strong className="font-mono text-slate-900 dark:text-white">{getShiftHours(selectedEmployeeSchedule.shiftCode)}</strong>
                   </div>
                   {!isOffShiftCode(selectedEmployeeSchedule.shiftCode, shifts) && (
                     <div className="text-slate-700 dark:text-gray-300 flex items-center gap-1">
@@ -1466,28 +1466,28 @@ export const JobdeskView: React.FC = () => {
                 {!isOffShiftCode(selectedEmployeeSchedule.shiftCode, shifts) && (
                   <div className="pt-2 border-t border-slate-200/80 dark:border-white/10">
                     <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-gray-300 mb-1.5">
-                      <span>Pemerataan Beban Kerja Shift {selectedEmployeeSchedule.shiftCode}:</span>
+                      <span>Shift {selectedEmployeeSchedule.shiftCode} Workload Distribution:</span>
                       <span className="font-mono text-[10px] text-slate-500 dark:text-gray-400">
-                        {workloadPeers.length} Rekan Tim Terjadwal
+                        {workloadPeers.length} Teammates Scheduled
                       </span>
                     </div>
 
                     <div className="grid grid-cols-4 gap-1.5 text-center font-mono text-[10px]">
                       <div className="p-1.5 rounded-xl bg-[#38BDF8]/20 dark:bg-[#0284C7]/30 border border-sky-300 dark:border-sky-800 text-sky-950 dark:text-sky-200">
                         <div className="font-black">CT1</div>
-                        <div className="font-bold">{workloadPeers.filter((s) => s.jobdeskCode === 'CT1').length} org</div>
+                        <div className="font-bold">{workloadPeers.filter((s) => s.jobdeskCode === 'CT1').length} emp</div>
                       </div>
                       <div className="p-1.5 rounded-xl bg-[#FBBF24]/25 dark:bg-[#D97706]/30 border border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-200">
                         <div className="font-black">CT2</div>
-                        <div className="font-bold">{workloadPeers.filter((s) => s.jobdeskCode === 'CT2').length} org</div>
+                        <div className="font-bold">{workloadPeers.filter((s) => s.jobdeskCode === 'CT2').length} emp</div>
                       </div>
                       <div className="p-1.5 rounded-xl bg-[#818CF8]/25 dark:bg-[#4F46E5]/30 border border-indigo-300 dark:border-indigo-800 text-indigo-950 dark:text-indigo-200">
                         <div className="font-black">CT4</div>
-                        <div className="font-bold">{workloadPeers.filter((s) => s.jobdeskCode === 'CT4').length} org</div>
+                        <div className="font-bold">{workloadPeers.filter((s) => s.jobdeskCode === 'CT4').length} emp</div>
                       </div>
                       <div className="p-1.5 rounded-xl bg-slate-200/80 dark:bg-white/10 border border-slate-300 dark:border-white/10 text-slate-700 dark:text-gray-300">
-                        <div className="font-black">Belum Ada</div>
-                        <div className="font-bold">{workloadPeers.filter((s) => !s.jobdeskCode).length} org</div>
+                        <div className="font-black">Unassigned</div>
+                        <div className="font-bold">{workloadPeers.filter((s) => !s.jobdeskCode).length} emp</div>
                       </div>
                     </div>
                   </div>
@@ -1495,7 +1495,7 @@ export const JobdeskView: React.FC = () => {
               </div>
             ) : (
               <p className="text-[11px] text-amber-700 dark:text-amber-400 italic">
-                Karyawan ini belum dijadwalkan shift pada tanggal ini. Tetapkan shift di halaman Schedule terlebih dahulu.
+                This employee has no shift scheduled on this date. Assign a shift on the Schedule page first.
               </p>
             )}
           </div>
@@ -1503,7 +1503,7 @@ export const JobdeskView: React.FC = () => {
           {selectedEmployeeSchedule && isOffShiftCode(selectedEmployeeSchedule.shiftCode, shifts) && (
             <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-              <span>Karyawan ini berstatus <strong>{selectedEmployeeSchedule.shiftCode === 'OFF' ? 'WEEKLY DAY OFF (Libur)' : `${selectedEmployeeSchedule.shiftCode} (Libur)`}</strong> pada tanggal ini. Jobdesk tidak dapat dialokasikan saat hari libur.</span>
+              <span>This employee is marked <strong>{selectedEmployeeSchedule.shiftCode === 'OFF' ? 'WEEKLY DAY OFF' : `${selectedEmployeeSchedule.shiftCode} (Off)`}</strong> on this date. Jobdesk cannot be assigned on an off day.</span>
             </div>
           )}
 
@@ -1534,7 +1534,7 @@ export const JobdeskView: React.FC = () => {
               <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
                 <div className="leading-relaxed">
-                  <span className="font-bold">Peringatan Hari Jumat (CT1):</span> Terdeteksi ≥ 2 CTSO Muslim laki-laki pada CT1 shift Pagi/Siang ({affected}).
+                  <span className="font-bold">Friday Warning (CT1):</span> ≥ 2 Muslim male CTSO staff detected on CT1 Morning/Midday shift ({affected}).
                 </div>
               </div>
             );
@@ -1542,7 +1542,7 @@ export const JobdeskView: React.FC = () => {
 
           <div>
             <ModernDatePicker
-              label="Tanggal Penugasan"
+              label="Assignment Date"
               value={formDate}
               onChange={setFormDate}
               required
@@ -1554,7 +1554,7 @@ export const JobdeskView: React.FC = () => {
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 dark:text-gray-300 flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-[#F9C900]" />
-                <span>Pilih Kode Jobdesk</span>
+                <span>Select Jobdesk Code</span>
               </label>
               {formJobdeskCode && formJobdeskCode !== 'NONE' && (
                 <span
@@ -1575,7 +1575,7 @@ export const JobdeskView: React.FC = () => {
               required
             >
               <option value="NONE" className="bg-white dark:bg-[#202023] text-slate-500 font-normal">
-                -- Tanpa Jobdesk (Kosongkan) --
+                -- No Jobdesk (Clear) --
               </option>
               {jobdesks.map((j) => (
                 <option key={j.id} value={j.code} className="bg-white dark:bg-[#202023] text-slate-800 dark:text-white">
@@ -1618,7 +1618,7 @@ export const JobdeskView: React.FC = () => {
                     : 'bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 border-slate-200 dark:border-white/15 hover:border-slate-400'
                 }`}
               >
-                Tanpa Jobdesk
+                No Jobdesk
               </button>
             </div>
           </div>
@@ -1628,16 +1628,16 @@ export const JobdeskView: React.FC = () => {
             <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <StickyNote className="w-3.5 h-3.5 text-amber-500" />
-                <span>Catatan / Note Roster</span>
+                <span>Roster Notes</span>
               </span>
-              <span className="text-[10px] text-slate-400 font-normal">Sinkron dengan Schedule & Agents</span>
+              <span className="text-[10px] text-slate-400 font-normal">Synced with Schedule &amp; Agents</span>
             </label>
             <textarea
               value={formNote}
               onChange={(e) => setFormNote(e.target.value)}
               disabled={!selectedEmployeeSchedule}
               rows={2}
-              placeholder="Catatan tugas khusus, instruksi penugasan, serah terima..."
+              placeholder="Special task notes, assignment instructions, handover..."
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#202023] disabled:opacity-50 text-xs text-slate-800 dark:text-white focus:outline-none focus:border-[#F9C900] resize-none"
             />
           </div>
@@ -1649,9 +1649,9 @@ export const JobdeskView: React.FC = () => {
                   type="button"
                   onClick={() => handleDeleteJobdesk(selectedEmployeeSchedule.id)}
                   className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 flex items-center gap-1.5 transition-colors border border-amber-200 dark:border-amber-800/40 cursor-pointer"
-                  title="Hapus penugasan jobdesk ini saja (jadwal shift tetap ada)"
+                  title="Remove this jobdesk assignment only (shift schedule remains)"
                 >
-                  <Trash2 className="w-3.5 h-3.5" /> Lepas Jobdesk
+                  <Trash2 className="w-3.5 h-3.5" /> Remove Jobdesk
                 </button>
               )}
             </div>
@@ -1661,15 +1661,13 @@ export const JobdeskView: React.FC = () => {
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
-              >
-                Batal
-              </button>
+              >Cancel</button>
               <button
                 type="submit"
                 disabled={!selectedEmployeeSchedule || isOffShiftCode(selectedEmployeeSchedule.shiftCode, shifts)}
                 className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] disabled:opacity-40 disabled:cursor-not-allowed text-[#111111] border border-[#E5B800] text-xs font-bold shadow-sm cursor-pointer"
               >
-                Simpan Jobdesk
+                Save Jobdesk
               </button>
             </div>
           </div>
@@ -1680,7 +1678,7 @@ export const JobdeskView: React.FC = () => {
       <Modal
         isOpen={!!selectedAssignmentForView}
         onClose={() => setSelectedAssignmentForView(null)}
-        title="Detail Alokasi Jobdesk & Catatan"
+        title="Jobdesk Allocation & Notes Details"
         size="md"
       >
         {selectedAssignmentForView && (
@@ -1779,7 +1777,7 @@ export const JobdeskView: React.FC = () => {
 
               <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-gray-400 pt-1">
                 <span>
-                  Tanggal: <strong className="font-mono text-slate-800 dark:text-white">{selectedAssignmentForView.date}</strong>
+                  Date: <strong className="font-mono text-slate-800 dark:text-white">{selectedAssignmentForView.date}</strong>
                 </span>
                 {!isOffShiftCode(selectedAssignmentForView.shiftCode, shifts) && (
                   <span>
@@ -1796,7 +1794,7 @@ export const JobdeskView: React.FC = () => {
             <div className="p-4 rounded-2xl border border-amber-200/80 dark:border-amber-900/40 bg-amber-50/70 dark:bg-amber-950/20 space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
                 <StickyNote className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                <span>Catatan Penugasan</span>
+                <span>Assignment Notes</span>
               </div>
               {selectedAssignmentForView.note ? (
                 <p className="text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
@@ -1804,7 +1802,7 @@ export const JobdeskView: React.FC = () => {
                 </p>
               ) : (
                 <p className="text-xs text-slate-500 dark:text-gray-400 italic">
-                  Tidak ada catatan khusus untuk alokasi jobdesk ini.
+                  No special notes for this jobdesk allocation.
                 </p>
               )}
             </div>
@@ -1814,9 +1812,7 @@ export const JobdeskView: React.FC = () => {
                 type="button"
                 onClick={() => setSelectedAssignmentForView(null)}
                 className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shadow-xs hover:opacity-90 transition-all"
-              >
-                Tutup
-              </button>
+              >Close</button>
             </div>
           </div>
         )}
@@ -1838,7 +1834,7 @@ export const JobdeskView: React.FC = () => {
         title={
           isEditingJobdeskMaster
             ? `Edit Jobdesk Master - ${selectedJobdeskDetail?.code || ''}`
-            : `Keterangan Jobdesk - ${selectedJobdeskDetail?.code || ''}`
+            : `Jobdesk Details - ${selectedJobdeskDetail?.code || ''}`
         }
         size="md"
       >
@@ -1847,9 +1843,7 @@ export const JobdeskView: React.FC = () => {
             <form onSubmit={handleSaveJobdeskMasterFromView} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Kode Jobdesk
-                  </label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Jobdesk Code</label>
                   <input
                     type="text"
                     value={selectedJobdeskDetail.code}
@@ -1858,9 +1852,7 @@ export const JobdeskView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Nama Fungsi
-                  </label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Function Name</label>
                   <input
                     type="text"
                     value={editJdName}
@@ -1894,14 +1886,12 @@ export const JobdeskView: React.FC = () => {
                   type="button"
                   onClick={() => setIsEditingJobdeskMaster(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
-                >
-                  Batal
-                </button>
+                >Cancel</button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-bold shadow-sm transition-colors"
                 >
-                  Simpan ke Jobdesk Master
+                  Save to Jobdesk Master
                 </button>
               </div>
             </form>
@@ -1922,9 +1912,9 @@ export const JobdeskView: React.FC = () => {
                     {selectedJobdeskDetail.name}
                   </h4>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                    Total Personel:{' '}
+                    Total Personnel:{' '}
                     <strong className="font-mono text-slate-800 dark:text-slate-200">
-                      {selectedJobdeskDetail.totalRoster} Personel
+                      {selectedJobdeskDetail.totalRoster} Employees
                     </strong>
                   </div>
                 </div>
@@ -1933,7 +1923,7 @@ export const JobdeskView: React.FC = () => {
               <div>
                 <h5 className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-1.5">
                   <FileText className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                  <span>Ruang Lingkup &amp; Butir Tugas</span>
+                  <span>Scope &amp; Task Items</span>
                 </h5>
                 <div className="space-y-2">
                   {(() => {
@@ -1941,7 +1931,7 @@ export const JobdeskView: React.FC = () => {
                     if (taskDetails.length === 0) {
                       return (
                         <p className="text-xs text-slate-400 dark:text-gray-500 italic">
-                          Belum ada deskripsi tugas.
+                          No task description yet.
                         </p>
                       );
                     }
@@ -1971,9 +1961,7 @@ export const JobdeskView: React.FC = () => {
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
                               {task.detail && (
-                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/40">
-                                  Deskripsi
-                                </span>
+                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/40">Description</span>
                               )}
                               <ChevronDown
                                 className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
@@ -1990,9 +1978,9 @@ export const JobdeskView: React.FC = () => {
                                 </p>
                               ) : (
                                 <p className="text-slate-400 dark:text-gray-500 italic">
-                                  Belum ada deskripsi kerjaan untuk tugas ini.
+                                  No work description for this task yet.
                                   {currentUser?.role === 'Admin'
-                                    ? ' Klik "Edit Jobdesk Master" untuk menambahkan deskripsi.'
+                                    ? ' Click "Edit Jobdesk Master" to add a description.'
                                     : ''}
                                 </p>
                               )}
@@ -2008,7 +1996,7 @@ export const JobdeskView: React.FC = () => {
               {Object.entries(selectedJobdeskDetail.shiftBreakdown).length > 0 && (
                 <div className="pt-3 border-t border-slate-100 dark:border-white/10">
                   <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2">
-                    Distribusi Personel per Shift:
+                    Personnel Distribution by Shift:
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {Object.entries(selectedJobdeskDetail.shiftBreakdown).map(([shiftName, count]) => (
@@ -2042,9 +2030,7 @@ export const JobdeskView: React.FC = () => {
                     setIsEditingJobdeskMaster(false);
                   }}
                   className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-                >
-                  Tutup
-                </button>
+                >Close</button>
               </div>
             </div>
           ))}

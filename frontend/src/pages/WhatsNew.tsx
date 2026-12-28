@@ -4,15 +4,15 @@ import { APP_RELEASES, APP_VERSION, ReleaseChange } from '../data/changelog';
 
 const BADGE_MAP: Record<ReleaseChange['type'], { label: string; cls: string }> = {
   feat: {
-    label: 'Fitur Baru',
+    label: 'New Feature',
     cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   },
   improve: {
-    label: 'Peningkatan',
+    label: 'Improvement',
     cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
   },
   fix: {
-    label: 'Perbaikan',
+    label: 'Bug Fix',
     cls: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
   },
 };
@@ -37,13 +37,13 @@ export const WhatsNew: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-[#647084] dark:text-gray-400">
-            Catatan rilis dan riwayat pembaruan CTSO Management System pada setiap seri versi.
+            Release notes and update history for CTSO Management System across each version series.
           </p>
         </div>
 
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/[0.05] text-xs font-semibold text-slate-600 dark:text-neutral-300 self-start sm:self-center">
           <CheckCircle2 className="w-4 h-4 text-emerald-500" aria-hidden="true" />
-          <span>Versi Terbaru Aktif</span>
+          <span>Latest Version Active</span>
         </div>
       </div>
 
@@ -76,7 +76,7 @@ export const WhatsNew: React.FC = () => {
                   </h2>
                   {isLatest && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                      Terbaru
+                      Latest
                     </span>
                   )}
                 </div>

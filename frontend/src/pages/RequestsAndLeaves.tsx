@@ -164,13 +164,13 @@ export const RequestsAndLeaves: React.FC = () => {
   const [shiftEndDate, setShiftEndDate] = useState(() => getTodayIso());
   const [shiftDaysOfWeek, setShiftDaysOfWeek] = useState<number[]>([1, 2, 3, 4, 5, 6, 0]);
   const SHIFT_DAY_OPTIONS = [
-    { value: 1, label: 'Sen' },
-    { value: 2, label: 'Sel' },
-    { value: 3, label: 'Rab' },
-    { value: 4, label: 'Kam' },
-    { value: 5, label: 'Jum' },
-    { value: 6, label: 'Sab' },
-    { value: 0, label: 'Min' }
+    { value: 1, label: 'Mon' },
+    { value: 2, label: 'Tue' },
+    { value: 3, label: 'Wed' },
+    { value: 4, label: 'Thu' },
+    { value: 5, label: 'Fri' },
+    { value: 6, label: 'Sat' },
+    { value: 0, label: 'Sun' }
   ];
   const [isCrossDaySwap, setIsCrossDaySwap] = useState(false);
   const [swapDate, setSwapDate] = useState(() => getTodayIso());
@@ -287,7 +287,7 @@ export const RequestsAndLeaves: React.FC = () => {
       const parts = isoDate.split('-');
       if (parts.length === 3) {
         const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-        const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
         const dayName = days[d.getDay()];
         return `${dayName}, ${parts[2]}/${parts[1]}/${parts[0]}`;
       }
@@ -318,20 +318,20 @@ export const RequestsAndLeaves: React.FC = () => {
     try {
       const res = await apiClient.post('/telegram/config', telegramConfig);
       if (!res.success) {
-        showToast(res.error || 'Gagal menyimpan pengaturan Telegram ke server.', 'error');
+        showToast(res.error || 'Failed to save Telegram settings to server.', 'error');
         return;
       }
     } catch {
-      showToast('Gagal menghubungi server untuk menyimpan pengaturan Telegram.', 'error');
+      showToast('Failed to contact server to save Telegram settings.', 'error');
       return;
     }
-    showToast('Pengaturan notifikasi Telegram berhasil disimpan.', 'success');
+    showToast('Telegram notification settings saved.', 'success');
     setIsTelegramModalOpen(false);
   };
 
   const handleTestTelegramAlert = async () => {
     if (!telegramConfig.botToken.trim() || !telegramConfig.chatId.trim()) {
-      showToast('Masukkan Bot Token dan Chat ID terlebih dahulu.', 'warning');
+      showToast('Please enter Bot Token and Chat ID first.', 'warning');
       return;
     }
     setIsTestingTelegram(true);
@@ -341,23 +341,23 @@ export const RequestsAndLeaves: React.FC = () => {
         {
           nama: currentUser?.name || 'I Putu Wijaya',
           waktu: formatWitaNow(),
-          jenis: 'Tukar Shift (Swap)',
+          jenis: 'Shift Exchange (Swap)',
           hub: currentUser?.hubLocation || 'Badung Hub',
           date: formatDateWithDay(todayIso),
           detail:
-            `• Rekan Pengganti : Kadek Surya (CTSO-0102)\n` +
-            `• Perubahan Shift : Pagi 7 (07:00) ➔ Siang (13:00)\n` +
-            `• Keterangan : Keperluan keluarga mendesak`
+            `• Replacement Peer : Kadek Surya (CTSO-0102)\n` +
+            `• Shift Change     : Pagi 7 (07:00) ➔ Siang (13:00)\n` +
+            `• Reason           : Urgent family matter`
         },
         telegramConfig
       );
       if (res.success) {
-        showToast('Pesan uji coba berhasil terkirim ke Telegram!', 'success');
+        showToast('Test message sent to Telegram!', 'success');
       } else {
-        showToast(res.message || 'Gagal mengirim ke Telegram.', 'error');
+        showToast(res.message || 'Failed to send to Telegram.', 'error');
       }
     } catch (err: any) {
-      showToast(err.message || 'Gagal mengirim pesan uji coba.', 'error');
+      showToast(err.message || 'Failed to send test message.', 'error');
     } finally {
       setIsTestingTelegram(false);
     }
@@ -500,12 +500,12 @@ export const RequestsAndLeaves: React.FC = () => {
     if (approved > 0) {
       showToast(
         failed > 0
-          ? `${approved} pengajuan shift disetujui, ${failed} gagal diproses.`
-          : `${approved} pengajuan shift berhasil disetujui.`,
+          ? `${approved} shift requests approved, ${failed} failed.`
+          : `${approved} shift requests approved.`,
         failed > 0 ? 'warning' : 'success'
       );
     } else if (failed > 0) {
-      showToast(`Gagal menyetujui ${failed} pengajuan shift.`, 'error');
+      showToast(`Failed to approve ${failed} shift requests.`, 'error');
     }
   };
 
@@ -531,7 +531,7 @@ export const RequestsAndLeaves: React.FC = () => {
     });
     setSelectedLeaveIds([]);
     if (approved > 0) {
-      showToast(`${approved} pengajuan cuti/izin berhasil disetujui.`, 'success');
+      showToast(`${approved} leave requests approved.`, 'success');
     }
   };
 
@@ -588,7 +588,7 @@ export const RequestsAndLeaves: React.FC = () => {
   const handleCreateShiftRequest = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser?.employeeId) {
-      showToast('Profil karyawan tidak ditemukan.', 'error');
+      showToast('Employee profile not found.', 'error');
       return;
     }
 
@@ -617,11 +617,11 @@ export const RequestsAndLeaves: React.FC = () => {
     if (newShiftReqType === 'Shift Exchange') {
       const targetEmp = employees.find((e) => e.id === targetEmployeeId);
       if (!targetEmp) {
-        showToast('Pilih rekan pengganti untuk tukar shift.', 'warning');
+        showToast('Please select a replacement peer for shift exchange.', 'warning');
         return;
       }
       if (isCrossDaySwap && (!swapDate || swapDate === shiftDate)) {
-        showToast('Pilih tanggal ke-2 yang berbeda untuk tukar jadwal lintas hari.', 'warning');
+        showToast('Please select a different second date for cross-day swap.', 'warning');
         return;
       }
       payload.replacementEmployeeId = targetEmp.id;
@@ -638,20 +638,20 @@ export const RequestsAndLeaves: React.FC = () => {
       }
     } else if (newShiftReqType === 'Change Shift' || newShiftReqType === 'Jobdesk Change') {
       if (shiftEndDate && shiftEndDate < shiftDate) {
-        showToast('End Date tidak boleh lebih awal dari Start Date.', 'error');
+        showToast('End Date cannot be earlier than Start Date.', 'error');
         return;
       }
       if (shiftDaysOfWeek.length === 0) {
-        showToast('Pilih minimal 1 hari.', 'warning');
+        showToast('Select at least 1 day.', 'warning');
         return;
       }
       const matchedDays = expandDateRangeIso(shiftDate, shiftEndDate, 63, shiftDaysOfWeek);
       if (matchedDays.length === 0) {
-        showToast('Tidak ada tanggal yang cocok dengan pilihan hari pada rentang tersebut.', 'warning');
+        showToast('No dates match the selected days within that range.', 'warning');
         return;
       }
       if (matchedDays.length > 62) {
-        showToast('Rentang tanggal Request Shift maksimal 62 hari.', 'warning');
+        showToast('Request Shift date range cannot exceed 62 days.', 'warning');
         return;
       }
       matchedRangeCount = matchedDays.length;
@@ -663,7 +663,7 @@ export const RequestsAndLeaves: React.FC = () => {
       }
       if (newShiftReqType === 'Change Shift') {
         if (isLeaveOnlyShiftOption(requestedShift)) {
-          showToast('Pengajuan Cuti, Ijin, atau Sakit silakan melalui tab Time Off & Leaves.', 'warning');
+          showToast('Please submit Cuti, Ijin, or Sakit requests via the Time Off & Leaves tab.', 'warning');
           return;
         }
         payload.requestedShift = requestedShift;
@@ -684,26 +684,26 @@ export const RequestsAndLeaves: React.FC = () => {
       jenis:
         newShiftReqType === 'Shift Exchange'
           ? isCrossDay
-            ? 'Tukar Shift Lintas Hari (Swap)'
-            : 'Tukar Shift (Swap)'
+            ? 'Cross-Day Shift Exchange (Swap)'
+            : 'Shift Exchange (Swap)'
           : newShiftReqType === 'Change Shift'
           ? 'Request Shift'
-          : 'Ganti Alokasi Jobdesk',
+          : 'Jobdesk Allocation Change',
       hub: currentUser.hubLocation || 'CTSO Bali Central Hub',
       date: isCrossDay
         ? `${formatDateWithDay(shiftDate)} ⇄ ${formatDateWithDay(swapDate)}`
         : isMultiDayReq
-        ? `${formatDateWithDay(shiftDate)} s/d ${formatDateWithDay(shiftEndDate)}`
+        ? `${formatDateWithDay(shiftDate)} to ${formatDateWithDay(shiftEndDate)}`
         : formatDateWithDay(shiftDate),
       detail:
         newShiftReqType === 'Shift Exchange'
-          ? `• Rekan Pengganti : ${payload.replacementName || '-'}\n• Perubahan Shift : ${currentShift} ➔ ${payload.replacementCurrentShift || '-'}\n• Keterangan      : ${shiftReason || '-'}`
+          ? `• Replacement Peer : ${payload.replacementName || '-'}\n• Shift Change     : ${currentShift} ➔ ${payload.replacementCurrentShift || '-'}\n• Reason           : ${shiftReason || '-'}`
           : newShiftReqType === 'Change Shift'
-          ? `• Perubahan Shift : ${currentShift} ➔ ${requestedShift}${isMultiDayReq || daysLabel ? `\n• Durasi          : ${matchedRangeCount} Hari${daysLabel ? ` (${daysLabel})` : ''}` : ''}\n• Keterangan      : ${shiftReason || '-'}`
-          : `• Alokasi Jobdesk : ${requestedJobdesk}${isMultiDayReq || daysLabel ? `\n• Durasi          : ${matchedRangeCount} Hari${daysLabel ? ` (${daysLabel})` : ''}` : ''}\n• Keterangan      : ${shiftReason || '-'}`
+          ? `• Shift Change     : ${currentShift} ➔ ${requestedShift}${isMultiDayReq || daysLabel ? `\n• Duration         : ${matchedRangeCount} Days${daysLabel ? ` (${daysLabel})` : ''}` : ''}\n• Reason           : ${shiftReason || '-'}`
+          : `• Jobdesk          : ${requestedJobdesk}${isMultiDayReq || daysLabel ? `\n• Duration         : ${matchedRangeCount} Days${daysLabel ? ` (${daysLabel})` : ''}` : ''}\n• Reason           : ${shiftReason || '-'}`
     }).then((res) => {
       if (res.success) {
-        showToast('Notifikasi alert terkirim ke Telegram.', 'info');
+        showToast('Alert notification sent to Telegram.', 'info');
       }
     });
 
@@ -734,19 +734,19 @@ export const RequestsAndLeaves: React.FC = () => {
     sendTelegramAlert({
       nama: currentUser.name,
       waktu: formatWitaNow(),
-      jenis: `Permohonan ${formatLeaveTypeLabel(newLeaveType)}`,
+      jenis: `Leave Request: ${formatLeaveTypeLabel(newLeaveType)}`,
       hub: currentUser.hubLocation || 'CTSO Bali Central Hub',
       date:
         leaveStartDate === leaveEndDate
           ? formatDateWithDay(leaveStartDate)
-          : `${formatDateWithDay(leaveStartDate)} s/d ${formatDateWithDay(leaveEndDate)}`,
+          : `${formatDateWithDay(leaveStartDate)} to ${formatDateWithDay(leaveEndDate)}`,
       detail:
-        `• Tipe Pengajuan  : ${formatLeaveTypeLabel(newLeaveType)}\n` +
-        `• Durasi / Waktu  : ${leaveStartDate === leaveEndDate ? '1 Hari Kerja' : `${formatDateDMY(leaveStartDate)} s/d ${formatDateDMY(leaveEndDate)}`}\n` +
-        `• Keterangan      : ${leaveReason || '-'}`
+        `• Request Type : ${formatLeaveTypeLabel(newLeaveType)}\n` +
+        `• Duration     : ${leaveStartDate === leaveEndDate ? '1 Workday' : `${formatDateDMY(leaveStartDate)} to ${formatDateDMY(leaveEndDate)}`}\n` +
+        `• Reason       : ${leaveReason || '-'}`
     }).then((res) => {
       if (res.success) {
-        showToast('Notifikasi alert terkirim ke Telegram.', 'info');
+        showToast('Alert notification sent to Telegram.', 'info');
       }
     });
 
@@ -775,12 +775,12 @@ export const RequestsAndLeaves: React.FC = () => {
               type="button"
               onClick={() => setIsTelegramModalOpen(true)}
               className="px-3.5 py-2 rounded-xl bg-white dark:bg-white/5 hover:bg-slate-50 dark:hover:bg-white/10 text-slate-700 dark:text-gray-200 border border-slate-300 dark:border-white/15 text-xs font-bold flex items-center gap-2 transition-all shadow-2xs cursor-pointer"
-              title="Pengaturan Notifikasi Alert Telegram"
+              title="Telegram Alert Notification Settings"
             >
               <Send className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" />
               <span>Alert Telegram</span>
               {telegramConfig.enabled && (
-                <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#18181A]" title="Telegram Alert Aktif" />
+                <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#18181A]" title="Telegram Alert Active" />
               )}
             </button>
           )}
@@ -823,7 +823,7 @@ export const RequestsAndLeaves: React.FC = () => {
             <span>Shift & Roster Changes</span>
             {pendingShiftTotalCount > 0 ? (
               <span
-                title={`${pendingShiftTotalCount} pengajuan belum di-ACC`}
+                title={`${pendingShiftTotalCount} pending approval`}
                 className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold inline-flex items-center justify-center"
               >
                 {pendingShiftTotalCount > 99 ? '99+' : pendingShiftTotalCount}
@@ -854,7 +854,7 @@ export const RequestsAndLeaves: React.FC = () => {
             <span>Time Off & Leaves</span>
             {pendingLeaveTotalCount > 0 ? (
               <span
-                title={`${pendingLeaveTotalCount} pengajuan cuti/izin belum di-ACC`}
+                title={`${pendingLeaveTotalCount} pending leave approval`}
                 className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold inline-flex items-center justify-center"
               >
                 {pendingLeaveTotalCount > 99 ? '99+' : pendingLeaveTotalCount}
@@ -975,7 +975,7 @@ export const RequestsAndLeaves: React.FC = () => {
                   className="w-4 h-4 rounded border-slate-300 dark:border-white/25 accent-[#F9C900] cursor-pointer"
                 />
                 <span>
-                  Pilih Semua Pending ({pendingShiftIdsOnPage.length})
+                  Select All Pending ({pendingShiftIdsOnPage.length})
                 </span>
               </label>
 
@@ -985,16 +985,14 @@ export const RequestsAndLeaves: React.FC = () => {
                     type="button"
                     onClick={() => setSelectedShiftIds([])}
                     className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                  >
-                    Batal
-                  </button>
+                  >Cancel</button>
                   <button
                     type="button"
                     onClick={handleBulkApproveShifts}
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-extrabold transition-colors shadow-2xs cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Approve Terpilih ({activeSelectedShiftIds.length})</span>
+                    <span>Approve Selected ({activeSelectedShiftIds.length})</span>
                   </button>
                 </div>
               )}
@@ -1016,7 +1014,7 @@ export const RequestsAndLeaves: React.FC = () => {
                   <div
                     key={req.id}
                     onClick={() => setSelectedShiftReview(req)}
-                    title="Klik untuk melihat detail & aksi pengajuan"
+                    title="Click to view request details & actions"
                     className={`px-4 py-3 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3 cursor-pointer ${
                       isSelected
                         ? 'bg-[#F9C900]/10 dark:bg-[#F9C900]/10'
@@ -1032,7 +1030,7 @@ export const RequestsAndLeaves: React.FC = () => {
                             checked={isSelected}
                             onChange={() => toggleShiftSelect(req.id)}
                             onClick={(e) => e.stopPropagation()}
-                            aria-label={`Pilih pengajuan ${req.requesterName}`}
+                            aria-label={`Select request from ${req.requesterName}`}
                             className="w-4 h-4 rounded border-slate-300 dark:border-white/25 accent-[#F9C900] cursor-pointer shrink-0"
                           />
                         )}
@@ -1048,14 +1046,14 @@ export const RequestsAndLeaves: React.FC = () => {
                         </span>
                         {formatDaysOfWeekIndo(req.daysOfWeek) && (
                           <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-[10px] font-semibold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/15">
-                            Hari: {formatDaysOfWeekIndo(req.daysOfWeek)}
+                            Days: {formatDaysOfWeekIndo(req.daysOfWeek)}
                           </span>
                         )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] text-[#647084] dark:text-slate-400">Dari:</span>
+                          <span className="text-[11px] text-[#647084] dark:text-slate-400">From:</span>
                           {(() => {
                             const avReq = getEmployeeAvatarColor([req.requesterEmployeeId, req.requesterName], employees);
                             return (
@@ -1167,7 +1165,7 @@ export const RequestsAndLeaves: React.FC = () => {
                   className="w-4 h-4 rounded border-slate-300 dark:border-white/25 accent-[#F9C900] cursor-pointer"
                 />
                 <span>
-                  Pilih Semua Pending ({pendingLeaveIdsOnPage.length})
+                  Select All Pending ({pendingLeaveIdsOnPage.length})
                 </span>
               </label>
 
@@ -1177,16 +1175,14 @@ export const RequestsAndLeaves: React.FC = () => {
                     type="button"
                     onClick={() => setSelectedLeaveIds([])}
                     className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                  >
-                    Batal
-                  </button>
+                  >Cancel</button>
                   <button
                     type="button"
                     onClick={handleBulkApproveLeaves}
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-extrabold transition-colors shadow-2xs cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Approve Terpilih ({activeSelectedLeaveIds.length})</span>
+                    <span>Approve Selected ({activeSelectedLeaveIds.length})</span>
                   </button>
                 </div>
               )}
@@ -1208,7 +1204,7 @@ export const RequestsAndLeaves: React.FC = () => {
                   <div
                     key={leave.id}
                     onClick={() => setSelectedLeaveReview(leave)}
-                    title="Klik untuk melihat detail & aksi pengajuan cuti/izin"
+                    title="Click to view leave details & actions"
                     className={`px-4 py-3 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3 cursor-pointer ${
                       isSelected
                         ? 'bg-[#F9C900]/10 dark:bg-[#F9C900]/10'
@@ -1224,7 +1220,7 @@ export const RequestsAndLeaves: React.FC = () => {
                             checked={isSelected}
                             onChange={() => toggleLeaveSelect(leave.id)}
                             onClick={(e) => e.stopPropagation()}
-                            aria-label={`Pilih pengajuan ${leave.employeeName}`}
+                            aria-label={`Select leave from ${leave.employeeName}`}
                             className="w-4 h-4 rounded border-slate-300 dark:border-white/25 accent-[#F9C900] cursor-pointer shrink-0"
                           />
                         )}
@@ -1238,7 +1234,7 @@ export const RequestsAndLeaves: React.FC = () => {
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] text-[#647084] dark:text-slate-400">Pemohon:</span>
+                          <span className="text-[11px] text-[#647084] dark:text-slate-400">Requester:</span>
                           {(() => {
                             const avLeave = getEmployeeAvatarColor([leave.employeeId, leave.employeeName], employees);
                             return (
@@ -1255,13 +1251,13 @@ export const RequestsAndLeaves: React.FC = () => {
                         </div>
 
                         <span className="text-[11px] text-[#647084] dark:text-slate-400 truncate max-w-xs" title={leave.reason}>
-                          Alasan: <em>"{leave.reason}"</em>
+                          Reason: <em>"{leave.reason}"</em>
                         </span>
 
                         {leave.status === 'Approved' && (
                           <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                             <CheckCircle2 className="w-3 h-3" />
-                            <span>Roster terupdate</span>
+                            <span>Roster updated</span>
                           </span>
                         )}
                       </div>
@@ -1287,12 +1283,12 @@ export const RequestsAndLeaves: React.FC = () => {
       {activeSection !== 'calendar' && totalPages > 1 && (
         <div className="bg-white dark:bg-[#18181A] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-slate-500 dark:text-gray-400 font-mono text-[11px]">
-            Halaman <strong className="text-slate-900 dark:text-white">{safePage}</strong> / {totalPages}
-            {' • '}Menampilkan{' '}
+            Page <strong className="text-slate-900 dark:text-white">{safePage}</strong> / {totalPages}
+            {' • '}Showing{' '}
             <strong className="text-slate-900 dark:text-white">
               {startIndex + 1}–{Math.min(startIndex + PAGE_SIZE, activeTotalCount)}
             </strong>{' '}
-            dari {activeTotalCount}
+            of {activeTotalCount}
           </span>
           <div className="flex items-center gap-1.5">
             <button
@@ -1377,19 +1373,19 @@ export const RequestsAndLeaves: React.FC = () => {
                       onChange={(e) => setIsCrossDaySwap(e.target.checked)}
                       className="w-4 h-4 rounded border-slate-300 text-[#111111] focus:ring-[#F9C900] cursor-pointer"
                     />
-                    <span>Tukar jadwal di 2 hari berbeda (lintas hari, misal Senin ⇄ Selasa)</span>
+                    <span>Swap schedules across 2 different days (cross-day, e.g. Mon ⇄ Tue)</span>
                   </label>
 
                   <div className={isCrossDaySwap ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : ''}>
                     <ModernDatePicker
-                      label={isCrossDaySwap ? 'Tanggal 1' : 'Target Date'}
+                      label={isCrossDaySwap ? 'Date 1' : 'Target Date'}
                       value={shiftDate}
                       onChange={setShiftDate}
                       required
                     />
                     {isCrossDaySwap && (
                       <ModernDatePicker
-                        label="Tanggal 2"
+                        label="Date 2"
                         value={swapDate}
                         onChange={setSwapDate}
                         required
@@ -1399,7 +1395,7 @@ export const RequestsAndLeaves: React.FC = () => {
 
                   <div>
                     <label className="block text-xs font-bold text-[#111111] dark:text-white mb-1">
-                      Replacement Peer (Rekan Pengganti)
+                      Replacement Peer
                     </label>
                     <select
                       value={targetEmployeeId}
@@ -1424,12 +1420,12 @@ export const RequestsAndLeaves: React.FC = () => {
                   {targetEmployeeId && (() => {
                     const targetEmp = employees.find((e) => e.id === targetEmployeeId);
                     if (!targetEmp) return null;
-                    const myName = currentUser?.name || 'Anda';
+                    const myName = currentUser?.name || 'You';
                     const dates = isCrossDaySwap && swapDate && swapDate !== shiftDate ? [shiftDate, swapDate] : [shiftDate];
                     return (
                       <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-2 text-[11px]">
                         <div className="font-bold text-slate-700 dark:text-gray-200">
-                          Preview Perubahan Jadwal (Sesudah Disetujui):
+                          Schedule Change Preview (After Approval):
                         </div>
                         <div className="space-y-1.5">
                           {dates.map((dIso) => {
@@ -1479,30 +1475,26 @@ export const RequestsAndLeaves: React.FC = () => {
                   {/* Pilihan Hari (Day-of-Week Selector) */}
                   <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] space-y-2.5">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <label className="text-xs font-bold text-slate-700 dark:text-gray-200">
-                        Pilih Hari
-                      </label>
+                      <label className="text-xs font-bold text-slate-700 dark:text-gray-200">Select Days</label>
                       <div className="flex items-center gap-1 text-[10px] font-bold">
                         <button
                           type="button"
                           onClick={() => setShiftDaysOfWeek([1, 2, 3, 4, 5, 6, 0])}
                           className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:border-[#F9C900] cursor-pointer"
-                        >
-                          Semua
-                        </button>
+                        >All</button>
                         <button
                           type="button"
                           onClick={() => setShiftDaysOfWeek([1, 2, 3, 4, 5])}
                           className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:border-[#F9C900] cursor-pointer"
                         >
-                          Sen–Jum
+                          Mon–Fri
                         </button>
                         <button
                           type="button"
                           onClick={() => setShiftDaysOfWeek([1, 2, 3, 4, 5, 6])}
                           className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-gray-300 hover:border-[#F9C900] cursor-pointer"
                         >
-                          Sen–Sab
+                          Mon–Sat
                         </button>
                       </div>
                     </div>
@@ -1541,7 +1533,7 @@ export const RequestsAndLeaves: React.FC = () => {
                       if (shiftDaysOfWeek.length === 0) {
                         return (
                           <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                            Pilih minimal 1 hari.
+                            Select at least 1 day.
                           </p>
                         );
                       }
@@ -1555,8 +1547,8 @@ export const RequestsAndLeaves: React.FC = () => {
                           }`}
                         >
                           {matchedCount === 0
-                            ? '0 hari cocok dalam rentang tanggal.'
-                            : `${matchedCount} hari cocok dalam rentang tanggal`}
+                            ? '0 days match in date range.'
+                            : `${matchedCount} days match in date range`}
                         </p>
                       );
                     })()}
@@ -1603,7 +1595,7 @@ export const RequestsAndLeaves: React.FC = () => {
               )}
 
               <div>
-                <label className="block text-xs font-bold text-[#111111] dark:text-white mb-1">Reason / Alasan</label>
+                <label className="block text-xs font-bold text-[#111111] dark:text-white mb-1">Reason</label>
                 <textarea
                   rows={3}
                   value={shiftReason}
@@ -1709,7 +1701,7 @@ export const RequestsAndLeaves: React.FC = () => {
                   rows={3}
                   value={leaveReason}
                   onChange={(e) => setLeaveReason(e.target.value)}
-                  placeholder="Keterangan cuti, izin keluarga, atau surat sakit..."
+                  placeholder="Leave details, family permit, or medical note..."
                   className="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-white/10 bg-[#E7F0FE]/50 dark:bg-white/5 text-xs text-[#111111] dark:text-white focus:outline-none focus:border-[#F9C900]"
                   required
                 />
@@ -1741,7 +1733,7 @@ export const RequestsAndLeaves: React.FC = () => {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Alert Notifikasi Telegram"
+          aria-label="Telegram Notification Alerts"
           className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
         >
           <div className="bg-white dark:bg-[#18181A] rounded-2xl max-w-lg w-full p-6 border border-slate-200 dark:border-white/10 shadow-xl space-y-4">
@@ -1751,15 +1743,15 @@ export const RequestsAndLeaves: React.FC = () => {
                   <Send className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-[#111111] dark:text-white">Alert Notifikasi Telegram</h3>
+                  <h3 className="text-base font-black text-[#111111] dark:text-white">Telegram Notification Alerts</h3>
                   <p className="text-xs text-[#647084] dark:text-gray-400 mt-0.5">
-                    Notifikasi otomatis pengajuan Requests & Leaves ke grup / channel Telegram.
+                    Automatic notifications for Requests &amp; Leaves sent to a Telegram group or channel.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                aria-label="Tutup dialog"
+                aria-label="Close dialog"
                 onClick={() => setIsTelegramModalOpen(false)}
                 className="p-1.5 text-[#647084] hover:text-[#111111] dark:hover:text-white rounded-lg"
               >
@@ -1771,18 +1763,18 @@ export const RequestsAndLeaves: React.FC = () => {
               {/* Status Toggle */}
               <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10">
                 <div>
-                  <span className="text-xs font-bold text-slate-900 dark:text-white block">Status Notifikasi</span>
+                  <span className="text-xs font-bold text-slate-900 dark:text-white block">Notification Status</span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
                     {telegramConfig.enabled
-                      ? 'Notifikasi aktif dan otomatis terkirim saat ada request baru'
-                      : 'Notifikasi sedang dinonaktifkan'}
+                      ? 'Notifications active and sent automatically on new requests'
+                      : 'Notifications are currently disabled'}
                   </span>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={telegramConfig.enabled}
-                  aria-label="Toggle notifikasi Telegram"
+                  aria-label="Toggle Telegram notifications"
                   onClick={() => setTelegramConfig({ ...telegramConfig, enabled: !telegramConfig.enabled })}
                   className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors cursor-pointer ${
                     telegramConfig.enabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-white/20'
@@ -1807,12 +1799,12 @@ export const RequestsAndLeaves: React.FC = () => {
                     type="password"
                     value={telegramConfig.botToken}
                     onChange={(e) => setTelegramConfig({ ...telegramConfig, botToken: e.target.value })}
-                    placeholder="Contoh: 123456789:ABCdefGHIjklMNOpqrSTUvwxyz"
+                    placeholder="e.g. 123456789:ABCdefGHIjklMNOpqrSTUvwxyz"
                     className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-xs text-[#111111] dark:text-white font-mono focus:outline-none focus:border-[#F9C900]"
                   />
                 </div>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  Dapatkan Bot Token melalui bot resmi Telegram <strong>@BotFather</strong>.
+                  Obtain a Bot Token from Telegram's official <strong>@BotFather</strong> bot.
                 </span>
               </div>
 
@@ -1827,12 +1819,12 @@ export const RequestsAndLeaves: React.FC = () => {
                     type="text"
                     value={telegramConfig.chatId}
                     onChange={(e) => setTelegramConfig({ ...telegramConfig, chatId: e.target.value })}
-                    placeholder="Contoh: -100123456789 atau @namagrup"
+                    placeholder="e.g. -100123456789 or @groupname"
                     className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-xs text-[#111111] dark:text-white font-mono focus:outline-none focus:border-[#F9C900]"
                   />
                 </div>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  Pastikan bot telah dimasukkan ke dalam grup/channel dan diberi izin mengirim pesan.
+                  Make sure the bot is added to the group/channel with permission to send messages.
                 </span>
               </div>
 
@@ -1840,20 +1832,20 @@ export const RequestsAndLeaves: React.FC = () => {
               <div className="p-3 bg-slate-50 dark:bg-black/30 rounded-xl border border-slate-200 dark:border-white/10 space-y-1.5 text-xs font-mono">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                    Preview Format Notifikasi:
+                    Notification Format Preview:
                   </span>
                   <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
                     Clean
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed bg-white dark:bg-black/40 p-3 rounded-lg border border-slate-200/60 dark:border-white/5 font-mono">
-                  <p className="font-bold text-slate-900 dark:text-white mb-2">🔄 Tukar Shift (Swap)</p>
+                  <p className="font-bold text-slate-900 dark:text-white mb-2">🔄 Shift Exchange (Swap)</p>
                   <div className="space-y-0.5">
-                    <p>Pemohon : <code>I Putu Wijaya</code></p>
-                    <p>Tanggal : <code>Rabu, 18/11/2026</code></p>
+                    <p>Requester : <code>I Putu Wijaya</code></p>
+                    <p>Date      : <code>Wednesday, 18/11/2026</code></p>
                   </div>
                   <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-white/5 text-[10px] text-slate-500 dark:text-slate-400">
-                    🔄 Tukar Shift · 🕒 Request Shift · 🏖️ Cuti · 🤒 Sakit · 📝 Izin
+                    🔄 Shift Exchange · 🕒 Request Shift · 🏖️ Cuti · 🤒 Sakit · 📝 Ijin
                   </div>
                 </div>
               </div>
@@ -1867,7 +1859,7 @@ export const RequestsAndLeaves: React.FC = () => {
                   className="px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-800 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shadow-2xs"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>{isTestingTelegram ? 'Mengirim...' : 'Kirim Uji Coba (Test)'}</span>
+                  <span>{isTestingTelegram ? 'Sending...' : 'Send Test'}</span>
                 </button>
 
                 <div className="flex items-center gap-2">
@@ -1875,14 +1867,12 @@ export const RequestsAndLeaves: React.FC = () => {
                     type="button"
                     onClick={() => setIsTelegramModalOpen(false)}
                     className="px-4 py-2 rounded-xl border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
-                  >
-                    Batal
-                  </button>
+                  >Cancel</button>
                   <button
                     type="submit"
                     className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] text-xs font-bold border border-[#E5B800] cursor-pointer shadow-xs"
                   >
-                    Simpan Pengaturan
+                    Save Settings
                   </button>
                 </div>
               </div>
@@ -1897,7 +1887,7 @@ export const RequestsAndLeaves: React.FC = () => {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Detail Pengajuan Shift"
+          aria-label="Shift Request Details"
           className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
           onClick={() => setSelectedShiftReview(null)}
         >
@@ -1916,12 +1906,12 @@ export const RequestsAndLeaves: React.FC = () => {
                   </span>
                 </div>
                 <h3 className="text-base font-black text-[#111111] dark:text-white mt-2">
-                  Detail Pengajuan Shift
+                  Shift Request Details
                 </h3>
               </div>
               <button
                 type="button"
-                aria-label="Tutup detail"
+                aria-label="Close details"
                 onClick={() => setSelectedShiftReview(null)}
                 className="p-1.5 text-[#647084] dark:text-slate-300 hover:text-[#111111] dark:hover:text-white rounded-lg cursor-pointer"
               >
@@ -1931,9 +1921,7 @@ export const RequestsAndLeaves: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                  Pemohon
-                </span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Requester</span>
                 <div className="flex items-center gap-2 mt-1">
                   {(() => {
                     const av = getEmployeeAvatarColor([selectedShiftReview.requesterEmployeeId, selectedShiftReview.requesterName], employees);
@@ -1953,8 +1941,8 @@ export const RequestsAndLeaves: React.FC = () => {
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
                   {selectedShiftReview.endDate && selectedShiftReview.endDate !== selectedShiftReview.workDate
-                    ? `Tanggal Shift (${expandDateRangeIso(selectedShiftReview.workDate, selectedShiftReview.endDate, 62, selectedShiftReview.daysOfWeek).length} Hari)`
-                    : 'Tanggal Shift'}
+                    ? `Shift Date (${expandDateRangeIso(selectedShiftReview.workDate, selectedShiftReview.endDate, 62, selectedShiftReview.daysOfWeek).length} Days)`
+                    : 'Shift Date'}
                 </span>
                 <p className="font-bold text-slate-900 dark:text-white mt-0.5">
                   {selectedShiftReview.swapDate && selectedShiftReview.swapDate !== selectedShiftReview.workDate
@@ -1965,18 +1953,16 @@ export const RequestsAndLeaves: React.FC = () => {
                 </p>
                 {formatDaysOfWeekIndo(selectedShiftReview.daysOfWeek) && (
                   <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mt-0.5">
-                    Hari: {formatDaysOfWeekIndo(selectedShiftReview.daysOfWeek)}
+                    Days: {formatDaysOfWeekIndo(selectedShiftReview.daysOfWeek)}
                   </p>
                 )}
                 <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                  Diajukan: {formatSubmittedDateTime(selectedShiftReview.createdAt)}
+                  Submitted: {formatSubmittedDateTime(selectedShiftReview.createdAt)}
                 </span>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 sm:col-span-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
-                  Detail Perubahan
-                </span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">Change Details</span>
                 {(() => {
                   const requesterSched = findScheduleForEmployeeOnDate(
                     selectedShiftReview.requesterEmployeeId,
@@ -2028,7 +2014,7 @@ export const RequestsAndLeaves: React.FC = () => {
                     return (
                       <div className="space-y-1.5 text-slate-700 dark:text-slate-200">
                         <p>
-                          Rekan Pengganti:{' '}
+                          Replacement Peer:{' '}
                           <strong className="text-slate-900 dark:text-white">
                             {selectedShiftReview.replacementName || '-'}
                           </strong>
@@ -2048,7 +2034,7 @@ export const RequestsAndLeaves: React.FC = () => {
                           </div>
                         ) : (
                           <p>
-                            Shift Saat Ini: <strong>{resolvedCurrentShift}</strong> &rarr; Shift Pengganti:{' '}
+                            Current Shift: <strong>{resolvedCurrentShift}</strong> &rarr; Replacement Shift:{' '}
                             <strong>{resolvedReplacementShift}</strong>
                           </p>
                         )}
@@ -2058,7 +2044,7 @@ export const RequestsAndLeaves: React.FC = () => {
                   return (
                     <div className="space-y-1 text-slate-700 dark:text-slate-200">
                       <p>
-                        Shift Saat Ini: <strong>{resolvedCurrentShift}</strong> &rarr; Shift Diminta:{' '}
+                        Current Shift: <strong>{resolvedCurrentShift}</strong> &rarr; Requested Shift:{' '}
                         <strong className="text-[#8C6700] dark:text-[#F9C900]">
                           {selectedShiftReview.requestedShift || '-'}
                         </strong>
@@ -2070,7 +2056,7 @@ export const RequestsAndLeaves: React.FC = () => {
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 sm:col-span-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
-                  Alasan / Keterangan
+                  Reason / Notes
                 </span>
                 <p className="text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">
                   {selectedShiftReview.reason || '-'}
@@ -2081,7 +2067,7 @@ export const RequestsAndLeaves: React.FC = () => {
             {selectedShiftReview.status === 'Rejected' && selectedShiftReview.rejectionReason && (
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 block mb-1">
-                  Alasan Penolakan
+                  Rejection Reason
                 </span>
                 <p className="text-rose-800 dark:text-rose-200 whitespace-pre-line leading-relaxed">
                   {selectedShiftReview.rejectionReason}
@@ -2095,7 +2081,7 @@ export const RequestsAndLeaves: React.FC = () => {
               selectedShiftReview.needReviewReason && (
                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 block mb-1">
-                    Alasan Need Review
+                    Need Review Reason
                   </span>
                   <p className="text-amber-900 dark:text-amber-200 whitespace-pre-line leading-relaxed">
                     {selectedShiftReview.needReviewReason}
@@ -2132,7 +2118,7 @@ export const RequestsAndLeaves: React.FC = () => {
                         : 'text-amber-800 dark:text-amber-300'
                     }`}
                   >
-                    {pendingReviewAction === 'reject' ? 'Alasan Penolakan' : 'Alasan Need Review'}
+                    {pendingReviewAction === 'reject' ? 'Rejection Reason' : 'Need Review Reason'}
                   </label>
                   <span
                     className={`text-[10px] font-bold ${
@@ -2141,7 +2127,7 @@ export const RequestsAndLeaves: React.FC = () => {
                         : 'text-amber-700 dark:text-amber-300'
                     }`}
                   >
-                    *Wajib
+                    *Required
                   </span>
                 </div>
                 <textarea
@@ -2154,8 +2140,8 @@ export const RequestsAndLeaves: React.FC = () => {
                   }}
                   placeholder={
                     pendingReviewAction === 'reject'
-                      ? 'Tuliskan alasan penolakan pengajuan ini...'
-                      : 'Tuliskan alasan pengajuan ini perlu direview ulang...'
+                      ? 'Write the reason for rejecting this request...'
+                      : 'Write the reason this request needs re-review...'
                   }
                   className="w-full rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-[#111111] px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#F9C900]/60 resize-none"
                 />
@@ -2169,24 +2155,22 @@ export const RequestsAndLeaves: React.FC = () => {
                     type="button"
                     onClick={resetReviewAction}
                     className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
-                  >
-                    Batal
-                  </button>
+                  >Cancel</button>
                   <button
                     type="button"
                     onClick={() => {
                       const trimmed = actionReasonInput.trim();
                       if (!trimmed) {
-                        setActionReasonError('Alasan wajib diisi.');
+                        setActionReasonError('Reason is required.');
                         return;
                       }
                       if (pendingReviewAction === 'reject') {
                         rejectRequest(selectedShiftReview.id, trimmed);
-                        showToast('Request ditolak.', 'info');
+                        showToast('Request rejected.', 'info');
                       } else {
                         const res = cancelApproveRequest(selectedShiftReview.id, trimmed);
                         showToast(
-                          res.message || 'Status dikembalikan ke Pending Approval (Need Review).',
+                          res.message || 'Status reverted to Pending Approval (Need Review).',
                           res.success ? 'info' : 'error'
                         );
                       }
@@ -2199,7 +2183,7 @@ export const RequestsAndLeaves: React.FC = () => {
                         : 'bg-amber-500 hover:bg-amber-600 text-[#111111]'
                     }`}
                   >
-                    {pendingReviewAction === 'reject' ? 'Konfirmasi Reject' : 'Konfirmasi Need Review'}
+                    {pendingReviewAction === 'reject' ? 'Confirm Reject' : 'Confirm Need Review'}
                   </button>
                 </div>
               </div>
@@ -2262,7 +2246,7 @@ export const RequestsAndLeaves: React.FC = () => {
                       aria-label="Approve"
                       onClick={() => {
                         const res = approveRequest(selectedShiftReview.id);
-                        showToast(res.message || 'Request disetujui & schedule otomatis diperbarui.', 'success');
+                        showToast(res.message || 'Request approved & schedule updated automatically.', 'success');
                         setSelectedShiftReview(null);
                       }}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
@@ -2297,7 +2281,7 @@ export const RequestsAndLeaves: React.FC = () => {
               {isAdminOrSpv && selectedShiftReview.status === 'Approved' && (
                 <button
                   type="button"
-                  title="Cancel Approve & kembalikan ke status Pending Approval"
+                  title="Cancel Approval & revert status to Pending Approval"
                   aria-label="Need Review"
                   onClick={() => {
                     setPendingReviewAction('need_review');
@@ -2321,9 +2305,9 @@ export const RequestsAndLeaves: React.FC = () => {
                   title="Delete Request"
                   aria-label="Delete Request"
                   onClick={() => {
-                    if (!window.confirm('Hapus request ini secara permanen?')) return;
+                    if (!window.confirm('Delete this request permanently?')) return;
                     deleteRequest(selectedShiftReview.id);
-                    showToast('Request berhasil dihapus.', 'info');
+                    showToast('Request deleted.', 'info');
                     setSelectedShiftReview(null);
                   }}
                   className="p-2 rounded-xl border border-slate-300 dark:border-white/20 text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-300 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/15 dark:hover:text-rose-300 cursor-pointer transition-colors"
@@ -2343,7 +2327,7 @@ export const RequestsAndLeaves: React.FC = () => {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Detail Pengajuan Cuti / Izin"
+          aria-label="Leave Request Details"
           className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
           onClick={() => setSelectedLeaveReview(null)}
         >
@@ -2362,12 +2346,12 @@ export const RequestsAndLeaves: React.FC = () => {
                   </span>
                 </div>
                 <h3 className="text-base font-black text-[#111111] dark:text-white mt-2">
-                  Detail Pengajuan Cuti & Izin
+                  Leave Request Details
                 </h3>
               </div>
               <button
                 type="button"
-                aria-label="Tutup detail"
+                aria-label="Close details"
                 onClick={() => setSelectedLeaveReview(null)}
                 className="p-1.5 text-[#647084] dark:text-slate-300 hover:text-[#111111] dark:hover:text-white rounded-lg cursor-pointer"
               >
@@ -2377,9 +2361,7 @@ export const RequestsAndLeaves: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                  Pemohon
-                </span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Requester</span>
                 <div className="flex items-center gap-2 mt-1">
                   {(() => {
                     const av = getEmployeeAvatarColor([selectedLeaveReview.employeeId, selectedLeaveReview.employeeName], employees);
@@ -2398,30 +2380,30 @@ export const RequestsAndLeaves: React.FC = () => {
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                  Durasi ({countLeaveDays(selectedLeaveReview.startDate, selectedLeaveReview.endDate)} Hari)
+                  Duration ({countLeaveDays(selectedLeaveReview.startDate, selectedLeaveReview.endDate)} Days)
                 </span>
                 <p className="font-bold text-slate-900 dark:text-white mt-0.5">
                   {formatDateDMY(selectedLeaveReview.startDate)} &rarr; {formatDateDMY(selectedLeaveReview.endDate)}
                 </p>
                 <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                  Diajukan: {formatSubmittedDateTime(selectedLeaveReview.createdAt)}
+                  Submitted: {formatSubmittedDateTime(selectedLeaveReview.createdAt)}
                 </span>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 sm:col-span-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
-                  Jadwal Tanggal
+                  Date Schedule
                 </span>
                 <p className="text-slate-800 dark:text-slate-200 font-semibold">
                   {selectedLeaveReview.startDate === selectedLeaveReview.endDate
                     ? formatDateWithDay(selectedLeaveReview.startDate)
-                    : `${formatDateWithDay(selectedLeaveReview.startDate)} s/d ${formatDateWithDay(selectedLeaveReview.endDate)}`}
+                    : `${formatDateWithDay(selectedLeaveReview.startDate)} to ${formatDateWithDay(selectedLeaveReview.endDate)}`}
                 </p>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 sm:col-span-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
-                  Alasan / Catatan
+                  Reason / Notes
                 </span>
                 <p className="text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">
                   {selectedLeaveReview.reason || '-'}
@@ -2432,7 +2414,7 @@ export const RequestsAndLeaves: React.FC = () => {
             {selectedLeaveReview.status === 'Rejected' && selectedLeaveReview.rejectionReason && (
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 block mb-1">
-                  Alasan Penolakan
+                  Rejection Reason
                 </span>
                 <p className="text-rose-800 dark:text-rose-200 whitespace-pre-line leading-relaxed">
                   {selectedLeaveReview.rejectionReason}
@@ -2443,7 +2425,7 @@ export const RequestsAndLeaves: React.FC = () => {
             {selectedLeaveReview.status === 'Pending' && selectedLeaveReview.needReviewReason && (
               <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 block mb-1">
-                  Alasan Need Review
+                  Need Review Reason
                 </span>
                 <p className="text-amber-900 dark:text-amber-200 whitespace-pre-line leading-relaxed">
                   {selectedLeaveReview.needReviewReason}
@@ -2464,7 +2446,7 @@ export const RequestsAndLeaves: React.FC = () => {
             {selectedLeaveReview.status === 'Approved' && (
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Pengajuan disetujui dan jadwal pada Shift & Jobdesk sudah diperbarui otomatis.</span>
+                <span>Request approved and Shift &amp; Jobdesk schedules have been updated automatically.</span>
               </div>
             )}
 
@@ -2485,7 +2467,7 @@ export const RequestsAndLeaves: React.FC = () => {
                         : 'text-amber-800 dark:text-amber-300'
                     }`}
                   >
-                    {pendingReviewAction === 'reject' ? 'Alasan Penolakan' : 'Alasan Need Review'}
+                    {pendingReviewAction === 'reject' ? 'Rejection Reason' : 'Need Review Reason'}
                   </label>
                   <span
                     className={`text-[10px] font-bold ${
@@ -2494,7 +2476,7 @@ export const RequestsAndLeaves: React.FC = () => {
                         : 'text-amber-700 dark:text-amber-300'
                     }`}
                   >
-                    *Wajib
+                    *Required
                   </span>
                 </div>
                 <textarea
@@ -2507,8 +2489,8 @@ export const RequestsAndLeaves: React.FC = () => {
                   }}
                   placeholder={
                     pendingReviewAction === 'reject'
-                      ? 'Tuliskan alasan penolakan pengajuan ini...'
-                      : 'Tuliskan alasan pengajuan ini perlu direview ulang...'
+                      ? 'Write the reason for rejecting this request...'
+                      : 'Write the reason this request needs re-review...'
                   }
                   className="w-full rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-[#111111] px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#F9C900]/60 resize-none"
                 />
@@ -2522,24 +2504,22 @@ export const RequestsAndLeaves: React.FC = () => {
                     type="button"
                     onClick={resetReviewAction}
                     className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
-                  >
-                    Batal
-                  </button>
+                  >Cancel</button>
                   <button
                     type="button"
                     onClick={() => {
                       const trimmed = actionReasonInput.trim();
                       if (!trimmed) {
-                        setActionReasonError('Alasan wajib diisi.');
+                        setActionReasonError('Reason is required.');
                         return;
                       }
                       if (pendingReviewAction === 'reject') {
                         rejectLeave(selectedLeaveReview.id, trimmed);
-                        showToast('Pengajuan cuti/izin ditolak.', 'info');
+                        showToast('Leave request rejected.', 'info');
                       } else {
                         const res = cancelApproveLeave(selectedLeaveReview.id, trimmed);
                         showToast(
-                          res.message || 'Status dikembalikan ke Pending (Need Review).',
+                          res.message || 'Status reverted to Pending (Need Review).',
                           res.success ? 'info' : 'error'
                         );
                       }
@@ -2552,7 +2532,7 @@ export const RequestsAndLeaves: React.FC = () => {
                         : 'bg-amber-500 hover:bg-amber-600 text-[#111111]'
                     }`}
                   >
-                    {pendingReviewAction === 'reject' ? 'Konfirmasi Reject' : 'Konfirmasi Need Review'}
+                    {pendingReviewAction === 'reject' ? 'Confirm Reject' : 'Confirm Need Review'}
                   </button>
                 </div>
               </div>
@@ -2581,7 +2561,7 @@ export const RequestsAndLeaves: React.FC = () => {
                     aria-label="Approve"
                     onClick={() => {
                       approveLeave(selectedLeaveReview.id);
-                      showToast('Pengajuan cuti/izin disetujui & schedule diperbarui.', 'success');
+                      showToast('Leave request approved & schedule updated.', 'success');
                       setSelectedLeaveReview(null);
                     }}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] hover:bg-black dark:bg-[#F9C900] dark:text-[#111111] dark:hover:bg-[#E5B800] text-xs font-bold cursor-pointer transition-colors"
@@ -2602,7 +2582,7 @@ export const RequestsAndLeaves: React.FC = () => {
                   type="button"
                   onClick={() => {
                     cancelLeave(selectedLeaveReview.id);
-                    showToast('Pengajuan cuti/izin dibatalkan.', 'info');
+                    showToast('Leave request cancelled.', 'info');
                     setSelectedLeaveReview(null);
                   }}
                   className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
@@ -2614,7 +2594,7 @@ export const RequestsAndLeaves: React.FC = () => {
               {isAdminOrSpv && selectedLeaveReview.status === 'Approved' && (
                 <button
                   type="button"
-                  title="Cancel Approve & kembalikan ke status Pending"
+                  title="Cancel Approval & revert status to Pending"
                   aria-label="Need Review"
                   onClick={() => {
                     setPendingReviewAction('need_review');
@@ -2638,9 +2618,9 @@ export const RequestsAndLeaves: React.FC = () => {
                   title="Delete Request"
                   aria-label="Delete Request"
                   onClick={() => {
-                    if (!window.confirm('Hapus pengajuan cuti/izin ini secara permanen?')) return;
+                    if (!window.confirm('Delete this leave request permanently?')) return;
                     deleteLeave(selectedLeaveReview.id);
-                    showToast('Pengajuan cuti/izin berhasil dihapus.', 'info');
+                    showToast('Leave request deleted.', 'info');
                     setSelectedLeaveReview(null);
                   }}
                   className="p-2 rounded-xl border border-slate-300 dark:border-white/20 text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-300 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/15 dark:hover:text-rose-300 cursor-pointer transition-colors"

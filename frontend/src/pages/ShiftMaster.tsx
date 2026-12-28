@@ -43,7 +43,7 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
 
   const handleOpenAdd = () => {
     if (!isAdmin) {
-      showToast('Akses ditolak: Hanya Admin yang dapat mengelola Schedule Master.', 'error');
+      showToast('Access denied: Only Admins can manage Schedule Master.', 'error');
       return;
     }
     setEditingId(null);
@@ -62,7 +62,7 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
 
   const handleOpenEdit = (sh: ShiftMasterItem) => {
     if (!isAdmin) {
-      showToast('Akses ditolak: Hanya Admin yang dapat mengedit Schedule Master.', 'error');
+      showToast('Access denied: Only Admins can edit Schedule Master.', 'error');
       return;
     }
     setEditingId(sh.id);
@@ -95,7 +95,7 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
         note: formNote,
         status: formStatus
       });
-      showToast('Konfigurasi kode jadwal berhasil diperbarui dan disinkronkan ke Schedule.', 'success');
+      showToast('Schedule code configuration updated and synced to Schedule.', 'success');
     } else {
       addShift({
         code: formCode,
@@ -110,7 +110,7 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
         note: formNote,
         status: formStatus
       });
-      showToast('Kode jadwal baru berhasil ditambahkan ke katalog.', 'success');
+      showToast('New schedule code added to catalog.', 'success');
     }
     setIsModalOpen(false);
   };
@@ -119,9 +119,9 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
     if (!deleteTarget) return;
     const res = deleteShift(deleteTarget.id);
     if (!res.success) {
-      showToast(res.error || 'Gagal menghapus kode jadwal.', 'error');
+      showToast(res.error || 'Failed to delete schedule code.', 'error');
     } else {
-      showToast(`Kode ${deleteTarget.code} berhasil dihapus dari Schedule Master.`, 'success');
+      showToast(`Code ${deleteTarget.code} deleted from Schedule Master.`, 'success');
       setDeleteTarget(null);
     }
   };
@@ -197,9 +197,9 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
 
               {/* Time Configuration (PRD 5.1 & 14 Time Handling) */}
               <div className="py-1.5 px-2.5 bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-200/70 dark:border-white/10 text-xs flex items-center justify-between font-mono">
-                <span className="font-sans text-slate-500 dark:text-slate-400 text-[11px]">Jam Kerja:</span>
+                <span className="font-sans text-slate-500 dark:text-slate-400 text-[11px]">Working Hours:</span>
                 <strong className="text-slate-800 dark:text-slate-200 text-xs">
-                  {sh.isOff ? 'Libur (00:00 - 00:00)' : `${sh.startTime} - ${sh.endTime}${sh.endDayOffset > 0 ? ' (+1)' : ''}`}
+                  {sh.isOff ? 'Day Off (00:00 - 00:00)' : `${sh.startTime} - ${sh.endTime}${sh.endDayOffset > 0 ? ' (+1)' : ''}`}
                 </strong>
               </div>
 
@@ -220,7 +220,7 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
                   type="button"
                   onClick={() => setDeleteTarget(sh)}
                   className="p-1 rounded-lg border border-slate-300 dark:border-white/20 text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/10 transition-colors shadow-2xs"
-                  title={`Hapus kode ${sh.code}`}
+                  title={`Delete code ${sh.code}`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -234,29 +234,29 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingId ? 'Edit Konfigurasi Schedule' : 'Tambah Kode Schedule Baru'}
+        title={editingId ? 'Edit Schedule Configuration' : 'Add New Schedule Code'}
         size="md"
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kode Singkat</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Code</label>
               <input
                 type="text"
                 value={formCode}
                 onChange={(e) => setFormCode(e.target.value)}
-                placeholder="cth: Pagi 7"
+                placeholder="e.g. Pagi 7"
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-xs font-mono font-bold text-slate-900 dark:text-white"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Schedule</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Schedule Name</label>
               <input
                 type="text"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
-                placeholder="cth: Pagi 7 (Early Morning)"
+                placeholder="e.g. Pagi 7 (Early Morning)"
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-xs text-slate-900 dark:text-white"
                 required
               />
@@ -265,13 +265,13 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
 
           <div className="grid grid-cols-2 gap-3">
             <ModernTimePicker
-              label="Jam Mulai (WITA)"
+              label="Start Time (WITA)"
               value={formStartTime}
               onChange={setFormStartTime}
               required
             />
             <ModernTimePicker
-              label="Jam Selesai (WITA)"
+              label="End Time (WITA)"
               value={formEndTime}
               onChange={setFormEndTime}
               required
@@ -279,14 +279,14 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Offset Hari Selesai</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">End Day Offset</label>
             <select
               value={formEndDayOffset}
               onChange={(e) => setFormEndDayOffset(Number(e.target.value))}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white"
             >
-              <option value={0}>0 (Selesai pada tanggal yang sama)</option>
-              <option value={1}>+1 Hari (Shift Malam lintas tanggal berikutnya)</option>
+              <option value={0}>0 (Ends on the same date)</option>
+              <option value={1}>+1 Day (Overnight shift crossing into next day)</option>
             </select>
           </div>
 
@@ -294,10 +294,10 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                Rekomendasi Warna Kode ({selectedColorName})
+                Recommended Code Color ({selectedColorName})
               </label>
               <span className="text-[10px] text-slate-400 dark:text-gray-400">
-                Teks otomatis ikut Light / Dark Mode
+                Text auto-adapts to Light / Dark Mode
               </span>
             </div>
             <div className="grid grid-cols-7 gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
@@ -309,7 +309,7 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
                     type="button"
                     onClick={() => setFormColor(swatch.hex)}
                     title={swatch.name}
-                    aria-label={`Pilih warna ${swatch.name}`}
+                    aria-label={`Select color ${swatch.name}`}
                     style={{ backgroundColor: swatch.hex }}
                     className={`w-full aspect-square rounded-xl flex items-center justify-center transition-all cursor-pointer border border-black/10 dark:border-white/15 ${
                       isSelected
@@ -333,7 +333,7 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
           {/* Live Badge Preview */}
           <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 flex items-center justify-between">
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              Preview di Schedule:
+              Preview in Schedule:
             </span>
             <span
               style={{
@@ -343,7 +343,7 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
               }}
               className="text-xs font-black font-mono px-3 py-1 rounded-lg border shadow-2xs inline-block"
             >
-              {formCode || 'KODE'}
+              {formCode || 'CODE'}
             </span>
           </div>
 
@@ -355,7 +355,7 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
                 onChange={(e) => setFormIsOff(e.target.checked)}
                 className="rounded text-[#111111] focus:ring-orange-500"
               />
-              <span>Tandai sebagai kode Off Day (Libur)</span>
+              <span>Mark as Off Day</span>
             </label>
 
             <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
@@ -365,17 +365,17 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
                 onChange={(e) => setFormStatus(e.target.checked ? 'active' : 'inactive')}
                 className="rounded text-[#111111] focus:ring-orange-500"
               />
-              <span>Status Active</span>
+              <span>Active Status</span>
             </label>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Deskripsi / Catatan Operasional</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Operational Description / Notes</label>
             <textarea
               rows={2}
               value={formNote}
               onChange={(e) => setFormNote(e.target.value)}
-              placeholder="Catatan penempatan..."
+              placeholder="Placement notes..."
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-xs text-slate-900 dark:text-white"
             />
           </div>
@@ -385,14 +385,12 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
               type="button"
               onClick={() => setIsModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="submit"
               className="px-5 py-2 rounded-xl bg-[#FFD416] hover:bg-[#FFE160] text-[#202020] border border-[#FFD416] text-xs font-bold shadow-sm"
             >
-              Simpan Schedule Master
+              Save Schedule Master
             </button>
           </div>
         </form>
@@ -402,16 +400,16 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
       <Modal
         isOpen={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        title="Konfirmasi Hapus Kode Schedule"
+        title="Confirm Delete Schedule Code"
         size="sm"
       >
         <div className="space-y-4">
           <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 rounded-xl text-xs text-rose-900 dark:text-rose-200 flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 flex-shrink-0 mt-0.5" />
             <div>
-              Apakah Anda yakin ingin menghapus kode <strong className="font-mono text-slate-900 dark:text-white">{deleteTarget?.code}</strong> ({deleteTarget?.name})?
+              Are you sure you want to delete code <strong className="font-mono text-slate-900 dark:text-white">{deleteTarget?.code}</strong> ({deleteTarget?.name})?
               <div className="text-[11px] text-rose-700 dark:text-rose-300 mt-1">
-                Tindakan ini tidak dapat dibatalkan. Kode yang masih digunakan dalam jadwal aktif tidak dapat dihapus.
+                This action cannot be undone. Codes still used in active schedules cannot be deleted.
               </div>
             </div>
           </div>
@@ -421,16 +419,14 @@ export const ShiftMaster: React.FC<{ headerTabs?: React.ReactNode }> = ({ header
               type="button"
               onClick={() => setDeleteTarget(null)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="button"
               onClick={handleConfirmDelete}
               className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Hapus Kode</span>
+              <span>Delete Code</span>
             </button>
           </div>
         </div>

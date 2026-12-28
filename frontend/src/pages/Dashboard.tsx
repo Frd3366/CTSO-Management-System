@@ -276,7 +276,7 @@ export const Dashboard: React.FC = () => {
     });
   }, [shifts, dayAssignments, isOffShift]);
 
-  // Filtered Roster Directory Table
+  // Filtered Employee Directory Table
   const filteredRoster = useMemo(() => {
     const list = dayAssignments.filter((item) => {
       if (filterShift !== 'all' && item.shiftCode !== filterShift) return false;
@@ -300,10 +300,10 @@ export const Dashboard: React.FC = () => {
   }, [dayAssignments, filterShift, filterJobdesk, filterDutyStatus, searchQuery, isOffShift, sortMode]);
 
   const getShiftHours = (shiftCode: string) => {
-    if (isOffShift(shiftCode)) return 'OFF (Rest / Libur)';
+    if (isOffShift(shiftCode)) return 'OFF (Rest / Off Day)';
     const sh = shifts.find((s) => s.code === shiftCode);
     if (!sh) return '-';
-    if (sh.isOff) return 'OFF (Rest / Libur)';
+    if (sh.isOff) return 'OFF (Rest / Off Day)';
     return `${sh.startTime} - ${sh.endTime}${sh.endDayOffset > 0 ? ' (+1)' : ''}`;
   };
 
@@ -318,10 +318,10 @@ export const Dashboard: React.FC = () => {
       <div className="bg-white dark:bg-[#18181A] p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-[#0F172A] dark:text-[#F2F4F7] tracking-tight">
-            Dashboard Operasional
+            Operations Dashboard
           </h1>
           <p className="text-xs text-slate-600 dark:text-gray-300 mt-1">
-            Monitoring realtime alokasi jobdesk, kehadiran shift, dan status operasional personel.
+            Real-time monitoring of jobdesk allocation, shift attendance, and personnel operational status.
           </p>
         </div>
 
@@ -346,7 +346,7 @@ export const Dashboard: React.FC = () => {
           <div
             className="flex items-center p-1 rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-100/80 dark:bg-white/5 text-xs"
             role="group"
-            aria-label="Filter Lokasi Hub"
+            aria-label="Filter Hub Location"
           >
             {(['All', 'Badung', 'Denpasar'] as const).map((loc) => {
               const label = loc === 'All' ? 'All Hubs' : loc;
@@ -378,7 +378,7 @@ export const Dashboard: React.FC = () => {
           type="button"
           onClick={() =>
             openKpiDetail(
-              'Karyawan Aktif Terdaftar',
+              'Registered Active Employees',
               activeEmployeesList.map((e) => {
                 const todaySched = dayAssignments.find(
                   (s) => s.employeeId === e.id || s.employeeCode === e.employeeNo
@@ -386,7 +386,7 @@ export const Dashboard: React.FC = () => {
                 return {
                   employeeName: e.name,
                   employeeCode: e.employeeNo,
-                  shiftCode: todaySched ? todaySched.shiftCode : (e.status === 'active' ? 'Belum Ada Jadwal' : 'Inactive'),
+                  shiftCode: todaySched ? todaySched.shiftCode : (e.status === 'active' ? 'Not Scheduled' : 'Inactive'),
                   jobdeskCode: todaySched?.jobdeskCode || e.defaultJobdesk,
                   location: todaySched?.location || e.defaultLocation,
                   publicationStatus: todaySched ? todaySched.publicationStatus : (e.status === 'active' ? 'Active' : 'Inactive'),
@@ -419,7 +419,7 @@ export const Dashboard: React.FC = () => {
           type="button"
           onClick={() =>
             openKpiDetail(
-              `Personel Bertugas (${selectedDate})`,
+              `Active Employees (${selectedDate})`,
               kpis.workingAssignments
             )
           }
@@ -456,7 +456,7 @@ export const Dashboard: React.FC = () => {
                 publicationStatus: 'Approved Leave'
               }))
             ];
-            openKpiDetail(`Personel Libur & Cuti (${selectedDate})`, list);
+            openKpiDetail(`Employees Off & Leave (${selectedDate})`, list);
           }}
           className="text-left bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 shadow-xs transition-all flex flex-col justify-between min-h-[148px]"
         >
@@ -481,7 +481,7 @@ export const Dashboard: React.FC = () => {
           type="button"
           onClick={() =>
             openKpiDetail(
-              `Roster Dinas Hub Badung (${selectedDate})`,
+              `Badung Hub On-Duty Roster (${selectedDate})`,
               kpis.workingAssignments.filter(
                 (s) => s.location === 'Badung' || (!s.location && empMap.get(s.employeeId)?.defaultLocation === 'Badung')
               )
@@ -512,7 +512,7 @@ export const Dashboard: React.FC = () => {
           type="button"
           onClick={() =>
             openKpiDetail(
-              `Roster Dinas Hub Denpasar (${selectedDate})`,
+              `Denpasar Hub On-Duty Roster (${selectedDate})`,
               kpis.workingAssignments.filter(
                 (s) => s.location === 'Denpasar' || (!s.location && empMap.get(s.employeeId)?.defaultLocation === 'Denpasar')
               )
@@ -539,7 +539,7 @@ export const Dashboard: React.FC = () => {
         </button>
       </div>
 
-      {/* Main Content: Left (Jobdesk Kanban + Roster Directory) & Right (Shift Distribution) */}
+      {/* Main Content: Left (Jobdesk Kanban + Employee Directory) & Right (Shift Distribution) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:items-stretch">
         <div className="lg:col-span-8 lg:relative">
           <div className="lg:absolute lg:inset-0 flex flex-col gap-6">
@@ -552,7 +552,7 @@ export const Dashboard: React.FC = () => {
                   <span>Jobdesk Allocation Today</span>
                 </h2>
                 <p className="text-xs text-slate-600 dark:text-gray-300 mt-1">
-                  Alokasi tugas personel dinas aktif per katalog master jobdesk ({kanbanColumns.reduce((acc, col) => acc + col.items.length, 0)} personel bertugas).
+                  Active on-duty personnel allocation per jobdesk master catalog ({kanbanColumns.reduce((acc, col) => acc + col.items.length, 0)} employees on duty).
                 </p>
               </div>
               <button
@@ -587,7 +587,7 @@ export const Dashboard: React.FC = () => {
                         {col.code}
                       </span>
                       <span className="shrink-0 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-gray-300">
-                        {col.items.length} Staff
+                        {col.items.length} Employees
                       </span>
                     </div>
 
@@ -595,7 +595,7 @@ export const Dashboard: React.FC = () => {
                   <div className="p-2.5 space-y-2 flex-1 min-h-[140px] max-h-[218px] overflow-y-auto bg-slate-50/50 dark:bg-white/[0.02]">
                     {col.items.length === 0 ? (
                       <div className="h-full flex items-center justify-center text-center p-6 text-xs text-slate-500 dark:text-gray-400 italic">
-                        Tidak ada personel bertugas di {col.code} pada tanggal ini.
+                        No personnel assigned to {col.code} on this date.
                       </div>
                     ) : (
                       col.items.map((item) => {
@@ -624,15 +624,15 @@ export const Dashboard: React.FC = () => {
               </div>
           </div>
 
-          {/* Section: Personnel Roster Directory (Bottom aligned with Shift Distribution, scrolls internally) */}
+          {/* Section: Personnel Employee Directory (Bottom aligned with Shift Distribution, scrolls internally) */}
           <div className="bg-white dark:bg-[#18181A] p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col flex-1 min-h-[340px] lg:min-h-0 gap-4">
             <div className="shrink-0">
               <h2 className="text-sm font-black text-[#0F172A] dark:text-white tracking-tight flex items-center gap-2">
                 <Users className="w-4 h-4 text-slate-700 dark:text-slate-300" aria-hidden="true" />
-                <span>Personnel Roster Directory</span>
+                <span>Personnel Employee Directory</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
-                Daftar personel terjadwal untuk {selectedDate} ({filteredRoster.length} record)
+                Scheduled personnel for {selectedDate} ({filteredRoster.length} records)
               </p>
             </div>
 
@@ -642,8 +642,8 @@ export const Dashboard: React.FC = () => {
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none z-10" aria-hidden="true" />
                 <input
                   type="text"
-                  aria-label="Cari nama atau ID personel"
-                  placeholder="Cari nama, ID..."
+                  aria-label="Search employee name or ID"
+                  placeholder="Search name, ID..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-8 pr-2 h-8 text-[11px] rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-white placeholder-slate-400 w-full focus:outline-none focus:ring-1 focus:ring-slate-400"
@@ -652,57 +652,57 @@ export const Dashboard: React.FC = () => {
 
               {/* Filter Shift */}
               <select
-                aria-label="Filter berdasarkan shift"
+                aria-label="Filter by shift"
                 value={filterShift}
                 onChange={(e) => setFilterShift(e.target.value)}
                 className="h-8 px-2 text-[11px] rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-gray-200 font-medium focus:outline-none shrink-0"
               >
-                <option value="all">Semua Shift</option>
+                <option value="all">All Shifts</option>
                 {shifts.map((sh) => (
                   <option key={sh.id} value={sh.code}>
-                    {sh.code} {sh.isOff ? '(Libur)' : ''}
+                    {sh.code} {sh.isOff ? '(Off)' : ''}
                   </option>
                 ))}
               </select>
 
               {/* Filter Jobdesk */}
               <select
-                aria-label="Filter berdasarkan jobdesk"
+                aria-label="Filter by jobdesk"
                 value={filterJobdesk}
                 onChange={(e) => setFilterJobdesk(e.target.value)}
                 className="h-8 px-2 text-[11px] rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-gray-200 font-medium focus:outline-none shrink-0"
               >
-                <option value="all">Semua Jobdesk</option>
+                <option value="all">All Jobdesks</option>
                 {jobdesks.map((jd) => (
                   <option key={jd.id} value={jd.code}>
                     {jd.code} - {jd.name || jd.code}
                   </option>
                 ))}
-                <option value="UNASSIGNED">Tanpa Jobdesk</option>
+                <option value="UNASSIGNED">No Jobdesk</option>
               </select>
 
               {/* Filter Status Kerja / Libur */}
               <select
-                aria-label="Filter status dinas"
+                aria-label="Filter duty status"
                 value={filterDutyStatus}
                 onChange={(e) => setFilterDutyStatus(e.target.value as any)}
                 className="h-8 px-2 text-[11px] rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-gray-200 font-medium focus:outline-none shrink-0"
               >
-                <option value="all">Semua Status</option>
-                <option value="working">On Duty (Kerja)</option>
-                <option value="off">Off Day (Libur / Cuti)</option>
+                <option value="all">All Statuses</option>
+                <option value="working">On Duty</option>
+                <option value="off">Off Day (Off / Leave)</option>
               </select>
 
               {/* Urutan Nama */}
               <select
-                aria-label="Urutan nama personel"
+                aria-label="Sort personnel name"
                 value={sortMode}
                 onChange={(e) => setSortMode(e.target.value as EmployeeSortMode)}
                 className="h-8 px-2 text-[11px] rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-gray-200 font-medium focus:outline-none shrink-0"
               >
-                <option value="default">Urutan Default</option>
-                <option value="az">Abjad (A → Z)</option>
-                <option value="za">Abjad (Z → A)</option>
+                <option value="default">Default Order</option>
+                <option value="az">Alphabetical (A → Z)</option>
+                <option value="za">Alphabetical (Z → A)</option>
               </select>
             </div>
 
@@ -711,20 +711,20 @@ export const Dashboard: React.FC = () => {
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#202023] text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10">
                   <tr>
-                    <th className="py-3 px-4">Karyawan / ID</th>
-                    <th className="py-3 px-4">Posisi</th>
+                    <th className="py-3 px-4">Employee / ID</th>
+                    <th className="py-3 px-4">Position</th>
                     <th className="py-3 px-4">Shift</th>
                     <th className="py-3 px-4">Jobdesk</th>
                     <th className="py-3 px-4">Agent</th>
-                    <th className="py-3 px-4">Hub Lokasi</th>
-                    <th className="py-3 px-4">Jam Kerja</th>
+                    <th className="py-3 px-4">Hub Location</th>
+                    <th className="py-3 px-4">Working Hours</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                   {filteredRoster.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-10 text-center text-xs text-slate-600 dark:text-gray-300 italic">
-                        Tidak ada jadwal personel yang cocok dengan filter tanggal/kategori ini.
+                        No personnel schedules match this date/category filter.
                       </td>
                     </tr>
                   ) : (
@@ -759,7 +759,7 @@ export const Dashboard: React.FC = () => {
                           </td>
                           <td className="py-3 px-4">
                             <div className="text-[11px] font-semibold text-slate-700 dark:text-gray-200">
-                              {emp?.role || emp?.level || 'CTSO Staff'}
+                              {emp?.role || emp?.level || 'CTSO Employee'}
                             </div>
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap">
@@ -832,7 +832,7 @@ export const Dashboard: React.FC = () => {
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-black text-[#0F172A] dark:text-white tracking-tight flex items-center gap-2">
                 <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
-                <span>Distribusi Shift</span>
+                <span>Shift Distribution</span>
               </h2>
               <span className="text-[11px] text-slate-600 dark:text-gray-300">Click to View</span>
             </div>
@@ -849,7 +849,7 @@ export const Dashboard: React.FC = () => {
                     type="button"
                     onClick={() =>
                       openKpiDetail(
-                        `Personel Shift: ${sh.name || sh.code} (${sg.isOff ? 'Libur/Rest' : 'Dinas'})`,
+                        `Shift Personnel: ${sh.name || sh.code} (${sg.isOff ? 'Off/Rest' : 'On Duty'})`,
                         sg.items
                       )
                     }
@@ -867,11 +867,11 @@ export const Dashboard: React.FC = () => {
                           {sh.code}
                         </span>
                         <span className="text-[11px] font-medium text-slate-600 dark:text-gray-300">
-                          {sg.isOff ? 'Libur (Rest)' : `${sh.startTime} - ${sh.endTime}`}
+                          {sg.isOff ? 'Off (Rest)' : `${sh.startTime} - ${sh.endTime}`}
                         </span>
                       </div>
                       <span className="font-mono text-[11px] text-[#0F172A] dark:text-white">
-                        {sg.count} Staf
+                        {sg.count} Employees
                       </span>
                     </div>
 
@@ -907,12 +907,12 @@ export const Dashboard: React.FC = () => {
                 <div>
                   <h3 className="text-base font-black text-[#111111] dark:text-white">{activeModalTitle}</h3>
                   <p className="text-xs text-slate-600 dark:text-gray-300">
-                    Total {modalAssignments.length} record terdata untuk kategori ini
+                    Total {modalAssignments.length} records found for this category
                   </p>
                 </div>
                 <button
                   type="button"
-                  aria-label="Tutup dialog"
+                  aria-label="Close dialog"
                   onClick={() => setActiveModalTitle(null)}
                   className="p-2 text-slate-500 hover:text-[#111111] dark:text-gray-300 dark:hover:text-white rounded-lg"
                 >
@@ -923,7 +923,7 @@ export const Dashboard: React.FC = () => {
               <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 pr-1">
                 {modalAssignments.length === 0 ? (
                   <div className="py-8 text-center text-xs text-slate-600 dark:text-gray-300 italic">
-                    Tidak ada personel dalam kategori ini pada tanggal {selectedDate}.
+                    No personnel in this category on {selectedDate}.
                   </div>
                 ) : (
                   modalAssignments.map((item, idx) => {
@@ -981,10 +981,10 @@ export const Dashboard: React.FC = () => {
                           {canManage && item.id && !item.id.startsWith('leave_') && (
                             <button
                               type="button"
-                              title="Hapus assignment ini dari roster"
+                              title="Remove this assignment from roster"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (window.confirm(`Hapus assignment shift ${item.shiftCode} untuk ${item.employeeName}?`)) {
+                                if (window.confirm(`Remove shift assignment ${item.shiftCode} for ${item.employeeName}?`)) {
                                   deleteSchedule(item.id);
                                   setModalAssignments((prev) => prev.filter((m) => m.id !== item.id));
                                 }
@@ -1006,9 +1006,7 @@ export const Dashboard: React.FC = () => {
                   type="button"
                   onClick={() => setActiveModalTitle(null)}
                   className="px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] dark:bg-white dark:text-[#111111] text-xs font-bold"
-                >
-                  Tutup
-                </button>
+                >Close</button>
               </div>
             </div>
           </div>,

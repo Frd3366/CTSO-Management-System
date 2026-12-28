@@ -80,7 +80,7 @@ export const EmployeeMultiSelectFilter: React.FC<EmployeeMultiSelectFilterProps>
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
-        aria-label="Filter Karyawan (Multi-Select)"
+        aria-label="Filter Employees (Multi-Select)"
         className={`px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
           selectedIds.length > 0
             ? 'border-[#F9C900] bg-[#FFFBEB] text-[#111111] dark:bg-[#F9C900]/15 dark:border-[#F9C900]/60 dark:text-[#F9C900]'
@@ -90,10 +90,10 @@ export const EmployeeMultiSelectFilter: React.FC<EmployeeMultiSelectFilterProps>
         <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span className="max-w-[140px] truncate">
           {selectedIds.length === 0
-            ? 'Semua Karyawan'
+            ? 'All Employees'
             : selectedIds.length === 1
-            ? employees.find((e) => e.id === selectedIds[0])?.name || '1 Karyawan'
-            : 'Karyawan'}
+            ? employees.find((e) => e.id === selectedIds[0])?.name || '1 Employee'
+            : 'Employees'}
         </span>
         {selectedIds.length > 1 && (
           <span className="px-1.5 py-0.2 rounded-full bg-[#111111] text-[#F9C900] dark:bg-[#F9C900] dark:text-[#111111] text-[10px] font-bold font-mono">
@@ -115,8 +115,8 @@ export const EmployeeMultiSelectFilter: React.FC<EmployeeMultiSelectFilterProps>
                 clearSelection();
               }
             }}
-            title="Reset filter karyawan"
-            aria-label="Reset filter karyawan"
+            title="Reset employee filter"
+            aria-label="Reset employee filter"
             className="p-0.5 rounded-full hover:bg-black/10 dark:hover:bg-white/15"
           >
             <X className="w-3 h-3" aria-hidden="true" />
@@ -140,14 +140,14 @@ export const EmployeeMultiSelectFilter: React.FC<EmployeeMultiSelectFilterProps>
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Cari & pilih karyawan..."
+                placeholder="Search & select employees..."
                 className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#F9C900]"
               />
               {searchTerm && (
                 <button
                   type="button"
                   onClick={() => setSearchTerm('')}
-                  aria-label="Hapus pencarian dropdown"
+                  aria-label="Clear dropdown search"
                   className="p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-white absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
                 >
                   <X className="w-3 h-3" />
@@ -164,7 +164,7 @@ export const EmployeeMultiSelectFilter: React.FC<EmployeeMultiSelectFilterProps>
                 disabled={dropdownEmployees.length === 0}
                 className="font-bold text-slate-700 dark:text-slate-200 hover:text-[#111111] dark:hover:text-[#F9C900] disabled:opacity-40 cursor-pointer"
               >
-                Pilih Hasil ({dropdownEmployees.length})
+                Select Results ({dropdownEmployees.length})
               </button>
               <button
                 type="button"
@@ -180,7 +180,7 @@ export const EmployeeMultiSelectFilter: React.FC<EmployeeMultiSelectFilterProps>
           <div className="max-h-60 overflow-y-auto divide-y divide-slate-100/80 dark:divide-white/5">
             {dropdownEmployees.length === 0 ? (
               <div className="p-4 text-center text-xs text-slate-400 dark:text-slate-500">
-                Karyawan tidak ditemukan.
+                No employees found.
               </div>
             ) : (
               dropdownEmployees.map((emp) => {
@@ -249,7 +249,7 @@ export const SelectedEmployeeChips: React.FC<SelectedEmployeeChipsProps> = ({
   return (
     <div className="flex flex-wrap items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-[#18181A] border border-slate-200/80 dark:border-white/10 shadow-2xs text-xs">
       <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-1">
-        Filter Aktif ({selectedIds.length}):
+        Active Filters ({selectedIds.length}):
       </span>
       {selectedIds.map((empId) => {
         const emp = employees.find((e) => e.id === empId);
@@ -263,7 +263,7 @@ export const SelectedEmployeeChips: React.FC<SelectedEmployeeChipsProps> = ({
             <button
               type="button"
               onClick={() => onToggle(emp.id)}
-              aria-label={`Hapus ${emp.name} dari filter`}
+              aria-label={`Remove ${emp.name} from filter`}
               className="p-0.5 rounded-full hover:bg-black/10 dark:hover:bg-white/15 cursor-pointer"
             >
               <X className="w-3 h-3" />
@@ -276,7 +276,7 @@ export const SelectedEmployeeChips: React.FC<SelectedEmployeeChipsProps> = ({
         onClick={onClear}
         className="ml-auto text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
       >
-        Reset Semua
+        Reset All
       </button>
     </div>
   );

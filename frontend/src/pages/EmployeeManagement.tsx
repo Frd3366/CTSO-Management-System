@@ -46,6 +46,22 @@ const EMPLOYEE_RELIGION_OPTIONS = [
   'Lainnya'
 ] as const;
 
+const RELIGION_DISPLAY_LABELS: Record<string, string> = {
+  Islam: 'Islam',
+  'Kristen Protestan': 'Protestant Christian',
+  Katolik: 'Catholic',
+  Hindu: 'Hindu',
+  Buddha: 'Buddhist',
+  Konghucu: 'Confucian',
+  Lainnya: 'Other'
+};
+
+const formatReligionLabel = (rel?: string) => {
+  const trimmed = rel?.trim();
+  if (!trimmed) return '';
+  return RELIGION_DISPLAY_LABELS[trimmed] || trimmed;
+};
+
 export const EmployeeManagement: React.FC = () => {
   const { employees, teams, currentUser, addEmployee, updateEmployee, deleteEmployee, users, addUser, updateUser } = useAuth();
   const { showToast } = useToast();
@@ -99,7 +115,7 @@ export const EmployeeManagement: React.FC = () => {
 
   const handleOpenAdd = () => {
     if (!isAdmin) {
-      showToast('Akses ditolak: Hanya Admin yang dapat menambah karyawan.', 'error');
+      showToast('Access denied: Only Admins can add employees.', 'error');
       return;
     }
     setEditingId(null);
@@ -121,7 +137,7 @@ export const EmployeeManagement: React.FC = () => {
 
   const handleOpenEdit = (emp: EmployeeItem) => {
     if (!isAdmin) {
-      showToast('Akses ditolak: Hanya Admin yang dapat mengubah data utama karyawan.', 'warning');
+      showToast('Access denied: Only Admins can edit employee master data.', 'warning');
       return;
     }
     setEditingId(emp.id);
@@ -148,15 +164,15 @@ export const EmployeeManagement: React.FC = () => {
 
   const handleToggleStatus = (emp: EmployeeItem) => {
     if (!isAdmin) {
-      showToast('Akses ditolak: Hanya Admin yang dapat mengubah status aktif karyawan.', 'error');
+      showToast('Access denied: Only Admins can change employee active status.', 'error');
       return;
     }
     const newStatus = emp.status === 'active' ? 'inactive' : 'active';
-    const actionLabel = newStatus === 'active' ? 'mengaktifkan kembali' : 'menonaktifkan';
+    const actionLabel = newStatus === 'active' ? 'reactivate' : 'deactivate';
 
-    if (window.confirm(`Apakah Anda yakin ingin ${actionLabel} ${emp.name}? Karyawan nonaktif tidak dapat diberi roster baru, namun histori lama tetap dipertahankan.`)) {
+    if (window.confirm(`Are you sure you want to ${actionLabel} ${emp.name}? Inactive employees cannot be assigned new rosters, while historical records remain preserved.`)) {
       updateEmployee(emp.id, { status: newStatus });
-      showToast(`Status karyawan ${emp.name} berhasil diubah menjadi ${newStatus}.`, 'success');
+      showToast(`Status for ${emp.name} updated to ${newStatus}.`, 'success');
     }
   };
 
@@ -164,9 +180,9 @@ export const EmployeeManagement: React.FC = () => {
     if (!selectedEmpForDelete) return;
     const res = deleteEmployee(selectedEmpForDelete.id);
     if (res.success) {
-      showToast(`Data karyawan ${selectedEmpForDelete.name} dan akun user terkait berhasil dihapus.`, 'success');
+      showToast(`Employee ${selectedEmpForDelete.name} and linked user account deleted.`, 'success');
     } else {
-      showToast(res.error || 'Gagal menghapus karyawan.', 'error');
+      showToast(res.error || 'Failed to delete employee.', 'error');
     }
     setIsDeleteModalOpen(false);
     setSelectedEmpForDelete(null);
@@ -182,7 +198,7 @@ export const EmployeeManagement: React.FC = () => {
     const cleanEmpNo = formEmployeeNo.trim();
 
     if (!cleanName || !cleanEmail) {
-      showToast('Nama lengkap dan email wajib diisi.', 'error');
+      showToast('Full name and email are required.', 'error');
       return;
     }
 
@@ -194,7 +210,7 @@ export const EmployeeManagement: React.FC = () => {
         (emp) => emp.id !== editingId && (emp.employeeNo || '').trim().toLowerCase() === cleanEmpNo.toLowerCase()
       )
     ) {
-      showToast('Employee ID sudah digunakan oleh karyawan lain.', 'error');
+      showToast('Employee ID is already used by another employee.', 'error');
       return;
     }
 
@@ -209,7 +225,7 @@ export const EmployeeManagement: React.FC = () => {
         (u.name || '').trim().toLowerCase() === cleanNameLower
     );
     if (dupEmpName || dupUserName) {
-      showToast('Nama employee sudah terdaftar. Tidak boleh menggunakan nama yang sama.', 'error');
+      showToast('Employee name is already registered. Duplicate names are not allowed.', 'error');
       return;
     }
 
@@ -224,7 +240,7 @@ export const EmployeeManagement: React.FC = () => {
         (u.email || '').trim().toLowerCase() === cleanEmail
     );
     if (dupEmpEmail || dupUserEmail) {
-      showToast('Email sudah terdaftar. Tidak boleh menggunakan email yang sama.', 'error');
+      showToast('Email is already registered. Duplicate emails are not allowed.', 'error');
       return;
     }
 
@@ -262,7 +278,7 @@ export const EmployeeManagement: React.FC = () => {
         });
       }
 
-      showToast(`Data karyawan ${cleanName} berhasil diperbarui (Role: ${formRole}).`, 'success');
+      showToast(`Employee ${cleanName} updated (Role: ${formRole}).`, 'success');
     } else {
       const newEmpId = `emp_${Date.now()}`;
       addEmployee({
@@ -295,14 +311,14 @@ export const EmployeeManagement: React.FC = () => {
         });
       }
 
-      showToast(`Karyawan baru ${formName} berhasil ditambahkan dan disinkronkan ke User Accounts.`, 'success');
+      showToast(`New employee ${formName} added and synced to User Accounts.`, 'success');
     }
     setIsModalOpen(false);
   };
 
   // Export Employee List to CSV (PRD 12.3)
   const handleExport = () => {
-    const headers = ['Employee ID', 'Nama Lengkap', 'Nama Panggilan', 'Jabatan', 'Email', 'Status', 'Tanggal Bergabung'];
+    const headers = ['Employee ID', 'Full Name', 'Nickname', 'Level', 'Email', 'Status', 'Join Date'];
     const rows = filteredEmployees.map((e) => [
       e.employeeNo,
       `"${e.name}"`,
@@ -321,16 +337,16 @@ export const EmployeeManagement: React.FC = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('Master data karyawan berhasil diekspor.', 'success');
+    showToast('Employee master data exported.', 'success');
   };
 
   if (!canView) {
     return (
       <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center max-w-lg mx-auto space-y-3">
         <ShieldAlert className="w-12 h-12 text-amber-500 mx-auto" />
-        <h2 className="text-base font-bold text-slate-800">Akses Terbatas (Permission Required)</h2>
+        <h2 className="text-base font-bold text-slate-800">Restricted Access (Permission Required)</h2>
         <p className="text-xs text-slate-500 leading-relaxed">
-          Akun Anda saat ini memiliki role <strong>{currentUser?.role}</strong>. Modul Employee Management hanya dapat diakses oleh Admin atau Supervisor dengan permission khusus.
+          Your account currently has the <strong>{currentUser?.role}</strong> role. The Employee Management module can only be accessed by an Admin or an authorized Supervisor.
         </p>
       </div>
     );
@@ -385,7 +401,7 @@ export const EmployeeManagement: React.FC = () => {
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Cari ID, nama, level..."
+              placeholder="Search ID, name, level..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-8 pr-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-white/10 bg-[#E7F0FE]/50 dark:bg-white/5 text-xs text-[#111111] dark:text-white placeholder-[#647084] dark:placeholder-gray-400 w-48 sm:w-64 focus:bg-white dark:focus:bg-[#18181A] focus:outline-none focus:border-[#F9C900] focus:ring-2 focus:ring-[#F9C900]/20"
@@ -398,7 +414,7 @@ export const EmployeeManagement: React.FC = () => {
             onChange={(e) => setStatusFilter(e.target.value as any)}
             className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A] focus:outline-none"
           >
-            <option value="All">Semua Status</option>
+            <option value="All">All Statuses</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </select>
@@ -407,17 +423,17 @@ export const EmployeeManagement: React.FC = () => {
           <select
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as EmployeeSortMode)}
-            aria-label="Urutan karyawan"
+            aria-label="Employee sort order"
             className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A] focus:outline-none"
           >
-            <option value="default">Urutan Default CTSO</option>
-            <option value="az">Abjad (A → Z)</option>
-            <option value="za">Abjad (Z → A)</option>
+            <option value="default">Default Order (CTSO)</option>
+            <option value="az">Alphabetical (A → Z)</option>
+            <option value="za">Alphabetical (Z → A)</option>
           </select>
         </div>
 
         <div className="text-xs text-slate-500 dark:text-gray-400">
-          Menampilkan <strong className="text-slate-800 dark:text-white">{filteredEmployees.length}</strong> karyawan
+          Showing <strong className="text-slate-800 dark:text-white">{filteredEmployees.length}</strong> employees
         </div>
       </div>
 
@@ -428,22 +444,22 @@ export const EmployeeManagement: React.FC = () => {
             <thead className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-gray-400 font-bold uppercase text-[10px] tracking-wider">
               <tr>
                 <th className="py-3 px-4">Employee ID</th>
-                <th className="py-3 px-4">Nama Lengkap</th>
-                <th className="py-3 px-4">Nama Panggilan</th>
+                <th className="py-3 px-4">Full Name</th>
+                <th className="py-3 px-4">Nickname</th>
                 <th className="py-3 px-4">Gender</th>
-                <th className="py-3 px-4">Agama</th>
+                <th className="py-3 px-4">Religion</th>
                 <th className="py-3 px-4">Level</th>
-                <th className="py-3 px-4">Role Akun</th>
+                <th className="py-3 px-4">Account Role</th>
                 <th className="py-3 px-4">Email</th>
                 <th className="py-3 px-4 text-center">Status</th>
-                {isAdmin && <th className="py-3 px-4 text-right">Aksi</th>}
+                {isAdmin && <th className="py-3 px-4 text-right">Action</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/5">
               {filteredEmployees.length === 0 ? (
                 <tr>
                   <td colSpan={isAdmin ? 10 : 9} className="py-8 text-center text-slate-400 dark:text-gray-500">
-                    Tidak ada karyawan yang sesuai filter.
+                    No employees match the current filters.
                   </td>
                 </tr>
               ) : (
@@ -479,11 +495,11 @@ export const EmployeeManagement: React.FC = () => {
                             : 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300'
                         }`}
                       >
-                        {emp.gender === 'female' ? 'Perempuan' : 'Laki-laki'}
+                        {emp.gender === 'female' ? 'Female' : 'Male'}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-slate-700 dark:text-gray-300 font-medium">
-                      {emp.religion?.trim() || <span className="text-slate-400 dark:text-gray-600">-</span>}
+                      {formatReligionLabel(emp.religion) || <span className="text-slate-400 dark:text-gray-600">-</span>}
                     </td>
                     <td className="py-3 px-4 text-slate-700 dark:text-gray-300 font-medium">
                       {emp.level || 'Junior'}
@@ -545,7 +561,7 @@ export const EmployeeManagement: React.FC = () => {
                               setIsDeleteModalOpen(true);
                             }}
                             className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
-                            title="Hapus Karyawan"
+                            title="Delete Employee"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -564,7 +580,7 @@ export const EmployeeManagement: React.FC = () => {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingId ? 'Edit Data Karyawan' : 'Tambah Karyawan Baru'}
+        title={editingId ? 'Edit Employee Data' : 'Add New Employee'}
         size="md"
       >
         <form onSubmit={handleSave} className="space-y-4">
@@ -580,12 +596,12 @@ export const EmployeeManagement: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Nama Lengkap</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Full Name</label>
               <input
                 type="text"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
-                placeholder="cth: I Putu Wijaya"
+                placeholder="e.g. I Putu Wijaya"
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-[#F9C900]"
                 required
               />
@@ -594,12 +610,12 @@ export const EmployeeManagement: React.FC = () => {
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Nama Panggilan</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Nickname</label>
               <input
                 type="text"
                 value={formNickname}
                 onChange={(e) => setFormNickname(e.target.value)}
-                placeholder="cth: Putu"
+                placeholder="e.g. Putu"
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-[#F9C900]"
               />
             </div>
@@ -610,21 +626,21 @@ export const EmployeeManagement: React.FC = () => {
                 onChange={(e) => setFormGender(e.target.value as 'male' | 'female')}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#18181A] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:border-[#F9C900]"
               >
-                <option value="male">Laki-laki</option>
-                <option value="female">Perempuan</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Agama</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Religion</label>
               <select
                 value={formReligion}
                 onChange={(e) => setFormReligion(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#18181A] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:border-[#F9C900]"
               >
-                <option value="">-- Pilih Agama --</option>
+                <option value="">-- Select Religion --</option>
                 {EMPLOYEE_RELIGION_OPTIONS.map((rel) => (
                   <option key={rel} value={rel}>
-                    {rel}
+                    {formatReligionLabel(rel)}
                   </option>
                 ))}
               </select>
@@ -647,12 +663,12 @@ export const EmployeeManagement: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Email Resmi</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Work Email</label>
             <input
               type="email"
               value={formEmail}
               onChange={(e) => setFormEmail(e.target.value)}
-              placeholder="nama@ctso.internal"
+              placeholder="name@ctso.internal"
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-900 dark:text-white text-xs focus:outline-none focus:border-[#F9C900]"
               required
             />
@@ -660,19 +676,19 @@ export const EmployeeManagement: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Role Akun</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Account Role</label>
               <select
                 value={formRole}
                 onChange={(e) => setFormRole(e.target.value as any)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#18181A] text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:border-[#F9C900]"
               >
-                <option value="Employee">Employee (Staff Teknis)</option>
-                <option value="SPV">SPV (Supervisor Operasional)</option>
+                <option value="Employee">Employee</option>
+                <option value="SPV">SPV (Operations Supervisor)</option>
                 <option value="Admin">Admin (Full Administrative Access)</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Status Karyawan</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Employee Status</label>
               <select
                 value={formStatus}
                 onChange={(e) => setFormStatus(e.target.value as any)}
@@ -687,7 +703,7 @@ export const EmployeeManagement: React.FC = () => {
           <div className="pt-2 border-t border-slate-100 dark:border-white/10">
             <div className="flex items-center justify-between mb-2">
               <label className="text-xs font-bold text-slate-700 dark:text-gray-300">
-                Warna Profil (Tetap)
+                Profile Color (Fixed)
               </label>
               <div className="flex items-center gap-2">
                 <span
@@ -708,7 +724,7 @@ export const EmployeeManagement: React.FC = () => {
                   <button
                     key={hex}
                     type="button"
-                    aria-label={`Pilih warna profil ${hex}`}
+                    aria-label={`Select profile color ${hex}`}
                     onClick={() => setFormAvatarColor(hex)}
                     style={{ backgroundColor: hex }}
                     className={`w-6 h-6 rounded-full transition-transform cursor-pointer ${
@@ -727,14 +743,12 @@ export const EmployeeManagement: React.FC = () => {
               type="button"
               onClick={() => setIsModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="submit"
               className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-bold shadow-sm"
             >
-              Simpan Data
+              Save Data
             </button>
           </div>
         </form>
@@ -744,13 +758,13 @@ export const EmployeeManagement: React.FC = () => {
       <Modal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
-        title="Konfirmasi Hapus Karyawan"
+        title="Confirm Delete Employee"
         size="sm"
       >
         <div className="space-y-3">
           <p className="text-xs text-slate-600 dark:text-gray-400">
-            Apakah Anda yakin ingin menghapus data karyawan <strong>{selectedEmpForDelete?.name}</strong> ({selectedEmpForDelete?.employeeNo})?
-            Akun terkait di <strong>User &amp; Role Accounts</strong> serta jadwal shift karyawan ini juga akan dihapus.
+            Are you sure you want to delete employee <strong>{selectedEmpForDelete?.name}</strong> ({selectedEmpForDelete?.employeeNo})?
+            Their linked account in <strong>User &amp; Role Accounts</strong> and shift schedules will also be removed.
           </p>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
@@ -758,15 +772,13 @@ export const EmployeeManagement: React.FC = () => {
               type="button"
               onClick={() => setIsDeleteModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 cursor-pointer"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="button"
               onClick={handleConfirmDelete}
               className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
             >
-              Hapus Karyawan
+              Delete Employee
             </button>
           </div>
         </div>

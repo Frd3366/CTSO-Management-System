@@ -14,11 +14,11 @@ export interface ModernTimePickerProps {
 }
 
 const SHIFT_TIME_PRESETS = [
-  { label: 'Pagi 1 (07:00)', value: '07:00' },
-  { label: 'Pagi 2 (08:00)', value: '08:00' },
-  { label: 'Sore 1 (15:00)', value: '15:00' },
-  { label: 'Sore 2 (16:00)', value: '16:00' },
-  { label: 'Malam (23:00)', value: '23:00' },
+  { label: 'Morning 1 (07:00)', value: '07:00' },
+  { label: 'Morning 2 (08:00)', value: '08:00' },
+  { label: 'Afternoon 1 (15:00)', value: '15:00' },
+  { label: 'Afternoon 2 (16:00)', value: '16:00' },
+  { label: 'Night (23:00)', value: '23:00' },
   { label: 'Midnight (00:00)', value: '00:00' },
 ];
 
@@ -26,7 +26,7 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
   value,
   onChange,
   label,
-  placeholder = 'Pilih jam...',
+  placeholder = 'Select time...',
   className = '',
   disabled = false,
   required = false,
@@ -153,7 +153,7 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
       {label && (
         <label className="block text-xs font-bold text-[#202020] dark:text-gray-200 mb-1.5 flex items-center justify-between">
           <span>{label}</span>
-          {required && <span className="text-rose-500 text-[10px]">*Wajib</span>}
+          {required && <span className="text-rose-500 text-[10px]">*Required</span>}
         </label>
       )}
 
@@ -208,12 +208,12 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
             }}
             className="bg-white dark:bg-[#202020] rounded-2xl border border-slate-200/90 dark:border-white/15 shadow-[0_16px_44px_-6px_rgba(0,0,0,0.22)] p-3.5 animate-fade-in"
             role="dialog"
-            aria-label="Pilih Jam Operasional"
+            aria-label="Select Operational Time"
           >
             {/* Shift Quick Presets Chips */}
             <div className="mb-3 pb-2.5 border-b border-slate-100 dark:border-white/10">
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-gray-400 mb-1.5">
-                Preset Shift Operasional
+                Operational Shift Presets
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {SHIFT_TIME_PRESETS.map((preset) => (
@@ -241,14 +241,14 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
               <div>
                 <div className="flex items-center justify-between px-1 mb-1">
                   <span className="text-[11px] font-bold text-[#202020] dark:text-white uppercase tracking-wider">
-                    Jam
+                    Hour
                   </span>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={(e) => handleAdjustHour(-1, e)}
                       className="p-0.5 rounded hover:bg-[#F4F4F4] dark:hover:bg-white/10 text-slate-500 dark:text-gray-300"
-                      title="-1 Jam"
+                      title="-1 Hour"
                     >
                       -1
                     </button>
@@ -256,7 +256,7 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
                       type="button"
                       onClick={(e) => handleAdjustHour(1, e)}
                       className="p-0.5 rounded hover:bg-[#F4F4F4] dark:hover:bg-white/10 text-slate-500 dark:text-gray-300"
-                      title="+1 Jam"
+                      title="+1 Hour"
                     >
                       +1
                     </button>
@@ -288,14 +288,14 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
               <div>
                 <div className="flex items-center justify-between px-1 mb-1">
                   <span className="text-[11px] font-bold text-[#202020] dark:text-white uppercase tracking-wider">
-                    Menit
+                    Minute
                   </span>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={(e) => handleAdjustMinute(-15, e)}
                       className="p-0.5 rounded hover:bg-[#F4F4F4] dark:hover:bg-white/10 text-slate-500 dark:text-gray-300"
-                      title="-15 Menit"
+                      title="-15 Minutes"
                     >
                       -15
                     </button>
@@ -303,7 +303,7 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
                       type="button"
                       onClick={(e) => handleAdjustMinute(15, e)}
                       className="p-0.5 rounded hover:bg-[#F4F4F4] dark:hover:bg-white/10 text-slate-500 dark:text-gray-300"
-                      title="+15 Menit"
+                      title="+15 Minutes"
                     >
                       +15
                     </button>
@@ -335,7 +335,7 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
             {/* Footer Preview & Confirm */}
             <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-white/10 flex items-center justify-between">
               <div className="font-mono text-xs">
-                <span className="text-slate-400 text-[10px]">Pilihan: </span>
+                <span className="text-slate-400 text-[10px]">Selected: </span>
                 <strong className="text-sm font-black text-[#202020] dark:text-white">
                   {hours}:{minutes}
                 </strong>{' '}
@@ -346,9 +346,7 @@ export const ModernTimePicker: React.FC<ModernTimePickerProps> = ({
                 type="button"
                 onClick={() => setIsOpen(false)}
                 className="px-3.5 py-1.5 rounded-xl bg-[#FFD416] hover:bg-[#FFE160] text-[#202020] text-xs font-black shadow-xs transition-colors cursor-pointer"
-              >
-                Terapkan
-              </button>
+              >Apply</button>
             </div>
           </div>,
           document.body

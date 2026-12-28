@@ -85,7 +85,7 @@ export const AppLayout: React.FC = () => {
             type="button"
             onClick={() => setIsMobileOpen(true)}
             className="p-2.5 rounded-[10px] text-[#44433F] dark:text-[#C9C8C3] hover:text-[#111111] dark:hover:text-white hover:bg-[#EEEDE8] dark:hover:bg-white/10 transition-colors duration-[120ms]"
-            aria-label="Buka menu navigasi"
+            aria-label="Open navigation menu"
             aria-expanded={isMobileOpen}
           >
             <Menu className="w-5 h-5" aria-hidden="true" />
@@ -102,7 +102,7 @@ export const AppLayout: React.FC = () => {
         </header>
 
         {publishedAnnouncements.length > 0 && !dismissedBanner && (
-          <div className="px-4 sm:px-6 lg:px-8 xl:px-10 pt-2 pb-0 animate-fade-in" role="region" aria-label="Info Operasional">
+          <div className="px-4 sm:px-6 lg:px-8 xl:px-10 pt-2 pb-0 animate-fade-in" role="region" aria-label="Operational Info">
             <div className="group/marquee bg-[#FFD416] text-[#111111] rounded-[10px] shadow-gx px-3.5 py-2 flex items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2.5 flex-1 min-w-0 overflow-hidden">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#111111] shrink-0">
@@ -110,7 +110,7 @@ export const AppLayout: React.FC = () => {
                   <span>Info</span>
                 </span>
                 <span className="h-3.5 w-px bg-[#111111]/25 shrink-0" aria-hidden="true" />
-                <div className="flex-1 min-w-0 overflow-hidden relative" title="Arahkan kursor untuk menjeda teks berjalan">
+                <div className="flex-1 min-w-0 overflow-hidden relative" title="Hover to pause scrolling text">
                   <div
                     className="animate-announcement-marquee text-xs"
                     style={{ ['--marquee-duration' as any]: `${marqueeDurationSec}s` }}
@@ -138,8 +138,8 @@ export const AppLayout: React.FC = () => {
                 type="button"
                 onClick={() => setDismissedBanner(true)}
                 className="p-1 text-[#111111]/75 hover:text-[#111111] hover:bg-[#111111]/10 rounded-md transition-colors duration-[120ms] shrink-0"
-                aria-label="Tutup info"
-                title="Tutup info"
+                aria-label="Close info"
+                title="Close info"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>

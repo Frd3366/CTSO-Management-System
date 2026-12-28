@@ -26,7 +26,7 @@ import {
 
 function formatRealTimeLastLogin(raw?: string, nowMs?: number): { primary: string; relative?: string } {
   if (!raw || raw === 'Belum pernah login') {
-    return { primary: 'Belum pernah login' };
+    return { primary: 'Never logged in' };
   }
   const parsed = new Date(raw);
   if (isNaN(parsed.getTime())) {
@@ -37,16 +37,16 @@ function formatRealTimeLastLogin(raw?: string, nowMs?: number): { primary: strin
 
   let relative = '';
   if (diffSec < 60) {
-    relative = 'Baru saja';
+    relative = 'Just now';
   } else if (diffSec < 3600) {
-    relative = `${Math.floor(diffSec / 60)} mnt lalu`;
+    relative = `${Math.floor(diffSec / 60)}m ago`;
   } else if (diffSec < 86400) {
-    relative = `${Math.floor(diffSec / 3600)} jam lalu`;
+    relative = `${Math.floor(diffSec / 3600)}h ago`;
   } else {
-    relative = `${Math.floor(diffSec / 86400)} hari lalu`;
+    relative = `${Math.floor(diffSec / 86400)}d ago`;
   }
 
-  const formatted = new Intl.DateTimeFormat('id-ID', {
+  const formatted = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -229,7 +229,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
       }
       setSelectedPendingUserIds([]);
       if (approved > 0) {
-        showToast(`${approved} akun berhasil di-ACC dan sekarang dapat login.`, 'success');
+        showToast(`${approved} account(s) approved and can now sign in.`, 'success');
       }
     } finally {
       setIsBulkApproving(false);
@@ -239,12 +239,12 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
   const handleApproveAccount = async (acc: User) => {
     if (!isAdmin) return;
     await updateUser(acc.id, { status: 'active' });
-    showToast(`Akun ${acc.name} berhasil di-ACC dan sekarang dapat login.`, 'success');
+    showToast(`Account ${acc.name} approved and can now sign in.`, 'success');
   };
 
   const handleOpenAdd = () => {
     if (!isAdmin) {
-      showToast('Akses ditolak: Hanya Admin yang dapat mengelola akun pengguna.', 'error');
+      showToast('Access denied: Only Admins can manage user accounts.', 'error');
       return;
     }
     setFormName('');
@@ -264,7 +264,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
 
     if (createMode === 'direct') {
       if (!formName.trim() || !formEmail.trim()) {
-        showToast('Nama dan Email wajib diisi.', 'error');
+        showToast('Name and Email are required.', 'error');
         return;
       }
 
@@ -274,7 +274,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
         accounts.some((a) => (a.email || '').trim().toLowerCase() === cleanEmail) ||
         employees.some((emp) => (emp.email || '').trim().toLowerCase() === cleanEmail)
       ) {
-        showToast('Email sudah terdaftar. Tidak boleh menggunakan email yang sama.', 'error');
+        showToast('Email is already registered. Duplicate emails are not allowed.', 'error');
         return;
       }
 
@@ -282,7 +282,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
         accounts.some((a) => (a.name || '').trim().toLowerCase() === cleanNameLower) ||
         employees.some((emp) => (emp.name || '').trim().toLowerCase() === cleanNameLower)
       ) {
-        showToast('Nama employee sudah terdaftar. Tidak boleh menggunakan nama yang sama.', 'error');
+        showToast('Employee name is already registered. Duplicate names are not allowed.', 'error');
         return;
       }
 
@@ -316,7 +316,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
       }
 
       if (formPassword && formPassword.length < 8) {
-        showToast('Kata sandi awal minimal 8 karakter.', 'error');
+        showToast('Initial password must be at least 8 characters.', 'error');
         return;
       }
 
@@ -330,23 +330,23 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
         employeeId: empId
       });
 
-      showToast(`Akun pengguna ${formName} berhasil dibuat dengan role ${formRole}!`, 'success');
+      showToast(`User account ${formName} created with role ${formRole}!`, 'success');
       setIsModalOpen(false);
     } else {
       // Link to existing employee
       const emp = employees.find((e) => e.id === formEmployeeId);
       if (!emp) {
-        showToast('Silakan pilih data karyawan yang valid.', 'error');
+        showToast('Please select a valid employee record.', 'error');
         return;
       }
 
       if (accounts.some((a) => a.email.toLowerCase() === emp.email.toLowerCase())) {
-        showToast('Email sudah terdaftar. Karyawan ini telah memiliki akun pengguna.', 'error');
+        showToast('Email is already registered. This employee already has a user account.', 'error');
         return;
       }
 
       if (formPassword && formPassword.length < 8) {
-        showToast('Kata sandi awal minimal 8 karakter.', 'error');
+        showToast('Initial password must be at least 8 characters.', 'error');
         return;
       }
 
@@ -361,7 +361,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
         department: emp.teamName
       });
 
-      showToast(`Akun untuk karyawan ${emp.name} berhasil dibuat!`, 'success');
+      showToast(`Account for employee ${emp.name} created!`, 'success');
       setIsModalOpen(false);
     }
   };
@@ -381,7 +381,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
     if (!selectedAccount) return;
 
     if (!editName.trim() || !editEmail.trim()) {
-      showToast('Nama dan Email wajib diisi.', 'error');
+      showToast('Name and Email are required.', 'error');
       return;
     }
 
@@ -398,7 +398,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
           (emp.email || '').trim().toLowerCase() === cleanEmail
       )
     ) {
-      showToast('Email sudah digunakan oleh akun atau employee lain.', 'error');
+      showToast('Email is already used by another account or employee.', 'error');
       return;
     }
 
@@ -411,7 +411,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
           (emp.name || '').trim().toLowerCase() === cleanNameLower
       )
     ) {
-      showToast('Nama employee sudah digunakan oleh akun atau employee lain.', 'error');
+      showToast('Employee name is already used by another account or employee.', 'error');
       return;
     }
 
@@ -427,22 +427,22 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
       status: editStatus
     });
 
-    showToast(`Role dan data akun ${editName} berhasil diperbarui (Role: ${editRole}).`, 'success');
+    showToast(`Role and details for ${editName} updated (Role: ${editRole}).`, 'success');
     setIsEditModalOpen(false);
   };
 
   const handleResetPassword = async () => {
     if (!selectedAccount) return;
     if (!newPassword || newPassword.length < 8) {
-      showToast('Kata sandi baru minimal 8 karakter.', 'error');
+      showToast('New password must be at least 8 characters.', 'error');
       return;
     }
     const result = await updateUser(selectedAccount.id, { password: newPassword });
     if (!result.success) {
-      showToast(result.error || 'Gagal mereset password di server.', 'error');
+      showToast(result.error || 'Failed to reset password on server.', 'error');
       return;
     }
-    showToast(`Password akun ${selectedAccount.name} berhasil direset.`, 'success');
+    showToast(`Password for ${selectedAccount.name} reset successfully.`, 'success');
     setIsResetModalOpen(false);
   };
 
@@ -484,9 +484,9 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
       }
     }
     if (syncedCount > 0) {
-      showToast(`Berhasil menyinkronkan ${syncedCount} akun dengan karyawan (password default: ctsogx123).`, 'success');
+      showToast(`Synced ${syncedCount} account(s) with employees (default password: ctsogx123).`, 'success');
     } else {
-      showToast('Seluruh data akun pengguna dan karyawan sudah sinkron.', 'info');
+      showToast('All user accounts and employee records are already in sync.', 'info');
     }
   };
 
@@ -501,7 +501,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
         deactivated?: number;
       }>('/auth/sso/sync-identities', {});
       if (!res.success) {
-        showToast(res.error || 'Gagal menyinkronkan identitas dari CTSO WorkSpace.', 'error');
+        showToast(res.error || 'Failed to sync identities from CTSO WorkSpace.', 'error');
         return;
       }
       await refreshFromServer();
@@ -509,7 +509,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
       const u = res.data?.updated || 0;
       const d = res.data?.deactivated || 0;
       showToast(
-        `Sync WorkSpace selesai: ${c} dibuat, ${u} diperbarui, ${d} dinonaktifkan.`,
+        `Sync WorkSpace complete: ${c} created, ${u} updated, ${d} deactivated.`,
         'success'
       );
     } finally {
@@ -520,15 +520,15 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
   const handleDeleteAccount = () => {
     if (!selectedAccount) return;
     if (currentUser && selectedAccount.id === currentUser.id) {
-      showToast('Akun yang sedang aktif login tidak dapat dihapus.', 'error');
+      showToast('The currently signed-in account cannot be deleted.', 'error');
       setIsDeleteModalOpen(false);
       return;
     }
     const ok = deleteUser(selectedAccount.id);
     if (ok) {
-      showToast(`Akun ${selectedAccount.name} dan data karyawan terkait berhasil dihapus.`, 'success');
+      showToast(`Account ${selectedAccount.name} and linked employee record deleted.`, 'success');
     } else {
-      showToast('Akun yang sedang aktif login tidak dapat dihapus.', 'error');
+      showToast('The currently signed-in account cannot be deleted.', 'error');
     }
     setIsDeleteModalOpen(false);
   };
@@ -545,7 +545,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
             </h1>
           </div>
           <p className="text-xs text-[#647084] dark:text-gray-400 mt-1">
-            Kelola akun login sistem, perizinan hak akses (Admin, SPV, Employee), dan kredensial kata sandi.
+            Manage system login accounts, role permissions (Admin, SPV, Employee), and password credentials.
           </p>
           {headerTabs}
         </div>
@@ -558,20 +558,20 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                 onClick={handleSyncWorkspace}
                 disabled={isSyncingWorkspace}
                 className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-transparent hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-gray-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
-                title="Tarik data Orang & Akun terbaru dari CTSO WorkSpace"
+                title="Pull latest People & Accounts data from CTSO WorkSpace"
               >
                 <RefreshCw className={`w-3.5 h-3.5 text-slate-500 dark:text-gray-400 ${isSyncingWorkspace ? 'animate-spin' : ''}`} />
-                <span>{isSyncingWorkspace ? 'Menyinkronkan...' : 'Sync WorkSpace'}</span>
+                <span>{isSyncingWorkspace ? 'Syncing...' : 'Sync WorkSpace'}</span>
               </button>
             )}
             <button
               type="button"
               onClick={handleSyncEmployees}
               className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-transparent hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-gray-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-              title="Sinkronisasikan seluruh data karyawan ke akun pengguna"
+              title="Sync all employee records to user accounts"
             >
               <LinkIcon className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" />
-              <span>Sinkronkan Karyawan</span>
+              <span>Sync Employees</span>
             </button>
             <button
               type="button"
@@ -579,7 +579,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
               className="px-4 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
             >
               <Plus className="w-4 h-4 text-[#111111]" />
-              <span>Buat Akun Baru</span>
+              <span>Create Account</span>
             </button>
           </div>
         )}
@@ -593,7 +593,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
             onChange={(e) => setRoleFilter(e.target.value)}
             className="flex-1 sm:flex-none min-w-[125px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A] focus:outline-none"
           >
-            <option value="All">Semua Role</option>
+            <option value="All">All Roles</option>
             <option value="Admin">Admin</option>
             <option value="SPV">SPV</option>
             <option value="Employee">Employee</option>
@@ -604,7 +604,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
             onChange={(e) => setStatusFilter(e.target.value)}
             className="flex-1 sm:flex-none min-w-[125px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-gray-200 bg-white dark:bg-[#18181A] focus:outline-none"
           >
-            <option value="All">Semua Status</option>
+            <option value="All">All Statuses</option>
             <option value="pending">
               Pending{pendingAccounts.length > 0 ? ` (${pendingAccounts.length})` : ''}
             </option>
@@ -618,7 +618,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
               type="search"
               name="user_accounts_search"
               autoComplete="off"
-              placeholder="Cari user, email, atau Employee ID..."
+              placeholder="Search user, email, or Employee ID..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-[#E7F0FE]/50 dark:bg-white/5 text-xs text-[#111111] dark:text-white placeholder-[#647084] dark:placeholder-gray-400 w-full focus:outline-none focus:border-[#F9C900]"
@@ -628,8 +628,8 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                 type="button"
                 onClick={() => setSearchTerm('')}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white text-xs font-bold px-1 cursor-pointer"
-                title="Hapus pencarian"
-                aria-label="Hapus pencarian"
+                title="Clear search"
+                aria-label="Clear search"
               >
                 &times;
               </button>
@@ -638,7 +638,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
         </div>
 
         <div className="text-xs text-slate-500 dark:text-gray-400">
-          Total Akun Terdaftar: <strong className="text-slate-800 dark:text-white font-mono">{filteredAccounts.length}</strong>
+          Total Registered Accounts: <strong className="text-slate-800 dark:text-white font-mono">{filteredAccounts.length}</strong>
         </div>
       </div>
 
@@ -649,11 +649,11 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
             <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
             <div className="text-xs leading-relaxed">
               <span className="font-bold">
-                {pendingAccounts.length} akun baru menunggu persetujuan (ACC) Admin.
+                {pendingAccounts.length} new account(s) awaiting Admin approval.
               </span>{' '}
               <span className="text-amber-800 dark:text-amber-300">
-                Akun yang belum di-ACC tidak dapat login ke sistem.
-                {isAdmin ? ' Centang beberapa akun untuk ACC sekaligus atau klik ACC per baris.' : ''}
+                Unapproved accounts cannot sign in to the system.
+                {isAdmin ? ' Check multiple accounts to approve at once or click Approve per row.' : ''}
               </span>
             </div>
           </div>
@@ -664,9 +664,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                 type="button"
                 onClick={() => setSelectedPendingUserIds([])}
                 className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-amber-900 dark:text-amber-200 hover:bg-amber-200/50 dark:hover:bg-amber-800/40 transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
+              >Cancel</button>
               <button
                 type="button"
                 disabled={isBulkApproving}
@@ -675,7 +673,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
               >
                 <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>
-                  {isBulkApproving ? 'Memproses...' : `ACC Terpilih (${activeSelectedPendingIds.length})`}
+                  {isBulkApproving ? 'Processing...' : `Approve Selected (${activeSelectedPendingIds.length})`}
                 </span>
               </button>
             </div>
@@ -698,25 +696,25 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                         filteredPendingIds.every((id) => activeSelectedPendingIds.includes(id))
                       }
                       onChange={toggleAllPendingUsers}
-                      aria-label="Pilih semua akun pending"
-                      title="Pilih semua akun pending"
+                      aria-label="Select all pending accounts"
+                      title="Select all pending accounts"
                       className="w-4 h-4 rounded border-slate-300 dark:border-white/25 accent-[#F9C900] cursor-pointer align-middle"
                     />
                   </th>
                 )}
-                <th className="py-3 px-4">Pengguna</th>
+                <th className="py-3 px-4">User</th>
                 <th className="py-3 px-4">Employee ID</th>
-                <th className="py-3 px-4">Role Sistem</th>
-                <th className="py-3 px-4">Login Terakhir</th>
+                <th className="py-3 px-4">System Role</th>
+                <th className="py-3 px-4">Last Login</th>
                 <th className="py-3 px-4 text-center">Status</th>
-                {isAdmin && <th className="py-3 px-4 text-right">Aksi</th>}
+                {isAdmin && <th className="py-3 px-4 text-right">Action</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/5">
               {filteredAccounts.length === 0 && (
                 <tr>
                   <td colSpan={isAdmin ? (filteredPendingIds.length > 0 ? 7 : 6) : 5} className="py-10 px-4 text-center text-slate-500 dark:text-gray-400">
-                    Tidak ada akun yang cocok dengan pencarian &ldquo;{searchTerm.trim() || roleFilter}&rdquo;.
+                    No accounts match &ldquo;{searchTerm.trim() || roleFilter}&rdquo;.
                   </td>
                 </tr>
               )}
@@ -741,7 +739,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                           type="checkbox"
                           checked={isSelectedRow}
                           onChange={() => togglePendingUserSelect(acc.id)}
-                          aria-label={`Pilih akun ${acc.name}`}
+                          aria-label={`Select account ${acc.name}`}
                           className="w-4 h-4 rounded border-slate-300 dark:border-white/25 accent-[#F9C900] cursor-pointer align-middle"
                         />
                       ) : null}
@@ -826,17 +824,17 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                             type="button"
                             onClick={() => handleApproveAccount(acc)}
                             className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer shadow-xs"
-                            title="Setujui (ACC) akun agar dapat login"
+                            title="Approve account to allow sign in"
                           >
                             <CheckCircle2 className="w-3 h-3" />
-                            <span>ACC</span>
+                            <span>Approve</span>
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => handleOpenEditAccount(acc)}
                           className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-white/20 bg-transparent hover:bg-slate-50 dark:hover:bg-white/10 text-[11px] font-semibold text-slate-700 dark:text-gray-200 flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
-                          title="Edit Role & Data Akun"
+                          title="Edit Role & Account Data"
                         >
                           <Edit2 className="w-3 h-3 text-slate-400" />
                           <span>Edit</span>
@@ -852,7 +850,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                           title="Reset Password"
                         >
                           <KeyRound className="w-3 h-3 text-slate-400" />
-                          <span>Sandi</span>
+                          <span>Password</span>
                         </button>
                         {acc.id !== currentUser?.id && (
                           <button
@@ -862,7 +860,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                               setIsDeleteModalOpen(true);
                             }}
                             className="p-1 rounded-lg border border-slate-300 dark:border-white/20 bg-transparent hover:bg-slate-50 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 transition-colors cursor-pointer shadow-2xs"
-                            title="Hapus Akun"
+                            title="Delete Account"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -882,7 +880,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="Buat Akun Pengguna Baru"
+        title="Create New User Account"
         size="md"
       >
         <form onSubmit={handleSaveAccount} className="space-y-4">
@@ -899,7 +897,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
               }`}
             >
               <UserPlus className="w-3.5 h-3.5" />
-              <span>Input Akun Baru</span>
+              <span>New Account Input</span>
             </button>
             {employees.length > 0 && (
               <button
@@ -912,7 +910,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                 }`}
               >
                 <LinkIcon className="w-3.5 h-3.5" />
-                <span>Tautkan ke Karyawan yang Ada</span>
+                <span>Link to Existing Employee</span>
               </button>
             )}
           </div>
@@ -920,14 +918,13 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
           {createMode === 'direct' ? (
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                  Nama Lengkap <span className="text-rose-500">*</span>
+                <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Full Name<span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  placeholder="Contoh: I Putu Wijaya"
+                  placeholder="e.g. I Putu Wijaya"
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white focus:outline-none focus:border-[#F9C900]"
                   required
                 />
@@ -936,13 +933,13 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                    Email Pengguna <span className="text-rose-500">*</span>
+                    User Email <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="email"
                     value={formEmail}
                     onChange={(e) => setFormEmail(e.target.value)}
-                    placeholder="nama@perusahaan.com"
+                    placeholder="name@company.com"
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white focus:outline-none focus:border-[#F9C900]"
                     required
                   />
@@ -964,7 +961,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                  Kata Sandi Awal <span className="text-rose-500">*</span>
+                  Initial Password <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -987,10 +984,10 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
                   />
                   <div>
                     <span className="text-xs font-bold text-amber-950 dark:text-amber-200 block">
-                      Otomatis sinkronkan ke Master Karyawan
+                      Automatically sync to Employee Master
                     </span>
                     <span className="text-[11px] text-amber-800 dark:text-amber-300/80 block">
-                      Data pengguna ini akan langsung tercatat sebagai karyawan aktif agar dapat dialokasikan jadwal shift kerja.
+                      This user will be recorded as an active employee so work shifts can be assigned right away.
                     </span>
                   </div>
                 </label>
@@ -999,7 +996,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
           ) : (
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                Pilih Data Karyawan (Tersedia: {employees.length})
+                Select Employee Record (Available: {employees.length})
               </label>
               <select
                 value={formEmployeeId}
@@ -1018,27 +1015,27 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Role Akun</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Account Role</label>
               <select
                 value={formRole}
                 onChange={(e) => setFormRole(e.target.value as any)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white font-semibold focus:outline-none focus:border-[#F9C900]"
               >
-                <option value="Employee">Employee (Staff Teknis)</option>
-                <option value="SPV">SPV (Supervisor Operasional)</option>
+                <option value="Employee">Employee</option>
+                <option value="SPV">SPV (Operations Supervisor)</option>
                 <option value="Admin">Admin (Full Administrative Access)</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Status Akun</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Account Status</label>
               <select
                 value={formStatus}
                 onChange={(e) => setFormStatus(e.target.value as any)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white focus:outline-none focus:border-[#F9C900]"
               >
                 <option value="active">Active</option>
-                <option value="pending">Pending (Belum ACC)</option>
+                <option value="pending">Pending (Not Approved)</option>
                 <option value="inactive">Inactive</option>
               </select>
             </div>
@@ -1049,14 +1046,12 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
               type="button"
               onClick={() => setIsModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="submit"
               className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-bold shadow-sm cursor-pointer"
             >
-              Simpan Akun
+              Save Account
             </button>
           </div>
         </form>
@@ -1066,13 +1061,12 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
       <Modal
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}
-        title="Edit Akun & Role Pengguna"
+        title="Edit Account & User Role"
         size="md"
       >
         <form onSubmit={handleSaveEditAccount} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-              Nama Lengkap <span className="text-rose-500">*</span>
+            <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Full Name<span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
@@ -1086,7 +1080,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                Email Pengguna <span className="text-rose-500">*</span>
+                User Email <span className="text-rose-500">*</span>
               </label>
               <input
                 type="email"
@@ -1113,28 +1107,28 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">
-                Role Akun <span className="text-rose-500">*</span>
+                Account Role <span className="text-rose-500">*</span>
               </label>
               <select
                 value={editRole}
                 onChange={(e) => setEditRole(e.target.value as any)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white font-semibold focus:outline-none focus:border-[#F9C900]"
               >
-                <option value="Employee">Employee (Staff Teknis)</option>
-                <option value="SPV">SPV (Supervisor Operasional)</option>
+                <option value="Employee">Employee</option>
+                <option value="SPV">SPV (Operations Supervisor)</option>
                 <option value="Admin">Admin (Full Administrative Access)</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Status Akun</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-gray-300 mb-1">Account Status</label>
               <select
                 value={editStatus}
                 onChange={(e) => setEditStatus(e.target.value as any)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#18181A] text-slate-900 dark:text-white focus:outline-none focus:border-[#F9C900]"
               >
                 <option value="active">Active</option>
-                <option value="pending">Pending (Belum ACC)</option>
+                <option value="pending">Pending (Not Approved)</option>
                 <option value="inactive">Inactive</option>
               </select>
             </div>
@@ -1145,15 +1139,11 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
               type="button"
               onClick={() => setIsEditModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="submit"
               className="px-5 py-2 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] border border-[#E5B800] text-xs font-bold shadow-sm cursor-pointer"
-            >
-              Simpan Perubahan
-            </button>
+            >Save Changes</button>
           </div>
         </form>
       </Modal>
@@ -1162,25 +1152,25 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
       <Modal
         isOpen={isResetModalOpen}
         onClose={() => setIsResetModalOpen(false)}
-        title="Reset Password Pengguna"
+        title="Reset User Password"
         size="sm"
       >
         <div className="space-y-3">
           <p className="text-xs text-slate-600 dark:text-gray-400">
-            Reset kata sandi untuk akun <strong>{selectedAccount?.name}</strong> ({selectedAccount?.email}). Default reset password: <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 font-mono font-bold text-slate-800 dark:text-[#F9C900]">ctsogx123</code>
+            Reset password for <strong>{selectedAccount?.name}</strong> ({selectedAccount?.email}). Default reset password: <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 font-mono font-bold text-slate-800 dark:text-[#F9C900]">ctsogx123</code>
           </p>
 
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="block text-[11px] font-bold text-slate-700 dark:text-gray-300">
-                Password Baru (min. 8 karakter):
+                New Password (min. 8 characters):
               </label>
               <button
                 type="button"
                 onClick={() => setNewPassword('ctsogx123')}
                 className="text-[10px] font-semibold text-amber-600 dark:text-[#F9C900] hover:underline cursor-pointer"
               >
-                Gunakan default (ctsogx123)
+                Use default (ctsogx123)
               </button>
             </div>
             <input
@@ -1198,9 +1188,7 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
               type="button"
               onClick={() => setIsResetModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 cursor-pointer"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="button"
               onClick={handleResetPassword}
@@ -1216,13 +1204,13 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
       <Modal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
-        title="Konfirmasi Hapus Akun"
+        title="Confirm Delete Account"
         size="sm"
       >
         <div className="space-y-3">
           <p className="text-xs text-slate-600 dark:text-gray-400">
-            Apakah Anda yakin ingin menghapus akun <strong>{selectedAccount?.name}</strong> ({selectedAccount?.email})?
-            Akun ini tidak akan dapat login lagi dan data karyawan terkait di halaman <strong>Employees</strong> (beserta jadwal shift) akan ikut terhapus.
+            Are you sure you want to delete account <strong>{selectedAccount?.name}</strong> ({selectedAccount?.email})?
+            This account will no longer be able to sign in, and its linked employee record on the <strong>Employees</strong> page (along with shift schedules) will also be removed.
           </p>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
@@ -1230,15 +1218,13 @@ export const UserManagement: React.FC<{ headerTabs?: React.ReactNode }> = ({ hea
               type="button"
               onClick={() => setIsDeleteModalOpen(false)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-gray-300 cursor-pointer"
-            >
-              Batal
-            </button>
+            >Cancel</button>
             <button
               type="button"
               onClick={handleDeleteAccount}
               className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
             >
-              Hapus Akun
+              Delete Account
             </button>
           </div>
         </div>

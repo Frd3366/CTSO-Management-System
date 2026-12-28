@@ -8,6 +8,8 @@ import { APP_VERSION } from '../../data/changelog';
 import { getDeviceNotifState, toggleDeviceNotifications } from '../../hooks/useDeviceNotifications';
 import { getEmployeeAvatarColor, getAvatarInitials } from '../../utils/avatarColors';
 import cmsLogo from '../../assets/cms-logo.jpeg';
+import themeLightIcon from '../../assets/theme-light.png';
+import themeDarkIcon from '../../assets/theme-dark.png';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -76,7 +78,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     (currentUser?.role === 'Admin'
       ? 'Lead Operations'
       : currentUser?.role === 'SPV'
-      ? 'Supervisor Operasional'
+      ? 'Operations Supervisor'
       : 'NOC Engineer');
 
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
@@ -319,7 +321,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setIsRefreshingAccess(true);
     try {
       await refreshFromServer();
-      showToast('Akses & data berhasil disinkronkan. Memuat ulang halaman...', 'success');
+      showToast('Access & data synced. Reloading page...', 'success');
       setIsProfileOpen(false);
       window.setTimeout(() => {
         window.location.reload();
@@ -379,7 +381,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
-        aria-label="Navigasi Utama"
+        aria-label="Main Navigation"
         className={`fixed top-0 bottom-0 left-0 z-40 flex flex-col bg-[#111111] text-[#C9C8C3] border-r border-white/10 lg:border lg:border-white/10 lg:top-3 lg:bottom-3 lg:left-3 lg:rounded-[14px] lg:shadow-gx-lg transition-all duration-[120ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
           isCollapsed ? 'w-20' : 'w-64'
         } ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
@@ -406,7 +408,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={() => setIsMobileOpen(false)}
-            aria-label="Tutup menu navigasi"
+            aria-label="Close navigation menu"
             className="flex lg:hidden p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -417,7 +419,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={() => setIsSearchOpen(true)}
-            aria-label="Pencarian cepat (Command K)"
+            aria-label="Quick search (Command K)"
             className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-[10px] border border-white/10 bg-[#1F1F1D] hover:bg-[#2A2926] text-[#C9C8C3] hover:text-white text-xs transition-colors duration-[120ms] ${
               isCollapsed ? 'justify-center px-2' : 'justify-between'
             }`}
@@ -435,7 +437,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
 
-        <nav aria-label="Menu Operasional" className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
+        <nav aria-label="Operations Menu" className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
           <div className="space-y-1">
             <NavLink to="/dashboard" aria-label="Dashboard" className={() => navItemClass('/dashboard')} title={isCollapsed ? 'Dashboard' : undefined}>
               <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -601,11 +603,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}
+              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               className="p-2.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-[#F9C900]" aria-hidden="true" /> : <Moon className="w-4 h-4 text-zinc-300" aria-hidden="true" />}
+              <img
+                src={theme === 'dark' ? themeLightIcon : themeDarkIcon}
+                alt=""
+                aria-hidden="true"
+                className="w-4 h-4 object-contain brightness-0 invert"
+              />
             </button>
 
             <NavLink
@@ -628,7 +635,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="button"
               onClick={toggleCollapse}
               aria-expanded={!isCollapsed}
-              aria-label={isCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               className="hidden lg:flex p-2.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
               title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
             >
@@ -640,7 +647,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               aria-expanded={isProfileOpen}
-              aria-label="Menu Profil Pengguna"
+              aria-label="User Profile Menu"
               onClick={() => setIsProfileOpen(!isProfileOpen)}
               className={`w-full flex items-center gap-2.5 p-2 rounded-xl border border-white/10 hover:border-white/25 bg-white/[0.05] hover:bg-white/10 transition-all shadow-2xs ${
                 isCollapsed ? 'justify-center px-1' : 'justify-between'

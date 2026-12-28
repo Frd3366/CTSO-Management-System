@@ -50,8 +50,8 @@ export interface PersonalStatusViewProps {
   compact?: boolean;
 }
 
-const DAY_NAMES_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-const DAY_NAMES_FULL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const DAY_NAMES_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_NAMES_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const countLeaveDays = (startDate: string, endDate: string): number => {
   if (!startDate || !endDate) return 0;
@@ -62,15 +62,15 @@ const countLeaveDays = (startDate: string, endDate: string): number => {
 };
 
 const formatLeaveTypeLabel = (type: string): string => {
-  if (type === 'Cuti Tahunan') return 'Cuti';
-  if (type === 'Izin Sakit') return 'Sakit';
-  if (type === 'Izin Khusus') return 'Ijin Personal';
+  if (type === 'Cuti Tahunan') return 'Leave';
+  if (type === 'Izin Sakit') return 'Sick';
+  if (type === 'Izin Khusus') return 'Personal Permit';
   return type;
 };
 
 const formatRequestTypeLabel = (type: string): string => {
-  if (type === 'Shift Exchange') return 'Tukar Shift';
-  if (type === 'Change Shift') return 'Request Ganti Shift';
+  if (type === 'Shift Exchange') return 'Shift Swap';
+  if (type === 'Change Shift') return 'Shift Change Request';
   return type;
 };
 
@@ -275,8 +275,8 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
         const label = approvedLeave
           ? approvedLeave.label
           : isLeave
-          ? `${item.shiftCode} (Disetujui)`
-          : `Libur (${item.shiftCode})`;
+          ? `${item.shiftCode} (Approved)`
+          : `Off (${item.shiftCode})`;
         offDateMap.set(item.date, {
           date: item.date,
           shiftCode: code,
@@ -297,7 +297,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
         if (holidayName || isSunday) {
           holidayWorkDays.push({
             ...item,
-            reason: holidayName || 'Hari Minggu'
+            reason: holidayName || 'Sunday'
           });
         }
       }
@@ -327,7 +327,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
         offDateMap.set(iso, {
           date: iso,
           shiftCode: 'OFF',
-          label: holidayName ? `Libur Nasional: ${holidayName}` : 'Hari Minggu (OFF otomatis)',
+          label: holidayName ? `National Holiday: ${holidayName}` : 'Sunday (Auto OFF)',
           isApprovedLeave: false
         });
       }
@@ -472,14 +472,14 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 hover:bg-[#F9C900] hover:border-[#E5B800] hover:text-[#0F172A] text-slate-700 dark:text-gray-200 text-xs font-bold transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
-                <span>Kembali</span>
+                <span>Back</span>
               </button>
               <div>
                 <h2 className="text-sm font-black text-[#0F172A] dark:text-white">
-                  Daftar Tanggal Masuk — {monthName}
+                  Attendance Dates — {monthName}
                 </h2>
                 <p className="text-[11px] text-slate-500 dark:text-gray-400">
-                  {employee?.name || fallbackName || 'Karyawan'} • Full {monthRange.totalDays} Hari ({monthlyStats.workingDays.length} hari masuk)
+                  {employee?.name || fallbackName || 'Employee'} • Full {monthRange.totalDays} Days ({monthlyStats.workingDays.length} working days)
                 </p>
               </div>
             </div>
@@ -494,7 +494,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                     : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
                 }`}
               >
-                Full 1 Bulan ({monthRange.totalDays})
+                Full 1 Month ({monthRange.totalDays})
               </button>
               <button
                 type="button"
@@ -505,7 +505,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                     : 'text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-white'
                 }`}
               >
-                Hari Masuk ({monthlyStats.workingDays.length})
+                Working Days ({monthlyStats.workingDays.length})
               </button>
             </div>
           </div>
@@ -514,7 +514,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F8FAFC] dark:bg-[#202023] text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10">
                 <tr>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Tanggal</th>
+                  <th className="py-2.5 px-3 whitespace-nowrap">Date</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">Shift</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">Jobdesk</th>
                   <th className="py-2.5 px-3 whitespace-nowrap">Agent</th>
@@ -544,9 +544,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                             {formatDateDMY(row.iso)} ({row.dayShort})
                           </span>
                           {isTodayRow && (
-                            <span className="px-1.5 py-0.2 rounded text-[8.5px] font-black bg-[#F9C900] text-[#0F172A]">
-                              HARI INI
-                            </span>
+                            <span className="px-1.5 py-0.2 rounded text-[8.5px] font-black bg-[#F9C900] text-[#0F172A]">TODAY</span>
                           )}
                         </div>
                         {row.holidayName && (
@@ -633,11 +631,9 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-md bg-[#F9C900] text-[#0F172A] text-[10px] font-black uppercase tracking-wider">
-                Hari Ini
-              </span>
+              <span className="px-2 py-0.5 rounded-md bg-[#F9C900] text-[#0F172A] text-[10px] font-black uppercase tracking-wider">Today</span>
               <h2 className="text-sm font-black text-[#0F172A] dark:text-white">
-                Status Penugasan Hari Ini
+                Today's Assignment Status
               </h2>
             </div>
             <p className="text-xs text-slate-500 dark:text-gray-400 mt-2 font-mono leading-none">
@@ -645,7 +641,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
               {holidays[todayIso]
                 ? ` • ${holidays[todayIso]}`
                 : resolvedImportantDays[todayIso]
-                ? ` • Hari Penting: ${resolvedImportantDays[todayIso]}`
+                ? ` • Important Day: ${resolvedImportantDays[todayIso]}`
                 : ''}
             </p>
           </div>
@@ -663,14 +659,14 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
 
         {!todayAssignment ? (
           <div className="p-4 rounded-xl bg-slate-50/80 dark:bg-white/[0.03] border border-dashed border-slate-200 dark:border-white/10 text-center text-xs text-slate-500 dark:text-gray-400">
-            Belum ada jadwal yang tercatat untuk hari ini ({formatDateDMY(todayIso)}).
+            No schedule recorded for today ({formatDateDMY(todayIso)}).
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* Shift Hari Ini */}
+            {/* Today's Shift */}
             <div className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
-                Shift Hari Ini
+                Today's Shift
               </div>
               <div className="mt-2 flex items-center gap-2 flex-wrap">
                 {todayShiftObj ? (
@@ -689,14 +685,14 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                   </span>
                 )}
                 <span className="text-xs font-bold text-slate-700 dark:text-gray-200">
-                  {todayShiftObj?.name || (isTodayOff ? 'Hari Libur' : todayAssignment.shiftCode)}
+                  {todayShiftObj?.name || (isTodayOff ? 'Day Off' : todayAssignment.shiftCode)}
                 </span>
               </div>
               <div className="mt-1.5 text-[11px] font-mono text-slate-500 dark:text-gray-400 flex items-center gap-1">
                 <Clock className="w-3 h-3" />
                 <span>
                   {isTodayOff
-                    ? 'Off Day / Tidak Dinas'
+                    ? 'Day Off / Not On Duty'
                     : todayShiftObj
                     ? `${todayShiftObj.startTime} - ${todayShiftObj.endTime}${todayShiftObj.endDayOffset > 0 ? ' (+1)' : ''}`
                     : '-'}
@@ -711,7 +707,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
               </div>
               <div className="mt-2 flex items-center gap-2 flex-wrap">
                 {isTodayOff ? (
-                  <span className="text-xs font-semibold text-slate-400 italic">Libur / OFF</span>
+                  <span className="text-xs font-semibold text-slate-400 italic">Off / OFF</span>
                 ) : todayAssignment.jobdeskCode ? (
                   <>
                     <span
@@ -726,7 +722,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                     </span>
                   </>
                 ) : (
-                  <span className="text-xs text-slate-400 italic">Belum ditentukan</span>
+                  <span className="text-xs text-slate-400 italic">Not assigned</span>
                 )}
               </div>
             </div>
@@ -738,7 +734,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
               </div>
               <div className="mt-2 flex items-center gap-2 flex-wrap">
                 {isTodayOff ? (
-                  <span className="text-xs font-semibold text-slate-400 italic">Libur / OFF</span>
+                  <span className="text-xs font-semibold text-slate-400 italic">Off / OFF</span>
                 ) : todayAssignment.agent ? (
                   <span
                     className={`px-3 py-1 rounded-full text-xs font-mono font-black shadow-2xs ${
@@ -748,7 +744,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                     {todayAssignment.agent}
                   </span>
                 ) : (
-                  <span className="text-xs text-slate-400 italic">Belum ditentukan</span>
+                  <span className="text-xs text-slate-400 italic">Not assigned</span>
                 )}
               </div>
             </div>
@@ -759,7 +755,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
           <div className="flex items-start gap-2 px-3 py-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 text-xs text-amber-900 dark:text-amber-200">
             <StickyNote className="w-3.5 h-3.5 mt-0.5 shrink-0" />
             <span>
-              <strong>Catatan:</strong> {todayAssignment.note}
+              <strong>Note:</strong> {todayAssignment.note}
             </span>
           </div>
         )}
@@ -773,17 +769,17 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
             <div>
               <h3 className="text-sm font-black text-[#0F172A] dark:text-white flex items-center gap-1.5">
                 <Briefcase className="w-4 h-4 text-[#E5B800]" />
-                <span>Data Masuk ({monthName})</span>
+                <span>Attendance Data ({monthName})</span>
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-gray-400">
-                Rekap hari dinas aktif, shift, jobdesk, dan agent
+                Summary of active duty days, shifts, jobdesks, and agents
               </p>
             </div>
             <div className="text-right">
               <div className="text-2xl font-black font-mono text-[#0F172A] dark:text-white leading-none">
                 {monthlyStats.workingDays.length}
               </div>
-              <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400">Hari Masuk</div>
+              <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400">Working Days</div>
             </div>
           </div>
 
@@ -814,7 +810,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                             width: `${pct}%`,
                             backgroundColor: sh.color || '#0284C7'
                           }}
-                          title={`Shift ${sh.code}: ${count} hari`}
+                          title={`Shift ${sh.code}: ${count} days`}
                         />
                       );
                     })}
@@ -832,7 +828,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                             ? 'bg-slate-50 dark:bg-white/[0.05] border-slate-200/90 dark:border-white/15'
                             : 'bg-transparent border-slate-100 dark:border-white/5 opacity-45'
                         }`}
-                        title={`${sh.code} (${sh.name}): ${count} hari`}
+                        title={`${sh.code} (${sh.name}): ${count} days`}
                       >
                         <div className="flex items-center justify-center gap-1">
                           <span
@@ -903,18 +899,18 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
             );
           })()}
 
-          {/* Tabel Tanggal Masuk (Gaya Dashboard Personnel Roster Directory) */}
+          {/* Tabel Tanggal Masuk (Gaya Dashboard Personnel Employee Directory) */}
           <div className="pt-2 border-t border-slate-100 dark:border-white/10 flex-1 flex flex-col min-h-0">
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
-                Daftar Tanggal Masuk ({monthlyStats.workingDays.length})
+                Attendance Dates ({monthlyStats.workingDays.length})
               </div>
               <button
                 type="button"
                 onClick={() => setShowFullMonthPage(true)}
                 className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#8C6700] dark:text-[#F9C900] hover:underline cursor-pointer"
               >
-                <span>Lihat Full 1 Bulan</span>
+                <span>View Full Month</span>
                 <ChevronRight className="w-3 h-3" />
               </button>
             </div>
@@ -922,7 +918,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#202023] text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10">
                   <tr>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Tanggal</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Date</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Shift</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Jobdesk</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Agent</th>
@@ -933,7 +929,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                   {monthlyStats.workingDays.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-6 text-center text-xs text-slate-400 italic">
-                        Belum ada jadwal masuk pada {monthName}.
+                        No working schedule for {monthName}.
                       </td>
                     </tr>
                   ) : (
@@ -1028,10 +1024,10 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
             <div>
               <h3 className="text-sm font-black text-[#0F172A] dark:text-white flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 text-[#E5B800]" />
-                <span>Data Libur ({monthName})</span>
+                <span>Off &amp; Holiday Data ({monthName})</span>
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-gray-400">
-                Kalender jadwal libur / OFF, cuti/ijin/sakit disetujui (Approved), &amp; dinas di hari libur
+                Calendar of OFF days, approved leaves/permits/sick days, &amp; holiday duty
               </p>
             </div>
             <div className="flex items-center gap-3 text-right">
@@ -1039,13 +1035,13 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 <div className="text-2xl font-black font-mono text-[#0F172A] dark:text-white leading-none">
                   {monthlyStats.offDateMap.size}
                 </div>
-                <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400">Hari Libur</div>
+                <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400">Holidays</div>
               </div>
               <div className="pl-3 border-l border-slate-200 dark:border-white/10">
                 <div className="text-2xl font-black font-mono text-[#0F172A] dark:text-white leading-none">
                   {monthlyStats.holidayWorkDays.length}
                 </div>
-                <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400">Kerja di Libur</div>
+                <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400">Holiday Work</div>
               </div>
             </div>
           </div>
@@ -1067,7 +1063,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
             }
             while (cells.length % 7 !== 0) cells.push(null);
 
-            const weekHeaders = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+            const weekHeaders = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
             return (
               <div className="pt-2 border-t border-slate-100 dark:border-white/10 flex-1 flex flex-col justify-between gap-3">
@@ -1110,9 +1106,9 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
 
                       const tooltipParts: string[] = [formatDateDMY(cell.iso)];
                       if (holidayName) tooltipParts.push(holidayName);
-                      if (importantName) tooltipParts.push(`Hari Penting: ${importantName}`);
+                      if (importantName) tooltipParts.push(`Important Day: ${importantName}`);
                       if (offItem) tooltipParts.push(offItem.label);
-                      if (holidayWorkItem) tooltipParts.push(`Kerja di Libur (${holidayWorkItem.shiftCode})`);
+                      if (holidayWorkItem) tooltipParts.push(`Holiday Duty (${holidayWorkItem.shiftCode})`);
 
                       return (
                         <div
@@ -1181,23 +1177,23 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10px] font-semibold text-slate-500 dark:text-gray-400 px-0.5">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-xs bg-slate-300 dark:bg-white/25 border border-slate-400/60" />
-                    <span>Libur / OFF</span>
+                    <span>Off / OFF</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 border border-emerald-600" />
-                    <span>Cuti / Ijin / Sakit (Approved)</span>
+                    <span>Leave / Permit / Sick (Approved)</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-xs bg-[#F9C900]/40 border border-[#E5B800]" />
-                    <span>Kerja di Libur</span>
+                    <span>Holiday Duty</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-xs bg-rose-100 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-700" />
-                    <span>Minggu / Libur Nasional</span>
+                    <span>Sunday / National Holiday</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-xs bg-amber-100 dark:bg-amber-500/20 border border-amber-400 dark:border-amber-500/60" />
-                    <span>Hari Penting</span>
+                    <span>Important Day</span>
                   </span>
                 </div>
               </div>
@@ -1213,10 +1209,10 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
           <div>
             <h3 className="text-sm font-black text-[#0F172A] dark:text-white flex items-center gap-1.5">
               <CalendarOff className="w-4 h-4 text-[#E5B800]" />
-              <span>Cuti, Sakit & Ijin Personal</span>
+              <span>Personal Leave, Sick &amp; Permit</span>
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-gray-400">
-              Hari disetujui bulan {monthName} & riwayat pengajuan
+              Approved days in {monthName} &amp; request history
             </p>
           </div>
 
@@ -1226,7 +1222,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 {personalLeaves.cutiDaysMonth}
               </div>
               <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
-                Cuti ({personalLeaves.cutiCountAll}x)
+                Leave ({personalLeaves.cutiCountAll}x)
               </div>
             </div>
             <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
@@ -1234,7 +1230,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 {personalLeaves.sakitDaysMonth}
               </div>
               <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
-                Sakit ({personalLeaves.sakitCountAll}x)
+                Sick ({personalLeaves.sakitCountAll}x)
               </div>
             </div>
             <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
@@ -1242,7 +1238,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 {personalLeaves.ijinDaysMonth}
               </div>
               <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
-                Ijin ({personalLeaves.ijinCountAll}x)
+                Permit ({personalLeaves.ijinCountAll}x)
               </div>
             </div>
           </div>
@@ -1251,7 +1247,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
             <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 pr-1">
               {personalLeaves.all.length === 0 ? (
                 <div className="py-5 text-center text-xs text-slate-400 italic">
-                  Belum ada riwayat cuti, sakit, atau ijin personal.
+                  No personal leave, sick, or permit history yet.
                 </div>
               ) : (
                 personalLeaves.all.map((lv) => (
@@ -1266,7 +1262,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                           {lv.endDate !== lv.startDate ? ` → ${formatDateDMY(lv.endDate)}` : ''}
                         </span>
                         <span className="text-[10px] text-slate-400 font-mono">
-                          ({countLeaveDays(lv.startDate, lv.endDate)} hr)
+                          ({countLeaveDays(lv.startDate, lv.endDate)} d)
                         </span>
                       </div>
                       {lv.reason && (
@@ -1290,10 +1286,10 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
           <div>
             <h3 className="text-sm font-black text-[#0F172A] dark:text-white flex items-center gap-1.5">
               <ArrowLeftRight className="w-4 h-4 text-[#E5B800]" />
-              <span>Tukar Shift & Request Shift</span>
+              <span>Shift Swap &amp; Shift Requests</span>
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-gray-400">
-              Riwayat tukar shift dan request ganti shift
+              History of shift swaps and shift change requests
             </p>
           </div>
 
@@ -1303,7 +1299,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 {personalRequests.exchangeCount}
               </div>
               <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
-                Tukar Shift
+                Shift Swap
               </div>
             </div>
             <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
@@ -1311,7 +1307,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 {personalRequests.changeShiftCount}
               </div>
               <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
-                Ganti Shift
+                Shift Change
               </div>
             </div>
           </div>
@@ -1320,7 +1316,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
             <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 pr-1">
               {personalRequests.all.length === 0 ? (
                 <div className="py-5 text-center text-xs text-slate-400 italic">
-                  Belum ada riwayat tukar shift atau request shift.
+                  No shift swap or shift change request history yet.
                 </div>
               ) : (
                 personalRequests.all.map((req) => {
@@ -1342,7 +1338,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                               : formatDateDMY(req.workDate)}
                           </span>
                           <span className="text-[10px] font-semibold text-slate-500 dark:text-gray-400">
-                            ({isRequester ? 'Pemohon' : 'Pengganti'})
+                            ({isRequester ? 'Requester' : 'Replacement'})
                           </span>
                         </div>
                         <div className="text-[11px] text-slate-600 dark:text-gray-300 mt-0.5 flex items-center gap-1.5 flex-wrap">
