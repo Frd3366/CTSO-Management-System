@@ -316,7 +316,7 @@ export const Dashboard: React.FC = () => {
     <div className="space-y-6">
       {/* Top Header Card */}
       <div className="bg-white dark:bg-[#18181A] p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-black text-[#0F172A] dark:text-[#F2F4F7] tracking-tight">
             Operations Dashboard
           </h1>
@@ -325,7 +325,7 @@ export const Dashboard: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={() => navigate('/live-workspace')}
