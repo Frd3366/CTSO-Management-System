@@ -10,9 +10,32 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.14.4';
+export const APP_VERSION = 'v1.14.5';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.14.5',
+    date: '29 Dec 2026',
+    title: 'Top-Right Profile Menu, Analytics Summary Charts & Role Audit Logging',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Added Most Employee Requests & Leaves horizontal stacked bar chart in Analytics Summary to rank employees by Shift Change, Shift Swap, Leave, Sick, and Permit counts.',
+      },
+      {
+        type: 'improve',
+        text: 'Moved the user profile menu to the top-right header, removed sidebar divider lines and outer frame borders, scaled root UI view to 90%, and kept Dashboard header controls on a single desktop row.',
+      },
+      {
+        type: 'improve',
+        text: 'Redesigned the Analytics Summary Schedule chart with smooth curved lines, 2-day X-axis intervals, overlap separation for identical values, and added period descriptions to Jobdesk & Agents charts.',
+      },
+      {
+        type: 'fix',
+        text: 'Preserved CMS-managed user roles during SSO sync/verification, added ROLE_CHANGE activity audit logging across all role update paths, and fixed the dark-mode hover style on the Schedule Today button.',
+      },
+    ],
+  },
   {
     version: 'v1.14.4',
     date: '29 Dec 2026',
