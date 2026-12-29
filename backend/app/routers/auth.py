@@ -228,6 +228,34 @@ def _record_login_log(
         db.rollback()
 
 
+def _record_role_change_log(
+    db: Session,
+    target_user: UserModel,
+    old_role: Optional[str],
+    new_role: str,
+    source: str,
+    actor: Optional[UserModel] = None,
+) -> None:
+    if old_role == new_role:
+        return
+    try:
+        actor_name = actor.name if actor else "System"
+        actor_role = actor.role if actor else "System"
+        log = ActivityLogModel(
+            user_name=actor_name,
+            user_role=actor_role,
+            action="ROLE_CHANGE",
+            details=(
+                f"Target: {target_user.name} ({target_user.email}) | "
+                f"Role: {old_role or '(new)'} -> {new_role} | Source: {source}"
+            ),
+            timestamp=datetime.utcnow(),
+        )
+        db.add(log)
+    except Exception:
+        pass
+
+
 def _map_workspace_role(ws_user: dict, sso_role: str, existing_role: Optional[str] = None) -> str:
     ctso_role = (ws_user.get("ctsoRole") or "").strip().lower()
     if ws_user.get("isAdmin") or ctso_role == "admin":
@@ -338,9 +366,7 @@ def _sync_single_sso_user(
     if user:
         target_status = "active" if is_allowed else "inactive"
         changed = False
-        if user.role != target_role:
-            user.role = target_role
-            changed = True
+        # Preserve role managed manually inside CMS; only assign mapped Workspace role on initial creation
         if (user.status or "active") != target_status:
             user.status = target_status
             changed = True
@@ -371,10 +397,10 @@ def _sync_single_sso_user(
             last_login=datetime.utcnow() if touch_login else None,
         )
         db.add(user)
+        _record_role_change_log(db, user, None, target_role, "SSO Initial Provision")
+        if emp and emp.role != target_role:
+            emp.role = target_role
         outcome = "created"
-
-    if emp and is_allowed and emp.role != target_role:
-        emp.role = target_role
 
     return user, outcome
 
@@ -539,12 +565,7 @@ def sso_verify(
     if sso_role == "none" and not ws_user.get("isAdmin"):
         raise HTTPException(status_code=401, detail="Akses CMS di CTSO WorkSpace dicabut.", headers={"WWW-Authenticate": "Bearer"})
 
-    next_role = _map_workspace_role(ws_user, sso_role, current_user.role)
-    if current_user.role != next_role:
-        current_user.role = next_role
-        db.commit()
-        db.refresh(current_user)
-
+    # Preserve CMS-managed role during periodic SSO session verification
     return {
         "ok": True,
         "sso": True,
@@ -738,9 +759,13 @@ def create_user_by_admin(
     if existing:
         if not is_admin and existing.role in ("Admin", "Administrator"):
             raise HTTPException(status_code=403, detail="Tidak memiliki izin untuk mengubah akun Administrator.")
+        old_role = existing.role
+        new_role = requested_role or existing.role
         existing.name = clean_name
         existing.email = clean_email
-        existing.role = requested_role or existing.role
+        existing.role = new_role
+        if old_role != new_role:
+            _record_role_change_log(db, existing, old_role, new_role, "Admin Create/Upsert User", current_user)
         if req.status in ("active", "inactive", "pending"):
             existing.status = req.status
         if clean_emp_id:
@@ -826,7 +851,10 @@ def update_user_by_admin(
     if clean_name:
         user.name = clean_name
     if req.role in ("Admin", "SPV", "Employee"):
+        old_role = user.role
         user.role = req.role
+        if old_role != req.role:
+            _record_role_change_log(db, user, old_role, req.role, "Admin Update User", current_user)
     if req.status in ("active", "inactive", "pending"):
         user.status = req.status
     if clean_emp_id:

@@ -343,7 +343,7 @@ def update_employee(
     emp_id: str,
     req: EmployeeUpdate,
     db: Session = Depends(get_db),
-    _: UserModel = Depends(require_admin_or_spv)
+    current_user: UserModel = Depends(require_admin_or_spv)
 ):
     emp = db.query(EmployeeModel).filter(EmployeeModel.id == emp_id).first()
     if not emp:
@@ -411,7 +411,19 @@ def update_employee(
         if "employee_no" in updates and updates["employee_no"]:
             linked_user.employee_id = updates["employee_no"]
         if "role" in updates and updates["role"]:
+            old_role = linked_user.role
             linked_user.role = updates["role"]
+            if old_role != updates["role"]:
+                db.add(ActivityLogModel(
+                    user_name=current_user.name,
+                    user_role=current_user.role,
+                    action="ROLE_CHANGE",
+                    details=(
+                        f"Target: {linked_user.name} ({linked_user.email}) | "
+                        f"Role: {old_role} -> {updates['role']} | Source: Employee Update Sync (emp:{emp.employee_no})"
+                    ),
+                    timestamp=datetime.utcnow(),
+                ))
         if "email" in updates and updates["email"]:
             dup_u_email = db.query(UserModel).filter(
                 UserModel.id != linked_user.id,
