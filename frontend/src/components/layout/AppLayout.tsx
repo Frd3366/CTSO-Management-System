@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
+import { UserProfileMenu } from './UserProfileMenu';
 import { ToastContainer } from '../common/ToastContainer';
 import { useAuth } from '../../context/AuthContext';
 import { useDeviceNotifications } from '../../hooks/useDeviceNotifications';
@@ -78,6 +79,7 @@ export const AppLayout: React.FC = () => {
               {getPageTitle()}
             </span>
           </div>
+          <UserProfileMenu />
         </header>
 
         <header className="h-16 flex items-center justify-between px-4 bg-white dark:bg-[#1D1C1A] border-b border-[#E7E6E0] dark:border-white/10 lg:hidden sticky top-0 z-30">
@@ -98,7 +100,7 @@ export const AppLayout: React.FC = () => {
             />
             <span className="font-semibold text-xs text-[#111111] dark:text-[#F5F5F2]">CMS</span>
           </div>
-          <div className="w-8" aria-hidden="true" />
+          <UserProfileMenu compact />
         </header>
 
         {publishedAnnouncements.length > 0 && !dismissedBanner && (

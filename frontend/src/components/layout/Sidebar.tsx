@@ -382,16 +382,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <aside
         aria-label="Main Navigation"
-        className={`fixed top-0 bottom-0 left-0 z-40 flex flex-col bg-[#111111] text-[#C9C8C3] border-r border-white/10 lg:border lg:border-white/10 lg:top-3 lg:bottom-3 lg:left-3 lg:rounded-[14px] lg:shadow-gx-lg transition-all duration-[120ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
+        className={`fixed top-0 bottom-0 left-0 z-40 flex flex-col bg-[#111111] text-[#C9C8C3] lg:top-3 lg:bottom-3 lg:left-3 lg:rounded-[14px] lg:shadow-gx-lg transition-all duration-[120ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
           isCollapsed ? 'w-20' : 'w-64'
         } ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
-        <div className={`h-16 flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-4'} border-b border-white/10 shrink-0`}>
+        <div className={`h-16 flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-4'} shrink-0`}>
           <NavLink to="/dashboard" aria-label="Dashboard CMS" className="flex items-center gap-2.5 overflow-hidden group">
             <img
               src={cmsLogo}
               alt="CMS Logo"
-              className="w-9 h-9 rounded-xl object-cover shrink-0 shadow-2xs border border-white/15 transition-transform group-hover:scale-105"
+              className="w-9 h-9 rounded-xl object-cover shrink-0 shadow-2xs transition-transform group-hover:scale-105"
             />
             {!isCollapsed && (
               <div className="flex flex-col truncate">
@@ -420,7 +420,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={() => setIsSearchOpen(true)}
             aria-label="Quick search (Command K)"
-            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-[10px] border border-white/10 bg-[#1F1F1D] hover:bg-[#2A2926] text-[#C9C8C3] hover:text-white text-xs transition-colors duration-[120ms] ${
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-[10px] bg-[#1F1F1D] hover:bg-[#2A2926] text-[#C9C8C3] hover:text-white text-xs transition-colors duration-[120ms] ${
               isCollapsed ? 'justify-center px-2' : 'justify-between'
             }`}
             title="Search (⌘K)"
@@ -430,7 +430,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {!isCollapsed && <span className="font-medium text-[11px]">Quick search...</span>}
             </div>
             {!isCollapsed && (
-              <kbd className="text-[9px] font-mono font-bold text-zinc-300 bg-white/10 px-1.5 py-0.5 rounded-md border border-white/10">
+              <kbd className="text-[9px] font-mono font-bold text-zinc-300 bg-white/10 px-1.5 py-0.5 rounded-md">
                 ⌘K
               </kbd>
             )}
@@ -498,7 +498,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           {showManagement && (
-            <div className="pt-4 mt-3 border-t border-white/10">
+            <div className="pt-4 mt-3">
               {!isCollapsed && (
                 <button
                   type="button"
@@ -557,7 +557,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
 
           {showSystem && (
-            <div className="pt-4 mt-3 border-t border-white/10">
+            <div className="pt-4 mt-3">
               {!isCollapsed && (
                 <button
                   type="button"
@@ -598,7 +598,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </nav>
 
-        <div className="p-3 border-t border-white/10 shrink-0 space-y-2 bg-white/[0.03]">
+        <div className="p-3 shrink-0">
           <div className={`flex items-center ${isCollapsed ? 'flex-col gap-2' : 'justify-between px-2'}`}>
             <button
               type="button"
@@ -641,118 +641,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               {isCollapsed ? <ChevronsRight className="w-4 h-4" aria-hidden="true" /> : <ChevronsLeft className="w-4 h-4" aria-hidden="true" />}
             </button>
-          </div>
-
-          <div className="relative" ref={profileRef}>
-            <button
-              type="button"
-              aria-expanded={isProfileOpen}
-              aria-label="User Profile Menu"
-              onClick={() => setIsProfileOpen(!isProfileOpen)}
-              className={`w-full flex items-center gap-2.5 p-2 rounded-xl border border-white/10 hover:border-white/25 bg-white/[0.05] hover:bg-white/10 transition-all shadow-2xs ${
-                isCollapsed ? 'justify-center px-1' : 'justify-between'
-              }`}
-            >
-              <div className="flex items-center gap-2 overflow-hidden">
-                {(() => {
-                  const av = getEmployeeAvatarColor([currentUser?.employeeId, currentUser?.userId, currentUser?.email, currentUser?.name], employees);
-                  return (
-                    <div
-                      style={{ backgroundColor: av.bg, color: av.text }}
-                      className="w-7 h-7 rounded-full font-black text-[10px] flex items-center justify-center shrink-0 ring-1 ring-white/25"
-                    >
-                      {getAvatarInitials(currentUser?.name, currentUser?.avatarText || 'US')}
-                    </div>
-                  );
-                })()}
-                {!isCollapsed && (
-                  <div className="flex flex-col text-left truncate">
-                    <span className="text-xs font-bold text-white truncate">
-                      {currentUser?.name?.trim().split(/\s+/).slice(0, 3).join(' ')}
-                    </span>
-                    <span className="text-[10px] text-zinc-400 font-mono">
-                      {currentUser?.role}
-                    </span>
-                  </div>
-                )}
-              </div>
-              {!isCollapsed && <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />}
-            </button>
-
-            {isProfileOpen && (
-              <div className={`absolute bottom-full mb-2 ${isCollapsed ? 'left-full ml-2 w-64' : 'left-0 right-0 w-64'} bg-[#18181B] rounded-2xl shadow-xl border border-white/10 py-2.5 z-50 animate-fade-in text-xs`}>
-                <div className="px-4 py-2 border-b border-white/10">
-                  <p className="font-extrabold text-white">{currentUser?.name}</p>
-                  <p className="text-[11px] text-zinc-400 font-normal">{currentUser?.email}</p>
-                  <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F9C900] text-[#111111]">
-                      {currentUser?.role}
-                    </span>
-                    <span className="text-[10px] font-semibold text-zinc-200 bg-white/10 px-2 py-0.5 rounded-md">
-                      {userJabatan}
-                    </span>
-                    <span className="text-[10px] text-zinc-400 font-mono">{currentUser?.userId}</span>
-                  </div>
-                </div>
-
-                <div className="px-1 pt-1">
-                  <NavLink
-                    to="/settings/profile"
-                    onClick={() => setIsProfileOpen(false)}
-                    className="flex items-center gap-2 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-white/10 transition-colors"
-                  >
-                    <UserIcon className="w-4 h-4 text-zinc-400" aria-hidden="true" />
-                    <span>Account Profile</span>
-                  </NavLink>
-
-                  <button
-                    type="button"
-                    onClick={handleToggleDeviceNotif}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-white/10 transition-colors text-left"
-                  >
-                    <span className="flex items-center gap-2">
-                      {deviceNotifEnabled ? (
-                        <Bell className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-                      ) : (
-                        <BellOff className="w-4 h-4 text-zinc-400" aria-hidden="true" />
-                      )}
-                      <span>Notification Device</span>
-                    </span>
-                    <span
-                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                        deviceNotifEnabled
-                          ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-white/10 text-zinc-400'
-                      }`}
-                    >
-                      {deviceNotifEnabled ? 'ON' : 'OFF'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleRefreshAccess}
-                    disabled={isRefreshingAccess}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-zinc-200 hover:text-white hover:bg-white/10 transition-colors text-left disabled:opacity-50"
-                  >
-                    <RefreshCw
-                      className={`w-4 h-4 text-zinc-400 ${isRefreshingAccess ? 'animate-spin text-[#F9C900]' : ''}`}
-                      aria-hidden="true"
-                    />
-                    <span>{isRefreshingAccess ? 'Refreshing...' : 'Refresh Access'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-rose-400 hover:bg-rose-500/15 transition-colors text-left"
-                  >
-                    <LogOut className="w-4 h-4" aria-hidden="true" />
-                    <span className="font-semibold">Log Out</span>
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </aside>

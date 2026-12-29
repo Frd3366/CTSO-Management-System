@@ -829,7 +829,38 @@ const SummaryShiftLineChart: React.FC<{
   const yAt = (val: number) => padTop + innerH - (val / maxY) * innerH;
 
   const hoveredRow = hoveredIdx !== null ? dailyData[hoveredIdx] : null;
-  const labelEvery = count > 24 ? Math.ceil(count / 16) : 1;
+  const labelEvery = 2;
+
+  // Spread overlapping points slightly (in px) so identical values across shifts remain visible
+  const seriesCoords = useMemo(() => {
+    const offsetsByDay: Record<number, Record<string, number>> = {};
+    dailyData.forEach((row, i) => {
+      const groups: Record<number, string[]> = {};
+      visibleSeries.forEach((sh) => {
+        const val = row.shiftCounts[sh.code] || 0;
+        if (!groups[val]) groups[val] = [];
+        groups[val].push(sh.code);
+      });
+      const dayMap: Record<string, number> = {};
+      Object.values(groups).forEach((codes) => {
+        const n = codes.length;
+        const step = n > 3 ? 2.6 : 3.4;
+        codes.forEach((code, idx) => {
+          dayMap[code] = n > 1 ? (idx - (n - 1) / 2) * step : 0;
+        });
+      });
+      offsetsByDay[i] = dayMap;
+    });
+
+    return visibleSeries.map((sh) => ({
+      sh,
+      coords: dailyData.map((row, i) => {
+        const val = row.shiftCounts[sh.code] || 0;
+        const dy = offsetsByDay[i]?.[sh.code] || 0;
+        return { x: xAt(i), y: yAt(val) + dy, val };
+      })
+    }));
+  }, [dailyData, visibleSeries, innerW, innerH, maxY]);
 
   return (
     <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3">
@@ -920,81 +951,80 @@ const SummaryShiftLineChart: React.FC<{
               />
             )}
 
-            {/* Per-shift vertical area gradients */}
-            <defs>
-              {visibleSeries.map((sh, sIdx) => (
-                <linearGradient
-                  key={`grad-${sh.code}`}
-                  id={`sum-sched-grad-${sIdx}`}
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="1"
-                >
-                  <stop offset="0%" stopColor={sh.color} stopOpacity="0.22" />
-                  <stop offset="100%" stopColor={sh.color} stopOpacity="0" />
-                </linearGradient>
-              ))}
-            </defs>
-
-            {/* Clean multi-series line chart with per-line gradient fill (no static dots) */}
-            {visibleSeries.map((sh, sIdx) => {
-              const coords = dailyData.map((row, i) => ({
-                x: xAt(i),
-                y: yAt(row.shiftCounts[sh.code] || 0)
-              }));
-              const pts = coords.map((pt) => `${pt.x},${pt.y}`).join(' ');
-              const bottomY = padTop + innerH;
-              const areaD =
-                coords.length > 1
-                  ? `${coords.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`).join(' ')} L ${coords[coords.length - 1].x} ${bottomY} L ${coords[0].x} ${bottomY} Z`
-                  : '';
-              const hovY =
-                hoveredIdx !== null
-                  ? yAt(dailyData[hoveredIdx].shiftCounts[sh.code] || 0)
-                  : null;
+            {/* Smooth curved thin multi-series line chart (no static dots) */}
+            {seriesCoords.map(({ sh, coords }) => {
+              let pathD = '';
+              if (coords.length === 1) {
+                pathD = `M ${coords[0].x} ${coords[0].y}`;
+              } else if (coords.length > 1) {
+                const segs: string[] = [`M ${coords[0].x} ${coords[0].y}`];
+                for (let i = 0; i < coords.length - 1; i++) {
+                  const p0 = coords[Math.max(0, i - 1)];
+                  const p1 = coords[i];
+                  const p2 = coords[i + 1];
+                  const p3 = coords[Math.min(coords.length - 1, i + 2)];
+                  const tension = 0.2;
+                  const cp1x = p1.x + (p2.x - p0.x) * tension;
+                  const cp1y = p1.y + (p2.y - p0.y) * tension;
+                  const cp2x = p2.x - (p3.x - p1.x) * tension;
+                  const cp2y = p2.y - (p3.y - p1.y) * tension;
+                  // Clamp control points Y between neighbors to prevent overshoot
+                  const minY = Math.min(p1.y, p2.y);
+                  const maxYBound = Math.max(p1.y, p2.y);
+                  const c1y = Math.min(Math.max(cp1y, minY), maxYBound);
+                  const c2y = Math.min(Math.max(cp2y, minY), maxYBound);
+                  segs.push(`C ${cp1x} ${c1y}, ${cp2x} ${c2y}, ${p2.x} ${p2.y}`);
+                }
+                pathD = segs.join(' ');
+              }
               return (
                 <g key={`line-${sh.code}`}>
-                  {areaD && <path d={areaD} fill={`url(#sum-sched-grad-${sIdx})`} />}
-                  <polyline
+                  <path
+                    d={pathD}
                     fill="none"
                     stroke={sh.color}
-                    strokeWidth={2.2}
+                    strokeWidth={1.6}
                     strokeLinejoin="round"
                     strokeLinecap="round"
-                    points={pts}
                   />
-                  {hoveredIdx !== null && hovY !== null && (
-                    <circle
-                      cx={xAt(hoveredIdx)}
-                      cy={hovY}
-                      r={3.5}
-                      fill={sh.color}
-                      stroke="#FFFFFF"
-                      strokeWidth={1.4}
-                    />
-                  )}
                 </g>
               );
             })}
 
-            {/* X-axis labels & hover hit targets */}
+            {/* X-axis baseline & labels (every 2 days) + hover hit targets */}
+            <line
+              x1={padLeft}
+              y1={padTop + innerH}
+              x2={chartWidth - padRight}
+              y2={padTop + innerH}
+              className="stroke-slate-300 dark:stroke-white/20"
+              strokeWidth={1}
+            />
             {dailyData.map((row, i) => {
               const x = xAt(i);
-              const showLabel = i % labelEvery === 0 || i === count - 1;
+              const showLabel = i % labelEvery === 0;
               const shortDate = `${String(row.day.dayNumber).padStart(2, '0')}/${row.day.iso.slice(5, 7)}`;
               const colW = count > 1 ? innerW / (count - 1) : innerW;
               return (
                 <g key={`x-${row.day.iso}`}>
                   {showLabel && (
-                    <text
-                      x={x}
-                      y={chartHeight - 16}
-                      textAnchor="middle"
-                      className="text-[9.5px] font-mono font-bold fill-slate-500 dark:fill-slate-400"
-                    >
-                      {shortDate}
-                    </text>
+                    <>
+                      <line
+                        x1={x}
+                        y1={padTop + innerH}
+                        x2={x}
+                        y2={padTop + innerH + 4}
+                        className="stroke-slate-300 dark:stroke-white/20"
+                      />
+                      <text
+                        x={x}
+                        y={chartHeight - 14}
+                        textAnchor="middle"
+                        className="text-[9.5px] font-mono font-bold fill-slate-500 dark:fill-slate-400"
+                      >
+                        {shortDate}
+                      </text>
+                    </>
                   )}
                   <rect
                     x={x - colW / 2}
@@ -1012,8 +1042,8 @@ const SummaryShiftLineChart: React.FC<{
         </div>
       )}
 
-      {/* Bottom-right clean legend matching reference */}
-      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1.5 pt-1">
+      {/* Centered bottom legend matching reference */}
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 pt-1">
         {shiftSeries.map((sh) => {
           const isHidden = hiddenCodes.includes(sh.code);
           return (
@@ -1021,13 +1051,13 @@ const SummaryShiftLineChart: React.FC<{
               key={`legend-sh-${sh.code}`}
               type="button"
               onClick={() => toggleSeries(sh.code)}
-              className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wide transition-opacity cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-bold transition-opacity cursor-pointer ${
                 isHidden
                   ? 'opacity-35 text-slate-400 line-through'
                   : 'text-slate-700 dark:text-slate-200 hover:opacity-80'
               }`}
             >
-              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: sh.color }} />
+              <span className="w-4 h-[2px] rounded-full shrink-0" style={{ backgroundColor: sh.color }} />
               <span>{sh.label}</span>
               <span className="text-[10px] font-black text-slate-400 dark:text-gray-400">
                 ({sh.count})
@@ -1042,7 +1072,8 @@ const SummaryShiftLineChart: React.FC<{
 
 const SummaryJobdeskDonutChart: React.FC<{
   items: Array<{ code: string; name: string; color: string; count: number }>;
-}> = ({ items }) => {
+  periodLabel: string;
+}> = ({ items, periodLabel }) => {
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const total = items.reduce((s, x) => s + x.count, 0);
   const radius = 64;
@@ -1066,10 +1097,15 @@ const SummaryJobdeskDonutChart: React.FC<{
     <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col justify-between space-y-4">
       <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
         <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4 text-[#E5B800]" />
-          <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
-            Jobdesk
-          </h3>
+          <Layers className="w-4 h-4 text-[#E5B800] shrink-0" />
+          <div>
+            <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
+              Jobdesk
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-gray-400">
+              Period {periodLabel} • Distribution of active jobdesk allocations
+            </p>
+          </div>
         </div>
         <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-gray-400">
           {total} total
@@ -1166,7 +1202,8 @@ const SummaryJobdeskDonutChart: React.FC<{
 
 const SummaryAgentBarChart: React.FC<{
   items: Array<{ name: string; dotClass: string; count: number }>;
-}> = ({ items }) => {
+  periodLabel: string;
+}> = ({ items, periodLabel }) => {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const sorted = useMemo(
     () => [...items].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
@@ -1197,10 +1234,15 @@ const SummaryAgentBarChart: React.FC<{
     <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col justify-between space-y-4">
       <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
         <div className="flex items-center gap-2">
-          <Tag className="w-4 h-4 text-[#E5B800]" />
-          <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
-            Agents
-          </h3>
+          <Tag className="w-4 h-4 text-[#E5B800] shrink-0" />
+          <div>
+            <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
+              Agents
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-gray-400">
+              Period {periodLabel} • Active personnel count assigned per Agent
+            </p>
+          </div>
         </div>
         <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-gray-400">
           {total} total
@@ -2869,6 +2911,66 @@ export const Analytics: React.FC = () => {
           count: summaryDailyData.reduce((s, d) => s + (d.agentCounts[ag] || 0), 0)
         }));
 
+        // Horizontal bar data: top employees by requests (Shift Change, Shift Swap, Leave, Sick, Permit)
+        const anchorYear = currentAnchorDate.getFullYear();
+        const anchorMonthStr = String(currentAnchorDate.getMonth() + 1).padStart(2, '0');
+        const periodStart =
+          summaryDateMode === 'custom'
+            ? summaryStartDate
+            : `${anchorYear}-${anchorMonthStr}-01`;
+        const periodEnd =
+          summaryDateMode === 'custom'
+            ? summaryEndDate
+            : `${anchorYear}-${anchorMonthStr}-31`;
+
+        const reqStatsMap = new Map<
+          string,
+          { name: string; changeShift: number; shiftSwap: number; leave: number; sick: number; permit: number; total: number }
+        >();
+        const ensureEmpBucket = (empId?: string, empName?: string) => {
+          const matchedEmp = employees.find(
+            (e) =>
+              (empId && (e.id === empId || e.employeeNo === empId)) ||
+              (empName && e.name.trim().toLowerCase() === empName.trim().toLowerCase())
+          );
+          if (locationFilter !== 'All' && matchedEmp && !matchesHubLocation(matchedEmp.defaultLocation, locationFilter)) {
+            return null;
+          }
+          const key = matchedEmp?.id || (empId || empName || 'unknown').trim().toLowerCase();
+          const label = matchedEmp?.name || empName || empId || 'Unknown';
+          if (!reqStatsMap.has(key)) {
+            reqStatsMap.set(key, { name: label, changeShift: 0, shiftSwap: 0, leave: 0, sick: 0, permit: 0, total: 0 });
+          }
+          return reqStatsMap.get(key)!;
+        };
+
+        requests.forEach((r) => {
+          if (!r.workDate || r.workDate < periodStart || r.workDate > periodEnd) return;
+          const bucket = ensureEmpBucket(r.requesterEmployeeId, r.requesterName);
+          if (!bucket) return;
+          if (r.requestType === 'Shift Exchange') bucket.shiftSwap += 1;
+          else bucket.changeShift += 1;
+          bucket.total += 1;
+        });
+
+        leaves.forEach((lv) => {
+          const sDate = lv.startDate || '';
+          const eDate = lv.endDate || sDate;
+          if (!sDate || eDate < periodStart || sDate > periodEnd) return;
+          const bucket = ensureEmpBucket(lv.employeeId, lv.employeeName);
+          if (!bucket) return;
+          const t = (lv.type || '').toLowerCase();
+          if (t.includes('sakit') || t.includes('sick')) bucket.sick += 1;
+          else if (t.includes('ijin') || t.includes('izin') || t.includes('permit')) bucket.permit += 1;
+          else bucket.leave += 1;
+          bucket.total += 1;
+        });
+
+        const employeeRequestRanking = Array.from(reqStatsMap.values())
+          .filter((item) => item.total > 0)
+          .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+        const maxReqTotal = employeeRequestRanking[0]?.total || 1;
+
         return (
           <div className="space-y-4">
             {/* Schedule Line Chart (Full Width) */}
@@ -2880,8 +2982,84 @@ export const Analytics: React.FC = () => {
 
             {/* Jobdesk Donut & Agents Bar + Progress (50/50) */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <SummaryJobdeskDonutChart items={jobdeskSummary} />
-              <SummaryAgentBarChart items={agentSummary} />
+              <SummaryJobdeskDonutChart items={jobdeskSummary} periodLabel={summaryPeriodLabel} />
+              <SummaryAgentBarChart items={agentSummary} periodLabel={summaryPeriodLabel} />
+            </div>
+
+            {/* Employee Requests & Leaves Horizontal Bar Chart */}
+            <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="w-4 h-4 text-[#E5B800]" />
+                  <div>
+                    <h3 className="text-sm font-black text-[#0F172A] dark:text-white">
+                      Most Employee Requests &amp; Leaves
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-gray-400">
+                      Period {summaryPeriodLabel} • Ranked by total Shift Change, Shift Swap, Leave, Sick &amp; Permit
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-[10px] font-bold text-slate-600 dark:text-gray-300">
+                  <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs bg-[#3B82F6]" />Shift Change</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs bg-[#8B5CF6]" />Shift Swap</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs bg-[#F59E0B]" />Leave</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs bg-[#F43F5E]" />Sick</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs bg-[#10B981]" />Permit</span>
+                </div>
+              </div>
+
+              {employeeRequestRanking.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400 italic">
+                  No shift requests or leave records in this period.
+                </div>
+              ) : (
+                <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+                  {employeeRequestRanking.map((row) => {
+                    const segs = [
+                      { key: 'changeShift', label: 'Shift Change', val: row.changeShift, color: '#3B82F6' },
+                      { key: 'shiftSwap', label: 'Shift Swap', val: row.shiftSwap, color: '#8B5CF6' },
+                      { key: 'leave', label: 'Leave', val: row.leave, color: '#F59E0B' },
+                      { key: 'sick', label: 'Sick', val: row.sick, color: '#F43F5E' },
+                      { key: 'permit', label: 'Permit', val: row.permit, color: '#10B981' },
+                    ].filter((s) => s.val > 0);
+                    const totalPct = (row.total / maxReqTotal) * 100;
+                    const tooltip = segs.map((s) => `${s.label}: ${s.val}`).join(' • ');
+
+                    return (
+                      <div key={row.name} className="grid grid-cols-12 items-center gap-3 text-xs" title={tooltip}>
+                        <div className="col-span-4 sm:col-span-3 truncate font-semibold text-slate-700 dark:text-gray-200">
+                          {row.name}
+                        </div>
+                        <div className="col-span-7 sm:col-span-8">
+                          <div className="w-full h-5 rounded-md bg-slate-100 dark:bg-white/[0.06] overflow-hidden flex items-center">
+                            <div
+                              className="h-full flex overflow-hidden rounded-md transition-all"
+                              style={{ width: `${Math.max(4, totalPct)}%` }}
+                            >
+                              {segs.map((seg) => (
+                                <div
+                                  key={seg.key}
+                                  style={{
+                                    width: `${(seg.val / row.total) * 100}%`,
+                                    backgroundColor: seg.color,
+                                  }}
+                                  className="h-full flex items-center justify-center text-[9px] font-mono font-bold text-white"
+                                >
+                                  {seg.val >= 2 ? seg.val : ''}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="col-span-1 text-right font-mono font-black text-[#0F172A] dark:text-white">
+                          {row.total}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         );
