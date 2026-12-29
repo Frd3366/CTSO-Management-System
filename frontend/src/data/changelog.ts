@@ -10,9 +10,20 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.14.5';
+export const APP_VERSION = 'v1.14.6';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.14.6',
+    date: '29 Dec 2026',
+    title: 'Stacked Column Chart for Analytics Summary Schedule',
+    changes: [
+      {
+        type: 'improve',
+        text: 'Converted the Analytics Summary Schedule visualization into a Stacked Column Chart with rounded top/bottom column caps, 2-day X-axis labels, interactive hover totals, and clickable shift legend filters.',
+      },
+    ],
+  },
   {
     version: 'v1.14.5',
     date: '29 Dec 2026',

@@ -800,67 +800,41 @@ const SummaryShiftLineChart: React.FC<{
   const chartWidth = Math.max(1000, count * 34 + 90);
   const padLeft = 40;
   const padRight = 22;
-  const padTop = 24;
+  const padTop = 26;
   const padBottom = 42;
 
   const maxY = useMemo(() => {
     let m = 0;
     dailyData.forEach((row) => {
-      visibleSeries.forEach((s) => {
-        const v = row.shiftCounts[s.code] || 0;
-        if (v > m) m = v;
-      });
+      const sum = visibleSeries.reduce((acc, s) => acc + (row.shiftCounts[s.code] || 0), 0);
+      if (sum > m) m = sum;
     });
-    return Math.max(4, m + 1);
+    return Math.max(4, m);
   }, [dailyData, visibleSeries]);
 
   const yTicks = useMemo(() => {
+    const step = maxY <= 8 ? 1 : maxY <= 16 ? 2 : maxY <= 40 ? 5 : Math.ceil(maxY / 6);
+    const top = Math.ceil(maxY / step) * step;
     const out: number[] = [];
-    for (let v = 0; v <= maxY; v += 1) out.push(v);
+    for (let v = 0; v <= top; v += step) out.push(v);
     return out;
   }, [maxY]);
 
-  const chartHeight = Math.max(360, maxY * 40 + padTop + padBottom);
+  const yMaxScale = yTicks[yTicks.length - 1] || maxY;
+  const chartHeight = 340;
   const innerW = chartWidth - padLeft - padRight;
   const innerH = chartHeight - padTop - padBottom;
+  const slotW = count > 0 ? innerW / count : innerW;
+  const barW = Math.min(24, Math.max(10, slotW * 0.62));
 
-  const xAt = (idx: number) =>
-    count <= 1 ? padLeft + innerW / 2 : padLeft + (idx / (count - 1)) * innerW;
-  const yAt = (val: number) => padTop + innerH - (val / maxY) * innerH;
+  const xAt = (idx: number) => padLeft + (idx + 0.5) * slotW;
+  const yAt = (val: number) => padTop + innerH - (val / yMaxScale) * innerH;
 
   const hoveredRow = hoveredIdx !== null ? dailyData[hoveredIdx] : null;
+  const hoveredTotal = hoveredRow
+    ? visibleSeries.reduce((acc, sh) => acc + (hoveredRow.shiftCounts[sh.code] || 0), 0)
+    : 0;
   const labelEvery = 2;
-
-  // Spread overlapping points slightly (in px) so identical values across shifts remain visible
-  const seriesCoords = useMemo(() => {
-    const offsetsByDay: Record<number, Record<string, number>> = {};
-    dailyData.forEach((row, i) => {
-      const groups: Record<number, string[]> = {};
-      visibleSeries.forEach((sh) => {
-        const val = row.shiftCounts[sh.code] || 0;
-        if (!groups[val]) groups[val] = [];
-        groups[val].push(sh.code);
-      });
-      const dayMap: Record<string, number> = {};
-      Object.values(groups).forEach((codes) => {
-        const n = codes.length;
-        const step = n > 3 ? 2.6 : 3.4;
-        codes.forEach((code, idx) => {
-          dayMap[code] = n > 1 ? (idx - (n - 1) / 2) * step : 0;
-        });
-      });
-      offsetsByDay[i] = dayMap;
-    });
-
-    return visibleSeries.map((sh) => ({
-      sh,
-      coords: dailyData.map((row, i) => {
-        const val = row.shiftCounts[sh.code] || 0;
-        const dy = offsetsByDay[i]?.[sh.code] || 0;
-        return { x: xAt(i), y: yAt(val) + dy, val };
-      })
-    }));
-  }, [dailyData, visibleSeries, innerW, innerH, maxY]);
 
   return (
     <div className="bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3">
@@ -872,7 +846,7 @@ const SummaryShiftLineChart: React.FC<{
               Schedule
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-gray-400">
-              Period {periodLabel} • Click legend below to show/hide lines
+              Period {periodLabel} • Stacked daily shift distribution (click legend to toggle)
             </p>
           </div>
         </div>
@@ -886,19 +860,20 @@ const SummaryShiftLineChart: React.FC<{
         <div className="relative overflow-x-auto">
           {hoveredRow && hoveredIdx !== null && (
             <div
-              className="pointer-events-none absolute top-2 z-20 px-3 py-2 rounded-xl bg-slate-900/95 text-white text-[11px] shadow-lg min-w-[160px]"
+              className="pointer-events-none absolute top-2 z-20 px-3 py-2 rounded-xl bg-slate-900/95 text-white text-[11px] shadow-lg min-w-[165px]"
               style={{
                 left: `${Math.min(Math.max(4, (xAt(hoveredIdx) / chartWidth) * 100 - 8), 78)}%`
               }}
             >
-              <div className="font-mono font-bold text-[#F9C900] mb-1">
-                {hoveredRow.day.dayName}, {formatDateDMY(hoveredRow.day.iso)}
+              <div className="flex items-center justify-between gap-3 font-mono font-bold text-[#F9C900] mb-1 pb-1 border-b border-white/10">
+                <span>{hoveredRow.day.dayName}, {formatDateDMY(hoveredRow.day.iso)}</span>
+                <span>{hoveredTotal}</span>
               </div>
               <div className="space-y-0.5">
                 {visibleSeries.map((sh) => (
                   <div key={`tip-${sh.code}`} className="flex items-center justify-between gap-3">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: sh.color }} />
+                      <span className="w-2 h-2 rounded-xs" style={{ backgroundColor: sh.color }} />
                       <span className="font-mono">{sh.label}</span>
                     </span>
                     <span className="font-mono font-black">{hoveredRow.shiftCounts[sh.code] || 0}</span>
@@ -938,86 +913,106 @@ const SummaryShiftLineChart: React.FC<{
               );
             })}
 
-            {/* Hover vertical guide */}
-            {hoveredIdx !== null && (
-              <line
-                x1={xAt(hoveredIdx)}
-                y1={padTop}
-                x2={xAt(hoveredIdx)}
-                y2={padTop + innerH}
-                className="stroke-amber-400/70"
-                strokeWidth={1.5}
-                strokeDasharray="3 3"
-              />
-            )}
-
-            {/* Smooth curved thin multi-series line chart (no static dots) */}
-            {seriesCoords.map(({ sh, coords }) => {
-              let pathD = '';
-              if (coords.length === 1) {
-                pathD = `M ${coords[0].x} ${coords[0].y}`;
-              } else if (coords.length > 1) {
-                const segs: string[] = [`M ${coords[0].x} ${coords[0].y}`];
-                for (let i = 0; i < coords.length - 1; i++) {
-                  const p0 = coords[Math.max(0, i - 1)];
-                  const p1 = coords[i];
-                  const p2 = coords[i + 1];
-                  const p3 = coords[Math.min(coords.length - 1, i + 2)];
-                  const tension = 0.2;
-                  const cp1x = p1.x + (p2.x - p0.x) * tension;
-                  const cp1y = p1.y + (p2.y - p0.y) * tension;
-                  const cp2x = p2.x - (p3.x - p1.x) * tension;
-                  const cp2y = p2.y - (p3.y - p1.y) * tension;
-                  // Clamp control points Y between neighbors to prevent overshoot
-                  const minY = Math.min(p1.y, p2.y);
-                  const maxYBound = Math.max(p1.y, p2.y);
-                  const c1y = Math.min(Math.max(cp1y, minY), maxYBound);
-                  const c2y = Math.min(Math.max(cp2y, minY), maxYBound);
-                  segs.push(`C ${cp1x} ${c1y}, ${cp2x} ${c2y}, ${p2.x} ${p2.y}`);
-                }
-                pathD = segs.join(' ');
-              }
-              return (
-                <g key={`line-${sh.code}`}>
-                  <path
-                    d={pathD}
-                    fill="none"
-                    stroke={sh.color}
-                    strokeWidth={1.6}
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                  />
-                </g>
-              );
-            })}
-
-            {/* X-axis baseline & labels (every 2 days) + hover hit targets */}
-            <line
-              x1={padLeft}
-              y1={padTop + innerH}
-              x2={chartWidth - padRight}
-              y2={padTop + innerH}
-              className="stroke-slate-300 dark:stroke-white/20"
-              strokeWidth={1}
-            />
+            {/* Stacked Columns */}
             {dailyData.map((row, i) => {
-              const x = xAt(i);
+              const cx = xAt(i);
+              const x = cx - barW / 2;
+              const isHov = hoveredIdx === i;
+              let acc = 0;
+              const segments = visibleSeries
+                .map((sh) => {
+                  const val = row.shiftCounts[sh.code] || 0;
+                  if (val <= 0) return null;
+                  const yBottom = yAt(acc);
+                  acc += val;
+                  const yTop = yAt(acc);
+                  return {
+                    code: sh.code,
+                    color: sh.color,
+                    val,
+                    y: yTop,
+                    h: Math.max(1, yBottom - yTop)
+                  };
+                })
+                .filter(Boolean) as Array<{ code: string; color: string; val: number; y: number; h: number }>;
+
+              const totalVal = acc;
+              const topY = yAt(totalVal);
               const showLabel = i % labelEvery === 0;
               const shortDate = `${String(row.day.dayNumber).padStart(2, '0')}/${row.day.iso.slice(5, 7)}`;
-              const colW = count > 1 ? innerW / (count - 1) : innerW;
+
               return (
-                <g key={`x-${row.day.iso}`}>
+                <g
+                  key={`col-${row.day.iso}`}
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredIdx(i)}
+                >
+                  {/* Hover column highlight */}
+                  {isHov && (
+                    <rect
+                      x={cx - slotW / 2}
+                      y={padTop}
+                      width={slotW}
+                      height={innerH}
+                      className="fill-slate-200/40 dark:fill-white/[0.05]"
+                    />
+                  )}
+
+                  {segments.length > 0 && (
+                    <>
+                      <defs>
+                        <clipPath id={`stack-col-clip-${i}`}>
+                          <rect
+                            x={x}
+                            y={topY}
+                            width={barW}
+                            height={Math.max(1, padTop + innerH - topY)}
+                            rx={4}
+                            ry={4}
+                          />
+                        </clipPath>
+                      </defs>
+                      <g clipPath={`url(#stack-col-clip-${i})`}>
+                        {segments.map((seg) => (
+                          <rect
+                            key={`seg-${row.day.iso}-${seg.code}`}
+                            x={x}
+                            y={seg.y}
+                            width={barW}
+                            height={seg.h}
+                            fill={seg.color}
+                            opacity={hoveredIdx !== null && !isHov ? 0.55 : 0.95}
+                            className="transition-opacity duration-150"
+                          />
+                        ))}
+                      </g>
+                    </>
+                  )}
+
+                  {/* Total count label above hovered or non-zero bar */}
+                  {totalVal > 0 && isHov && (
+                    <text
+                      x={cx}
+                      y={Math.max(padTop - 5, topY - 6)}
+                      textAnchor="middle"
+                      className="text-[10px] font-mono font-black fill-slate-700 dark:fill-white"
+                    >
+                      {totalVal}
+                    </text>
+                  )}
+
+                  {/* X-axis tick & label (every 2 days) */}
                   {showLabel && (
                     <>
                       <line
-                        x1={x}
+                        x1={cx}
                         y1={padTop + innerH}
-                        x2={x}
+                        x2={cx}
                         y2={padTop + innerH + 4}
                         className="stroke-slate-300 dark:stroke-white/20"
                       />
                       <text
-                        x={x}
+                        x={cx}
                         y={chartHeight - 14}
                         textAnchor="middle"
                         className="text-[9.5px] font-mono font-bold fill-slate-500 dark:fill-slate-400"
@@ -1026,23 +1021,33 @@ const SummaryShiftLineChart: React.FC<{
                       </text>
                     </>
                   )}
+
+                  {/* Invisible full-column hit target */}
                   <rect
-                    x={x - colW / 2}
+                    x={cx - slotW / 2}
                     y={padTop}
-                    width={colW}
+                    width={slotW}
                     height={innerH + 24}
                     fill="transparent"
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHoveredIdx(i)}
                   />
                 </g>
               );
             })}
+
+            {/* X-axis baseline */}
+            <line
+              x1={padLeft}
+              y1={padTop + innerH}
+              x2={chartWidth - padRight}
+              y2={padTop + innerH}
+              className="stroke-slate-300 dark:stroke-white/20"
+              strokeWidth={1}
+            />
           </svg>
         </div>
       )}
 
-      {/* Centered bottom legend matching reference */}
+      {/* Centered bottom legend */}
       <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 pt-1">
         {shiftSeries.map((sh) => {
           const isHidden = hiddenCodes.includes(sh.code);
@@ -1057,7 +1062,7 @@ const SummaryShiftLineChart: React.FC<{
                   : 'text-slate-700 dark:text-slate-200 hover:opacity-80'
               }`}
             >
-              <span className="w-4 h-[2px] rounded-full shrink-0" style={{ backgroundColor: sh.color }} />
+              <span className="w-2.5 h-2.5 rounded-xs shrink-0" style={{ backgroundColor: sh.color }} />
               <span>{sh.label}</span>
               <span className="text-[10px] font-black text-slate-400 dark:text-gray-400">
                 ({sh.count})
