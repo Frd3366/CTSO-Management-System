@@ -1032,7 +1032,7 @@ export const ShiftSchedule: React.FC = () => {
           <button
             type="button"
             onClick={() => setCurrentDateStr(getTodayIso())}
-            className="px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-white/10 text-[#202020] dark:text-gray-300 hover:bg-[#FFD416] hover:text-[#202020] transition-colors cursor-pointer"
+            className="px-3 py-1.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
           >
             Today
           </button>
