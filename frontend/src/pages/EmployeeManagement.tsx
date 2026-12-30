@@ -150,7 +150,7 @@ export const EmployeeManagement: React.FC = () => {
     const validLevel = EMPLOYEE_LEVEL_OPTIONS.includes(normalizedLevel as any) ? normalizedLevel : 'Junior';
     setFormLevel(validLevel);
     setFormEmail(emp.email);
-    setFormTeamId(emp.teamId);
+    setFormTeamId(emp.teamId || '');
     setFormLocation(emp.defaultLocation);
     setFormRole(emp.role || 'Employee');
     setFormStatus(emp.status);
@@ -282,7 +282,6 @@ export const EmployeeManagement: React.FC = () => {
     } else {
       const newEmpId = `emp_${Date.now()}`;
       addEmployee({
-        id: newEmpId,
         employeeNo: cleanEmpNo,
         name: cleanName,
         nickname: cleanNickname,

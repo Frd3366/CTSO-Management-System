@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, X } from 'lucide-react';
 
 export interface OfficeAvatarData {
   id: string;
@@ -11,8 +11,10 @@ export interface OfficeAvatarData {
   shiftCode: string;
   shiftColor?: string;
   startTime?: string;
+  endTime?: string;
   jobdeskCode: string;
   jobdeskColor?: string;
+  agent?: string;
   location: 'Badung' | 'Denpasar';
   isLive: boolean;
 }
@@ -608,14 +610,26 @@ function renderMainOfficePixel(
   px(ctx, 0, 0, MAIN_W, 30, '#d8d0c0');
   px(ctx, 0, 28, MAIN_W, 4, '#a69d8c'); // baseboard trim
 
+  // Ambient window tint based on current WITA hour (zero extra draw cost)
+  const witaHour = (new Date().getUTCHours() + 8) % 24;
+  const isNight = witaHour >= 19 || witaHour < 6;
+  const isEvening = witaHour >= 17 && witaHour < 19;
+  const winGlassColor = isNight ? '#1e3a5f' : isEvening ? '#fdba74' : '#bae6fd';
+  const winGlintColor = isNight ? 'rgba(148,163,184,0.28)' : isEvening ? 'rgba(255,237,213,0.55)' : 'rgba(255,255,255,0.55)';
+  const winBeamColor = isNight ? 'rgba(56, 189, 248, 0.07)' : isEvening ? 'rgba(251, 146, 60, 0.16)' : 'rgba(255, 248, 205, 0.22)';
+
   // Outer windows behind PC 1 & PC 4
   for (const wx of [22, 290]) {
     px(ctx, wx, 4, 72, 20, '#334155');
-    px(ctx, wx + 2, 6, 68, 16, '#bae6fd');
-    px(ctx, wx + 6, 8, 22, 4, 'rgba(255,255,255,0.55)'); // sunlit glass glint
+    px(ctx, wx + 2, 6, 68, 16, winGlassColor);
+    px(ctx, wx + 6, 8, 22, 4, winGlintColor);
+    if (isNight) {
+      px(ctx, wx + 12, 10, 2, 2, '#f8fafc');
+      px(ctx, wx + 48, 9, 2, 2, '#e2e8f0');
+      px(ctx, wx + 58, 15, 1, 1, '#f8fafc');
+    }
     px(ctx, wx + 35, 4, 2, 20, '#334155');
-    // Soft diagonal sunlight beam on floor!
-    ctx.fillStyle = 'rgba(255, 248, 205, 0.22)';
+    ctx.fillStyle = winBeamColor;
     ctx.fillRect(wx + 4, 32, 64, 26);
   }
 
@@ -724,7 +738,7 @@ function renderMainOfficePixel(
   px(ctx, MAIN_W - 14, 0, 14, MAIN_H, '#d8d0c0');
   for (let wy = 34; wy < MAIN_H - 36; wy += 48) {
     px(ctx, MAIN_W - 12, wy, 10, 40, '#334155');
-    px(ctx, MAIN_W - 10, wy + 2, 6, 36, '#bae6fd');
+    px(ctx, MAIN_W - 10, wy + 2, 6, 36, winGlassColor);
   }
 
   // --- Left border trim with Exit Doorway (to Toilet / Hallway) ---
@@ -874,11 +888,22 @@ function renderWoodStudioPixel(
   px(ctx, 186, 34, 12, 12, '#18181b');
   px(ctx, 188, 38, 8, 5, '#27272a');
 
+  // Ambient window tint based on current WITA hour (same as Badung)
+  const witaHour = (new Date().getUTCHours() + 8) % 24;
+  const isNight = witaHour >= 19 || witaHour < 6;
+  const isEvening = witaHour >= 17 && witaHour < 19;
+  const glassPaneColor = isNight ? '#1e3a5f' : isEvening ? '#fdba74' : '#e8eef5';
+  const glassGlintColor = isNight ? 'rgba(148,163,184,0.28)' : isEvening ? 'rgba(255,237,213,0.55)' : 'rgba(255,255,255,0.65)';
+
   // --- Left Wall: Black-Framed Frosted Sliding Glass Wall ---
   px(ctx, 4, 4, 14, STUDIO_H - 18, '#111318');
   for (let gy = 10; gy < STUDIO_H - 22; gy += 34) {
-    px(ctx, 6, gy, 10, 30, '#e8eef5');
-    px(ctx, 8, gy + 3, 3, 22, 'rgba(255,255,255,0.65)');
+    px(ctx, 6, gy, 10, 30, glassPaneColor);
+    px(ctx, 8, gy + 3, 3, 22, glassGlintColor);
+    if (isNight) {
+      px(ctx, 11, gy + 8, 2, 2, '#f8fafc');
+      px(ctx, 9, gy + 20, 1, 1, '#e2e8f0');
+    }
   }
 
   // --- Right Wall: Frosted Glass Wall + Entrance/Exit Doorway (y = 144..182) ---
@@ -886,13 +911,16 @@ function renderWoodStudioPixel(
   // Upper section above door
   px(ctx, rightWallX, 4, 14, 140, '#111318');
   for (let gy = 10; gy < 138; gy += 34) {
-    px(ctx, rightWallX + 2, gy, 10, 30, '#e8eef5');
-    px(ctx, rightWallX + 4, gy + 3, 3, 22, 'rgba(255,255,255,0.65)');
+    px(ctx, rightWallX + 2, gy, 10, 30, glassPaneColor);
+    px(ctx, rightWallX + 4, gy + 3, 3, 22, glassGlintColor);
+    if (isNight) {
+      px(ctx, rightWallX + 7, gy + 10, 2, 2, '#f8fafc');
+    }
   }
   // Lower section below door
   px(ctx, rightWallX, 182, 14, STUDIO_H - 196, '#111318');
-  px(ctx, rightWallX + 2, 186, 10, STUDIO_H - 204, '#e8eef5');
-  px(ctx, rightWallX + 4, 188, 3, Math.max(8, STUDIO_H - 210), 'rgba(255,255,255,0.65)');
+  px(ctx, rightWallX + 2, 186, 10, STUDIO_H - 204, glassPaneColor);
+  px(ctx, rightWallX + 4, 188, 3, Math.max(8, STUDIO_H - 210), glassGlintColor);
   // Right Doorway (open wooden threshold + frame jambs + doormat + door leaf)
   px(ctx, rightWallX, 142, 14, 3, '#3b2415'); // top door jamb
   px(ctx, rightWallX, 181, 14, 3, '#3b2415'); // bottom door jamb
@@ -1087,8 +1115,6 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
 
   const [inspectedMain, setInspectedMain] = useState<(OfficeAvatarData & { status: string }) | null>(null);
   const [inspectedStudio, setInspectedStudio] = useState<(OfficeAvatarData & { status: string }) | null>(null);
-  const [mainZoom, setMainZoom] = useState(1);
-  const [studioZoom, setStudioZoom] = useState(1);
   const [quoteIdx, setQuoteIdx] = useState(() => Math.floor(Math.random() * CTSO_TEAM_QUOTES.length));
 
   useEffect(() => {
@@ -1100,8 +1126,6 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
 
   useEffect(() => {
     if (resetCounter > 0) {
-      setMainZoom(1);
-      setStudioZoom(1);
       setInspectedMain(null);
       setInspectedStudio(null);
     }
@@ -1443,11 +1467,11 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
       a.isChatHost = false;
     };
 
-    // Adaptive frame interval: 30 FPS on mobile / low-core devices to reduce CPU & battery usage
+    // Cap pixel-art animation to 25 FPS desktop / 20 FPS mobile to save 55-65% CPU & battery
     const isLowPowerDevice =
       (typeof navigator !== 'undefined' && (navigator.hardwareConcurrency || 4) <= 4) ||
       (typeof window !== 'undefined' && window.innerWidth < 768);
-    const minFrameMs = isLowPowerDevice ? 33 : 16;
+    const minFrameMs = isLowPowerDevice ? 50 : 40;
 
     const loop = (now: number) => {
       rafId = window.requestAnimationFrame(loop);
@@ -1592,20 +1616,10 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 w-full">
       {/* Stage 1: Kantor Utama (Badung) — 2D Pixel Art */}
       <div className="flex flex-col gap-2.5">
-        <article className="relative aspect-[384/272] lg:aspect-auto lg:h-[500px] xl:h-[540px] rounded-xl sm:rounded-2xl overflow-hidden bg-[#c5bca9] border border-slate-200 dark:border-neutral-800 shadow-clean-xl flex items-center justify-center">
-          <div
-            style={{
-              transform: `scale(${mainZoom})`,
-              transition: 'transform 120ms ease-out',
-            }}
-            className="relative w-full h-full"
-          >
+        <article className="relative aspect-[384/272] lg:aspect-auto lg:h-[500px] xl:h-[540px] rounded-xl sm:rounded-2xl overflow-hidden bg-[#c5bca9] shadow-clean-xl flex items-center justify-center">
+          <div className="relative w-full h-full">
             <canvas
               ref={mainCanvasRef}
-              onWheel={(e) => {
-                e.preventDefault();
-                setMainZoom((z) => Math.max(1, Math.min(2, z + (e.deltaY < 0 ? 0.15 : -0.15))));
-              }}
               style={{ imageRendering: 'pixelated' }}
               className="w-full h-full object-fill cursor-pointer block"
             />
@@ -1619,7 +1633,7 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
                     key={staff.id}
                     ref={(el) => { mainLabelRefs.current[idx] = el; }}
                     style={{ opacity: 0, transform: 'translate(-50%, -50%)' }}
-                    className="absolute inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 py-0.5 rounded-full text-[8.5px] sm:text-[10px] leading-none font-extrabold whitespace-nowrap shadow-md border bg-[#18181b]/90 text-white border-white/25"
+                    className="absolute inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 py-0.5 rounded-full text-[8.5px] sm:text-[10px] leading-none font-extrabold whitespace-nowrap shadow-md bg-[#18181b]/90 text-white"
                   >
                     <span
                       className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full shrink-0 ring-1 ring-white/50"
@@ -1643,27 +1657,43 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
             <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-[#FFD416] text-[#202020] shadow-gx">
               Badung
             </span>
-            <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white border border-white/15">
+            <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white">
               {mainRoster.length} Employees
             </span>
           </div>
 
           {inspectedMain && (
-            <div className="absolute bottom-3 left-3.5 right-3.5 z-10 flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-white/95 text-[#202020] border border-slate-200 shadow-clean-lg text-xs">
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="absolute bottom-3 left-3.5 right-3.5 z-10 flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-white/95 dark:bg-[#18181B]/95 text-[#202020] dark:text-white border border-slate-200 dark:border-white/15 shadow-clean-lg text-xs">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 <span
                   className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{ backgroundColor: inspectedMain.shiftColor || '#FFD416' }}
                 />
                 <strong className="truncate">{inspectedMain.name}</strong>
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold text-[10.5px]">
+                <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-gray-200 font-bold text-[10.5px]">
                   {inspectedMain.shiftCode}
+                  {inspectedMain.startTime && inspectedMain.endTime ? ` (${inspectedMain.startTime}-${inspectedMain.endTime})` : ''}
                 </span>
                 <span className="px-2 py-0.5 rounded-md bg-[#FFF8C4] text-[#5E4C00] font-bold text-[10.5px]">
                   {inspectedMain.jobdeskCode}
                 </span>
+                {inspectedMain.agent && (
+                  <span className="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold text-[10.5px]">
+                    {inspectedMain.agent}
+                  </span>
+                )}
               </div>
-              <span className="text-[11px] text-slate-500 shrink-0">{inspectedMain.status}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[11px] text-slate-500 dark:text-gray-400">{inspectedMain.status}</span>
+                <button
+                  type="button"
+                  onClick={() => setInspectedMain(null)}
+                  aria-label="Close inspector"
+                  className="p-0.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           )}
         </article>
@@ -1671,20 +1701,10 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
 
       {/* Stage 2: Ruang Kayu (Denpasar) — 2D Pixel Art */}
       <div className="flex flex-col gap-2.5">
-        <article className="relative aspect-[320/232] lg:aspect-auto lg:h-[500px] xl:h-[540px] rounded-xl sm:rounded-2xl overflow-hidden bg-[#3b2415] border border-slate-200 dark:border-neutral-800 shadow-clean-xl flex items-center justify-center">
-          <div
-            style={{
-              transform: `scale(${studioZoom})`,
-              transition: 'transform 120ms ease-out',
-            }}
-            className="relative w-full h-full"
-          >
+        <article className="relative aspect-[320/232] lg:aspect-auto lg:h-[500px] xl:h-[540px] rounded-xl sm:rounded-2xl overflow-hidden bg-[#3b2415] shadow-clean-xl flex items-center justify-center">
+          <div className="relative w-full h-full">
             <canvas
               ref={studioCanvasRef}
-              onWheel={(e) => {
-                e.preventDefault();
-                setStudioZoom((z) => Math.max(1, Math.min(2, z + (e.deltaY < 0 ? 0.15 : -0.15))));
-              }}
               style={{ imageRendering: 'pixelated' }}
               className="w-full h-full object-fill cursor-pointer block"
             />
@@ -1697,7 +1717,7 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
                     key={staff.id}
                     ref={(el) => { studioLabelRefs.current[idx] = el; }}
                     style={{ opacity: 0, transform: 'translate(-50%, -50%)' }}
-                    className="absolute inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10.5px] leading-none font-extrabold whitespace-nowrap shadow-md border bg-[#18181b]/90 text-white border-white/25"
+                    className="absolute inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10.5px] leading-none font-extrabold whitespace-nowrap shadow-md bg-[#18181b]/90 text-white"
                   >
                     <span
                       className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full shrink-0 ring-1 ring-white/50"
@@ -1718,55 +1738,71 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
           </div>
 
           <div className="pointer-events-none absolute top-2 sm:top-3 left-2.5 sm:left-3.5 right-2.5 sm:right-3.5 z-10 flex items-center justify-between gap-2">
-            <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-[#202020] text-[#FFD416] border border-[#FFD416]/40 shadow-clean-md">
+            <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-[#202020] text-[#FFD416] shadow-clean-md">
               Denpasar
             </span>
-            <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white border border-white/15">
+            <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white">
               {studioRoster.length} Employees
             </span>
           </div>
 
           {inspectedStudio && (
-            <div className="absolute bottom-3 left-3.5 right-3.5 z-10 flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-white/95 text-[#202020] border border-slate-200 shadow-clean-lg text-xs">
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="absolute bottom-3 left-3.5 right-3.5 z-10 flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-white/95 dark:bg-[#18181B]/95 text-[#202020] dark:text-white border border-slate-200 dark:border-white/15 shadow-clean-lg text-xs">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 <span
                   className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{ backgroundColor: inspectedStudio.shiftColor || '#FFD416' }}
                 />
                 <strong className="truncate">{inspectedStudio.name}</strong>
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold text-[10.5px]">
+                <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-gray-200 font-bold text-[10.5px]">
                   {inspectedStudio.shiftCode}
+                  {inspectedStudio.startTime && inspectedStudio.endTime ? ` (${inspectedStudio.startTime}-${inspectedStudio.endTime})` : ''}
                 </span>
                 <span className="px-2 py-0.5 rounded-md bg-[#FFF8C4] text-[#5E4C00] font-bold text-[10.5px]">
                   {inspectedStudio.jobdeskCode}
                 </span>
+                {inspectedStudio.agent && (
+                  <span className="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold text-[10.5px]">
+                    {inspectedStudio.agent}
+                  </span>
+                )}
               </div>
-              <span className="text-[11px] text-slate-500 shrink-0">{inspectedStudio.status}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[11px] text-slate-500 dark:text-gray-400">{inspectedStudio.status}</span>
+                <button
+                  type="button"
+                  onClick={() => setInspectedStudio(null)}
+                  aria-label="Close inspector"
+                  className="p-0.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           )}
         </article>
       </div>
 
       {/* Static Pixel Frame 1: Waiting Next Shift */}
-      <section className="rounded-xl sm:rounded-2xl bg-[#eae3d2] border border-slate-200 dark:border-neutral-800 shadow-clean-lg p-3.5 sm:p-4 flex flex-col gap-3">
+      <section className="rounded-xl sm:rounded-2xl bg-[#eae3d2] dark:bg-[#1C1C20] shadow-clean-lg p-3.5 sm:p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 min-w-0">
             <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-[#FFD416] text-[#202020] shadow-gx whitespace-nowrap">
               Waiting Next Shift
             </span>
             {waitingIsTomorrow && waitingRoster.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#202020]/10 text-[#5E4C00]">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#202020]/10 dark:bg-white/10 text-[#5E4C00] dark:text-[#FFD416]">
                 Tomorrow
               </span>
             )}
           </div>
-          <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white border border-white/15 shrink-0">
+          <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white shrink-0">
             {waitingRoster.length} Employees
           </span>
         </div>
 
         {waitingRoster.length === 0 ? (
-          <div className="flex-1 flex items-center justify-center py-6 text-xs font-semibold text-[#647084]">
+          <div className="flex-1 flex items-center justify-center py-6 text-xs font-semibold text-[#647084] dark:text-neutral-400">
             All shifts for today are already underway
           </div>
         ) : (
@@ -1777,13 +1813,13 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
                 <div
                   key={`wait-${staff.id}`}
                   title={`${staff.fullName || staff.name} — ${staff.shiftCode}${staff.startTime ? ` (${staff.startTime} WITA)` : ''} • ${staff.location}`}
-                  className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white/70 border border-[#d6ccb4]"
+                  className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white/70 dark:bg-white/[0.05]"
                 >
                   <StaticPixelAvatar gender={staff.gender} seed={staff.fullName || staff.name} />
-                  <span className="w-full text-center text-[10.5px] font-extrabold text-[#202020] truncate leading-tight">
+                  <span className="w-full text-center text-[10.5px] font-extrabold text-[#202020] dark:text-white truncate leading-tight">
                     {displayName}
                   </span>
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#18181b]/90 text-white border border-white/15 whitespace-nowrap max-w-full">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#18181b]/90 text-white whitespace-nowrap max-w-full">
                     <span
                       className="w-1.5 h-1.5 rounded-full shrink-0"
                       style={{ backgroundColor: staff.shiftColor || '#FFD416' }}
@@ -1801,23 +1837,23 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
       </section>
 
       {/* Static Pixel Frame 2: Off Day (Libur, Cuti, Sakit, Ijin) */}
-      <section className="rounded-xl sm:rounded-2xl bg-[#eae3d2] border border-slate-200 dark:border-neutral-800 shadow-clean-lg p-3.5 sm:p-4 flex flex-col gap-3">
+      <section className="rounded-xl sm:rounded-2xl bg-[#eae3d2] dark:bg-[#1C1C20] shadow-clean-lg p-3.5 sm:p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
-            <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-[#202020] text-[#FFD416] border border-[#FFD416]/40 shadow-clean-md whitespace-nowrap">
+            <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-[#202020] text-[#FFD416] shadow-clean-md whitespace-nowrap">
               Off Day
             </span>
-            <span className="text-[10.5px] font-semibold text-[#647084] whitespace-nowrap">
+            <span className="text-[10.5px] font-semibold text-[#647084] dark:text-neutral-400 whitespace-nowrap">
               Off • Leave • Sick • Permit
             </span>
           </div>
-          <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white border border-white/15 shrink-0">
+          <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#202020]/85 text-white shrink-0">
             {offDayRoster.length} Employees
           </span>
         </div>
 
         {offDayRoster.length === 0 ? (
-          <div className="flex-1 flex items-center justify-center py-6 text-xs font-semibold text-[#647084]">
+          <div className="flex-1 flex items-center justify-center py-6 text-xs font-semibold text-[#647084] dark:text-neutral-400">
             No employees off / on leave today
           </div>
         ) : (
@@ -1828,13 +1864,13 @@ export const PixelOfficeStage: React.FC<PixelOfficeStageProps> = ({
                 <div
                   key={`off-${staff.id}`}
                   title={`${staff.fullName || staff.name} — ${staff.shiftCode} • ${staff.location}`}
-                  className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white/70 border border-[#d6ccb4]"
+                  className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white/70 dark:bg-white/[0.05]"
                 >
                   <StaticPixelAvatar gender={staff.gender} seed={staff.fullName || staff.name} />
-                  <span className="w-full text-center text-[10.5px] font-extrabold text-[#202020] truncate leading-tight">
+                  <span className="w-full text-center text-[10.5px] font-extrabold text-[#202020] dark:text-white truncate leading-tight">
                     {displayName}
                   </span>
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#18181b]/90 text-white border border-white/15 whitespace-nowrap max-w-full">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#18181b]/90 text-white whitespace-nowrap max-w-full">
                     <span
                       className="w-1.5 h-1.5 rounded-full shrink-0"
                       style={{ backgroundColor: staff.shiftColor || '#64748b' }}

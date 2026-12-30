@@ -3973,8 +3973,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             location: undefined,
             publicationStatus: 'Published' as const,
             note: leaveNote,
-            createdAt: nowStr,
-            createdBy: currentUser?.name || 'Approver',
             updatedAt: nowStr
           };
           affectedRecords.push(newRec);

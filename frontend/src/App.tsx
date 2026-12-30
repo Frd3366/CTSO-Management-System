@@ -5,6 +5,7 @@ import { ModalProvider } from './context/ModalContext';
 import { ToastProvider } from './context/ToastContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AppLayout } from './components/layout/AppLayout';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 // Helper for code-splitting named page exports cleanly
 function lazyNamed<T extends Record<string, any>>(
@@ -40,7 +41,7 @@ const PageLoader: React.FC = () => (
   <div className="min-h-[50vh] flex items-center justify-center">
     <div className="flex flex-col items-center gap-2 text-slate-500 dark:text-gray-400">
       <div className="w-7 h-7 rounded-full border-2 border-[#F9C900] border-t-transparent animate-spin" />
-      <span className="text-xs font-medium">Memuat halaman...</span>
+      <span className="text-xs font-medium">Loading page...</span>
     </div>
   </div>
 );
@@ -83,7 +84,8 @@ export const App: React.FC = () => {
         <ModalProvider>
           <AuthProvider>
             <ToastProvider>
-              <Suspense fallback={<PageLoader />}>
+              <ErrorBoundary>
+                <Suspense fallback={<PageLoader />}>
                 <Routes>
                   {/* Default home redirects to Dashboard; Live Workspace available at /live-workspace */}
                   <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -205,6 +207,7 @@ export const App: React.FC = () => {
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
               </Routes>
               </Suspense>
+              </ErrorBoundary>
             </ToastProvider>
           </AuthProvider>
         </ModalProvider>

@@ -1,4 +1,4 @@
-import { EmployeeItem, ScheduleAssignment } from '../types';
+import type { EmployeeItem, ScheduleAssignment } from '../types';
 
 type ShiftLike = { code: string; name?: string };
 
@@ -158,4 +158,178 @@ export function getFridayCt1MuslimMaleConflicts(
       date,
       entries: Array.from(map.values())
     }));
+}
+
+type ShiftTimeLike = {
+  code: string;
+  startTime?: string;
+  endTime?: string;
+  endDayOffset?: number;
+  isOff?: boolean;
+};
+
+export interface ClopeningConflict {
+  employeeId: string;
+  employeeName: string;
+  prevDate: string;
+  prevShift: string;
+  nextDate: string;
+  nextShift: string;
+  restHours: number;
+}
+
+export interface ConsecutiveStreakWarning {
+  employeeId: string;
+  employeeName: string;
+  streakDays: number;
+  startDate: string;
+  endDate: string;
+}
+
+const parseHHMM = (t?: string): number | null => {
+  if (!t || !t.includes(':')) return null;
+  const [h, m] = t.trim().split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  return h * 60 + m;
+};
+
+const isOffLikeCode = (code: string, shift?: ShiftTimeLike): boolean => {
+  if (shift?.isOff) return true;
+  const c = (code || '').trim().toLowerCase();
+  return (
+    !c ||
+    c === 'off' ||
+    c === 'day off' ||
+    c === 'libur' ||
+    c.includes('cuti') ||
+    c.includes('ijin') ||
+    c.includes('izin') ||
+    c.includes('sakit')
+  );
+};
+
+const isoDayDiff = (a: string, b: string): number => {
+  const [ay, am, ad] = a.split('-').map(Number);
+  const [by, bm, bd] = b.split('-').map(Number);
+  const da = Date.UTC(ay, am - 1, ad);
+  const db = Date.UTC(by, bm - 1, bd);
+  return Math.round((db - da) / 86400000);
+};
+
+export function detectClopeningConflicts(
+  schedules: ScheduleAssignment[],
+  shifts: ShiftTimeLike[],
+  activeDateSet?: Set<string>,
+  minRestHours = 9
+): ClopeningConflict[] {
+  const shiftMap = new Map<string, ShiftTimeLike>();
+  shifts.forEach((s) => shiftMap.set((s.code || '').trim().toLowerCase(), s));
+
+  const byEmp = new Map<string, ScheduleAssignment[]>();
+  schedules.forEach((s) => {
+    const key = s.employeeId || s.employeeCode || s.employeeName;
+    if (!key) return;
+    if (!byEmp.has(key)) byEmp.set(key, []);
+    byEmp.get(key)!.push(s);
+  });
+
+  const out: ClopeningConflict[] = [];
+  byEmp.forEach((list) => {
+    const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+    for (let i = 0; i < sorted.length - 1; i++) {
+      const prev = sorted[i];
+      const next = sorted[i + 1];
+      if (isoDayDiff(prev.date, next.date) !== 1) continue;
+      if (activeDateSet && !activeDateSet.has(next.date) && !activeDateSet.has(prev.date)) continue;
+
+      const prevSh = shiftMap.get((prev.shiftCode || '').trim().toLowerCase());
+      const nextSh = shiftMap.get((next.shiftCode || '').trim().toLowerCase());
+      if (isOffLikeCode(prev.shiftCode, prevSh) || isOffLikeCode(next.shiftCode, nextSh)) continue;
+
+      const prevStart = parseHHMM(prevSh?.startTime);
+      const prevEnd = parseHHMM(prevSh?.endTime);
+      const nextStart = parseHHMM(nextSh?.startTime);
+      if (prevStart === null || prevEnd === null || nextStart === null) continue;
+
+      const crossesMidnight = Boolean(prevSh?.endDayOffset && prevSh.endDayOffset > 0) || prevEnd <= prevStart;
+      const prevEndAbs = crossesMidnight ? prevEnd + 1440 : prevEnd;
+      const nextStartAbs = nextStart + 1440;
+      const restMins = nextStartAbs - prevEndAbs;
+      const restHours = Math.round((restMins / 60) * 10) / 10;
+
+      if (restHours < minRestHours) {
+        out.push({
+          employeeId: next.employeeId,
+          employeeName: next.employeeName,
+          prevDate: prev.date,
+          prevShift: prev.shiftCode,
+          nextDate: next.date,
+          nextShift: next.shiftCode,
+          restHours: Math.max(0, restHours),
+        });
+      }
+    }
+  });
+
+  return out.sort((a, b) => a.nextDate.localeCompare(b.nextDate) || a.employeeName.localeCompare(b.employeeName));
+}
+
+export function detectConsecutiveWorkStreaks(
+  schedules: ScheduleAssignment[],
+  shifts: ShiftTimeLike[],
+  minStreak = 6
+): ConsecutiveStreakWarning[] {
+  const shiftMap = new Map<string, ShiftTimeLike>();
+  shifts.forEach((s) => shiftMap.set((s.code || '').trim().toLowerCase(), s));
+
+  const byEmp = new Map<string, ScheduleAssignment[]>();
+  schedules.forEach((s) => {
+    const sh = shiftMap.get((s.shiftCode || '').trim().toLowerCase());
+    if (isOffLikeCode(s.shiftCode, sh)) return;
+    const key = s.employeeId || s.employeeCode || s.employeeName;
+    if (!key) return;
+    if (!byEmp.has(key)) byEmp.set(key, []);
+    byEmp.get(key)!.push(s);
+  });
+
+  const out: ConsecutiveStreakWarning[] = [];
+  byEmp.forEach((list) => {
+    // Deduplicate by date
+    const byDate = new Map<string, ScheduleAssignment>();
+    list.forEach((s) => byDate.set(s.date, s));
+    const sorted = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+    if (sorted.length < minStreak) return;
+
+    let bestLen = 1;
+    let bestStart = sorted[0].date;
+    let bestEnd = sorted[0].date;
+    let curLen = 1;
+    let curStart = sorted[0].date;
+
+    for (let i = 1; i < sorted.length; i++) {
+      if (isoDayDiff(sorted[i - 1].date, sorted[i].date) === 1) {
+        curLen += 1;
+      } else {
+        curLen = 1;
+        curStart = sorted[i].date;
+      }
+      if (curLen >= bestLen) {
+        bestLen = curLen;
+        bestStart = curStart;
+        bestEnd = sorted[i].date;
+      }
+    }
+
+    if (bestLen >= minStreak) {
+      out.push({
+        employeeId: sorted[0].employeeId,
+        employeeName: sorted[0].employeeName,
+        streakDays: bestLen,
+        startDate: bestStart,
+        endDate: bestEnd,
+      });
+    }
+  });
+
+  return out.sort((a, b) => b.streakDays - a.streakDays || a.employeeName.localeCompare(b.employeeName));
 }

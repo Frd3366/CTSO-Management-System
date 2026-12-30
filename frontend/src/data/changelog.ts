@@ -10,9 +10,32 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.14.7';
+export const APP_VERSION = 'v1.15.0';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.15.0',
+    date: '30 Dec 2026',
+    title: 'Analytics Advanced Insights, Smart Roster Helpers, Live Workspace Optimization & Zero-Error TypeScript',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Added Analytics Summary insights: Shift Fairness & Workload Balance, Fatigue & Consecutive Workdays tracker, Weekday × Shift Coverage Heatmap, Jobdesk Rotation & Concentration, Request & Leave Patterns, Month-over-Month KPI delta, and Print / Save PDF.',
+      },
+      {
+        type: 'feat',
+        text: 'Added Copy Previous Week button (Weekly view) and automatic Fatigue / Clopening (< 9h rest) warning banner in Shift Schedule.',
+      },
+      {
+        type: 'improve',
+        text: 'Optimized Live Workspace performance (isolated 1s WITA clock to prevent 60x/min canvas re-renders, capped pixel-art FPS to 25/20 FPS), added WITA day/evening/night window lighting for Badung & Denpasar, Shift Handover countdown, Jobdesk highlight filter, dark-mode bottom cards, borderless clean frames, and removed scroll-wheel zoom.',
+      },
+      {
+        type: 'fix',
+        text: 'Added global ErrorBoundary, PWA Update notification banner, CMS-styled ConfirmDialog, safe localStorage helper, and resolved all remaining TypeScript errors (0 errors across the entire frontend).',
+      },
+    ],
+  },
   {
     version: 'v1.14.7',
     date: '30 Dec 2026',

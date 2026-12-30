@@ -26,6 +26,7 @@ import { getScheduleNoteBadge } from '../utils/scheduleNote';
 import { EmployeeAssignmentCard } from '../components/common/EmployeeAssignmentCard';
 import {
   getFridayMiddayWarning,
+  detectClopeningConflicts,
   isFridayDate,
   isMiddayOrSiangShift,
   isMuslimMaleEmployee
@@ -908,6 +909,51 @@ export const ShiftSchedule: React.FC = () => {
                 <span>{scheduleUndoList.length > 0 ? `Undo (${scheduleUndoList.length})` : 'Undo'}</span>
               </button>
 
+              {viewMode === 'weekly' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (weeklyDays.length < 7) return;
+                    let copied = 0;
+                    weeklyDays.forEach((day) => {
+                      const prevDateObj = parseLocalDate(day.iso);
+                      prevDateObj.setDate(prevDateObj.getDate() - 7);
+                      const prevIso = formatLocalDateIso(prevDateObj);
+                      const prevItems = schedules.filter((s) => s.date === prevIso);
+                      prevItems.forEach((src) => {
+                        const already = schedules.some(
+                          (s) => s.date === day.iso && (s.employeeId === src.employeeId || s.employeeCode === src.employeeCode)
+                        );
+                        if (!already) {
+                          addSchedule({
+                            employeeId: src.employeeId,
+                            employeeName: src.employeeName,
+                            employeeCode: src.employeeCode,
+                            date: day.iso,
+                            shiftCode: src.shiftCode,
+                            jobdeskCode: src.jobdeskCode,
+                            agent: src.agent,
+                            location: src.location,
+                            publicationStatus: 'Published',
+                          });
+                          copied += 1;
+                        }
+                      });
+                    });
+                    if (copied > 0) {
+                      showToast(`Copied ${copied} assignments from previous week.`, 'success');
+                    } else {
+                      showToast('No new assignments to copy from previous week (slots already filled or empty).', 'info');
+                    }
+                  }}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-white dark:bg-[#202020] hover:bg-[#FFE160]/20 text-[#202020] dark:text-gray-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                  title="Copy shifts from the previous week into empty slots of this week"
+                >
+                  <CalendarIcon className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" aria-hidden="true" />
+                  <span>Copy Prev Week</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
@@ -1119,6 +1165,43 @@ export const ShiftSchedule: React.FC = () => {
                     </span>
                   </span>
                 ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Fatigue / Clopening (< 9h rest) Warning Banner */}
+      {(() => {
+        const activeDateSet = new Set<string>(
+          viewMode === 'daily'
+            ? [currentDateStr]
+            : viewMode === 'weekly'
+              ? weeklyDays.map((d) => d.iso)
+              : monthlyDays.map((d) => d.iso)
+        );
+        const clopenings = detectClopeningConflicts(visibleSchedules, shifts, activeDateSet, 9);
+        if (clopenings.length === 0) return null;
+
+        return (
+          <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 rounded-2xl p-3.5 flex items-start gap-2.5 text-rose-900 dark:text-rose-200">
+            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="text-xs leading-relaxed">
+              <div className="font-bold">
+                Fatigue Warning: Short rest turnaround (&lt; 9h) detected ({clopenings.length})
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-rose-800 dark:text-rose-300 mt-1">
+                {clopenings.slice(0, 8).map((c) => (
+                  <span key={`${c.employeeId}-${c.prevDate}-${c.nextDate}`} className="inline-flex items-center gap-1">
+                    <span aria-hidden="true">&bull;</span>
+                    <span>
+                      {c.employeeName}: {c.prevShift} ({formatDateDMY(c.prevDate)}) → {c.nextShift} ({formatDateDMY(c.nextDate)}) [{c.restHours}h rest]
+                    </span>
+                  </span>
+                ))}
+                {clopenings.length > 8 && (
+                  <span className="font-semibold">+{clopenings.length - 8} more</span>
+                )}
               </div>
             </div>
           </div>

@@ -26,8 +26,12 @@ import {
   SlidersHorizontal,
   LayoutGrid,
   List,
-  Bookmark
+  Bookmark,
+  Printer
 } from 'lucide-react';
+import { AnalyticsFairnessFatiguePanel } from '../components/analytics/AnalyticsFairnessFatiguePanel';
+import { AnalyticsCoverageHeatmap } from '../components/analytics/AnalyticsCoverageHeatmap';
+import { AnalyticsRequestInsights } from '../components/analytics/AnalyticsRequestInsights';
 import { PersonalStatusView } from '../components/analytics/PersonalStatusView';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import {
@@ -1485,7 +1489,7 @@ export const Analytics: React.FC = () => {
     if (!norm) return false;
     if (target === 'Denpasar') return norm === 'denpasar' || norm === 'dps';
     if (target === 'Badung') return norm === 'badung' || norm === 'bdg';
-    return norm === target.toLowerCase();
+    return norm === String(target).toLowerCase();
   };
 
   // Filter schedules strictly for the selected month and location
@@ -1762,20 +1766,29 @@ export const Analytics: React.FC = () => {
     });
   }, [daysInMonth, monthSchedules, shifts, employees, locationFilter]);
 
-  // Overall KPIs for Top Cards
+  // Overall KPIs for Top Cards (+ Month-over-Month comparison)
   const kpis = useMemo(() => {
     const totalWorkingShiftsMonth = employeeAnalysisData.reduce((acc, e) => acc + e.totalWorkingShifts, 0);
     const totalHolidayWorkMonth = employeeAnalysisData.reduce((acc, e) => acc + e.totalWorkOnHolidays, 0);
     const activeStaffCount = employeeAnalysisData.length;
     const avgShiftsPerStaff = activeStaffCount > 0 ? (totalWorkingShiftsMonth / activeStaffCount).toFixed(1) : '0';
 
+    const prevDate = new Date(currentYear, currentMonth - 1, 1);
+    const prevPrefix = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+    const prevMonthWorking = schedules.filter(
+      (s) => s.date.startsWith(prevPrefix) && !isOffShift(s.shiftCode)
+    ).length;
+    const workingMoMDelta = totalWorkingShiftsMonth - prevMonthWorking;
+
     return {
       activeStaffCount,
       totalWorkingShiftsMonth,
       totalHolidayWorkMonth,
-      avgShiftsPerStaff
+      avgShiftsPerStaff,
+      prevMonthWorking,
+      workingMoMDelta
     };
-  }, [employeeAnalysisData]);
+  }, [employeeAnalysisData, currentYear, currentMonth, schedules, shifts]);
 
   // Export CSV Handler
   const handleExportCSV = () => {
@@ -1943,11 +1956,22 @@ export const Analytics: React.FC = () => {
             })}
           </div>
 
+          {/* Print / Save PDF */}
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-transparent hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-gray-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer print:hidden"
+            title="Print or Save Analytics Report as PDF"
+          >
+            <Printer className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" />
+            <span>Print / PDF</span>
+          </button>
+
           {/* Export CSV */}
           <button
             type="button"
             onClick={handleExportCSV}
-            className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-transparent hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-gray-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+            className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-white/20 bg-transparent hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-gray-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer print:hidden"
           >
             <Download className="w-3.5 h-3.5 text-slate-500 dark:text-gray-400" />
             <span>Export CSV</span>
@@ -1984,8 +2008,23 @@ export const Analytics: React.FC = () => {
             </div>
           </div>
           <div className="mt-2">
-            <div className="text-2xl sm:text-3xl font-black text-[#0F172A] dark:text-white font-mono tracking-tight">
-              {kpis.totalWorkingShiftsMonth}
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl sm:text-3xl font-black text-[#0F172A] dark:text-white font-mono tracking-tight">
+                {kpis.totalWorkingShiftsMonth}
+              </span>
+              {kpis.prevMonthWorking > 0 && (
+                <span
+                  className={`text-[10.5px] font-mono font-bold ${
+                    kpis.workingMoMDelta > 0
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : kpis.workingMoMDelta < 0
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-slate-400'
+                  }`}
+                >
+                  {kpis.workingMoMDelta > 0 ? `+${kpis.workingMoMDelta}` : kpis.workingMoMDelta} vs prev mo
+                </span>
+              )}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-gray-400 mt-1">
               Active duty shifts (excluding OFF/Leave)
@@ -3066,6 +3105,36 @@ export const Analytics: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {/* Advanced Analytics Insights: Fairness, Fatigue, Coverage Heatmap, Jobdesk Rotation & Request Patterns */}
+            <AnalyticsFairnessFatiguePanel
+              employeesData={employeeAnalysisData.map((e) => ({
+                id: e.employee.id,
+                name: e.employee.name,
+                workingDays: e.totalWorkingShifts,
+                holidayWork: e.totalWorkOnHolidays,
+                nightShifts: e.shiftCounts['Malam'] || 0,
+              }))}
+              periodSchedules={schedules.filter((s) => s.date >= periodStart && s.date <= periodEnd)}
+              shifts={shifts}
+              periodLabel={summaryPeriodLabel}
+            />
+
+            <AnalyticsCoverageHeatmap
+              dailyData={summaryDailyData}
+              workingShifts={allShiftsOrdered.filter((s) => !s.isOff && !isOffShift(s.code))}
+              periodSchedules={schedules.filter((s) => s.date >= periodStart && s.date <= periodEnd)}
+              jobdesks={jobdesks}
+              periodLabel={summaryPeriodLabel}
+            />
+
+            <AnalyticsRequestInsights
+              requests={requests}
+              leaves={leaves}
+              periodStart={periodStart}
+              periodEnd={periodEnd}
+              periodLabel={summaryPeriodLabel}
+            />
           </div>
         );
       })()}

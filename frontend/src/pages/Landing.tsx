@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Calendar, Clock, Sun, Moon } from 'lucide-react';
+import { Calendar, Clock, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { apiClient } from '../api/client';
@@ -28,7 +28,7 @@ function getWitaClockParts(nowMs: number) {
   const tMm = String(tomorrowDate.getUTCMonth() + 1).padStart(2, '0');
   const tDd = String(tomorrowDate.getUTCDate()).padStart(2, '0');
 
-  const displayDate = new Date(yyyy, Number(mm) - 1, Number(dd)).toLocaleDateString('id-ID', {
+  const displayDate = new Date(yyyy, Number(mm) - 1, Number(dd)).toLocaleDateString('en-US', {
     weekday: 'short',
     day: '2-digit',
     month: 'short',
@@ -119,6 +119,29 @@ interface LandingProps {
   openAuthModal?: boolean;
 }
 
+// Isolated 1-second WITA clock so ticking seconds never re-renders the PixelOfficeStage canvas
+const LiveWitaClockBadge: React.FC = () => {
+  const [tickMs, setTickMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setTickMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const w = getWitaClockParts(tickMs);
+  return (
+    <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/90 dark:bg-white/[0.06] text-[11px] font-mono">
+      <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-neutral-300">
+        <Calendar className="w-3.5 h-3.5 text-[#D9A700]" aria-hidden="true" />
+        <span className="font-semibold">{w.dateLabel}</span>
+      </span>
+      <span className="w-px h-3.5 bg-slate-300 dark:bg-white/15" aria-hidden="true" />
+      <span className="inline-flex items-center gap-1.5 font-extrabold text-[#111111] dark:text-[#FFD416]">
+        <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>{w.timeLabel}</span>
+      </span>
+    </div>
+  );
+};
+
 export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -142,7 +165,9 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
     }
   };
   const { theme, toggleTheme } = useTheme();
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  // Update roster clock once per minute (instead of every second) to keep React & canvas ultra-light
+  const [minuteTick, setMinuteTick] = useState(() => Math.floor(Date.now() / 60000));
+  const [selectedJobdesk, setSelectedJobdesk] = useState<string | null>(null);
   const [publicSnapshot, setPublicSnapshot] = useState<{
     schedules: ScheduleAssignment[];
     employees: EmployeeItem[];
@@ -150,9 +175,8 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
     jobdesks: JobdeskItem[];
   } | null>(null);
 
-  // Tick real-time WITA clock every second
   useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    const timer = window.setInterval(() => setMinuteTick(Math.floor(Date.now() / 60000)), 30000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -195,7 +219,30 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
   const effectiveJobdesks =
     isAuthenticated || !publicSnapshot?.jobdesks?.length ? jobdesks : publicSnapshot.jobdesks;
 
-  const wita = useMemo(() => getWitaClockParts(nowMs), [nowMs]);
+  const wita = useMemo(() => getWitaClockParts(minuteTick * 60000), [minuteTick]);
+
+  // Compute next shift handover countdown (0% server cost)
+  const nextHandoverLabel = useMemo(() => {
+    const working = effectiveShifts
+      .filter((s) => !s.isOff && s.startTime && s.startTime.includes(':'))
+      .map((s) => ({ code: s.code, startTime: s.startTime, mins: parseMinutes(s.startTime) }))
+      .filter((x): x is { code: string; startTime: string; mins: number } => x.mins !== null);
+    if (working.length === 0) return null;
+
+    let best: { code: string; startTime: string; diff: number } | null = null;
+    for (const sh of working) {
+      let diff = sh.mins - wita.nowMinutes;
+      if (diff <= 0) diff += 1440;
+      if (!best || diff < best.diff) {
+        best = { code: sh.code, startTime: sh.startTime, diff };
+      }
+    }
+    if (!best) return null;
+    const h = Math.floor(best.diff / 60);
+    const m = best.diff % 60;
+    const dur = h > 0 ? `${h}h ${m}m` : `${m}m`;
+    return `Next Handover: ${best.code} (${best.startTime} WITA) in ${dur}`;
+  }, [effectiveShifts, wita.nowMinutes]);
 
   // Integrate avatars directly with CMS schedules matching the REAL current WITA hour!
   const { mainRoster, studioRoster, waitingRoster, waitingIsTomorrow, offDayRoster, tvStats } = useMemo(() => {
@@ -249,8 +296,10 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
         shiftCode: a.shiftCode,
         shiftColor,
         startTime: shift?.startTime,
+        endTime: shift?.endTime,
         jobdeskCode: jdCode,
         jobdeskColor: jobdeskColorMap.get(jdCode),
+        agent: a.agent,
         location: loc,
         isLive,
       };
@@ -355,14 +404,14 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
 
   return (
     <div className="min-h-screen bg-[#F4F4F4] dark:bg-[#141414] text-[#202020] dark:text-[#F4F4F4] font-sans antialiased selection:bg-[#FFD416]/40">
-      {/* Top CMS Navbar (Logo + Live Date & Clock + Theme Toggle) */}
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#202020]/95 backdrop-blur-md border-b border-slate-200 dark:border-neutral-800 shadow-topbar">
+      {/* Top CMS Navbar */}
+      <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#202020]/95 backdrop-blur-md shadow-topbar">
         <div className="max-w-[1520px] mx-auto px-3.5 sm:px-9 h-14 sm:h-[70px] flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
             <img
               src={cmsLogo}
               alt="CTSO Logo"
-              className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl object-cover border border-slate-200 dark:border-neutral-700 shadow-clean shrink-0"
+              className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl object-cover shadow-clean shrink-0"
             />
             <div className="min-w-0">
               <span className="block text-xs sm:text-[17px] font-extrabold tracking-tight text-[#202020] dark:text-white leading-tight truncate">
@@ -374,11 +423,23 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
             </div>
           </div>
 
-          <div className="shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <LiveWitaClockBadge />
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className="p-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-neutral-200 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4 text-[#FFD416]" /> : <Moon className="w-4 h-4" />}
+            </button>
+
             {isAuthenticated ? (
               <Link
                 to="/dashboard"
-                className="min-w-[116px] inline-flex items-center justify-center px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-[#202020] bg-[#FFD416] hover:bg-[#E5BD00] border-0 outline-none shadow-gx transition-colors"
+                className="min-w-[108px] inline-flex items-center justify-center px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-[#202020] bg-[#FFD416] hover:bg-[#E5BD00] border-0 outline-none shadow-gx transition-colors"
               >
                 <span>Dashboard</span>
               </Link>
@@ -386,7 +447,7 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
               <button
                 type="button"
                 onClick={() => setIsAuthModalOpen(true)}
-                className="min-w-[116px] inline-flex items-center justify-center px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-[#202020] bg-[#FFD416] hover:bg-[#E5BD00] border-0 outline-none shadow-gx transition-colors cursor-pointer"
+                className="min-w-[108px] inline-flex items-center justify-center px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-[#202020] bg-[#FFD416] hover:bg-[#E5BD00] border-0 outline-none shadow-gx transition-colors cursor-pointer"
               >
                 <span>Login</span>
               </button>
@@ -396,8 +457,8 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
       </header>
 
       <div className="max-w-[1520px] mx-auto px-3.5 sm:px-9 py-4 sm:py-6 pb-8 flex flex-col gap-4 sm:gap-5">
-        {/* Hero Header (Left) + Masuk button positioned above top-right of animation frame */}
-        <section className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4">
+        {/* Hero Header + Handover Countdown + Jobdesk Filter Pills */}
+        <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 sm:gap-4">
           <div className="space-y-1.5 sm:space-y-2 max-w-3xl">
             <h1 className="text-[22px] sm:text-[34px] lg:text-[40px] font-black tracking-tight text-[#202020] dark:text-white leading-snug sm:leading-tight">
               Real-Time CTSO Team Operations &amp;{' '}
@@ -408,6 +469,49 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
             <p className="text-xs sm:text-[15px] text-[#647084] dark:text-neutral-400 leading-relaxed">
               Live operational visualization for Badung and Denpasar, automatically synced with the CTSO shift schedule in current WITA time.
             </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {nextHandoverLabel && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 text-[11px] font-mono font-bold">
+                <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                <span>{nextHandoverLabel}</span>
+              </span>
+            )}
+
+            {effectiveJobdesks.length > 0 && (
+              <div
+                className="inline-flex items-center p-1 rounded-xl bg-white dark:bg-[#202020] text-[11px] font-bold shadow-2xs"
+                role="group"
+                aria-label="Filter jobdesk highlight"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedJobdesk(null)}
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                    selectedJobdesk === null
+                      ? 'bg-[#111111] text-[#FFD416] dark:bg-[#FFD416] dark:text-[#111111]'
+                      : 'text-slate-600 dark:text-neutral-300 hover:text-[#111111] dark:hover:text-white'
+                  }`}
+                >
+                  All
+                </button>
+                {effectiveJobdesks.map((jd) => (
+                  <button
+                    key={jd.code}
+                    type="button"
+                    onClick={() => setSelectedJobdesk(selectedJobdesk === jd.code ? null : jd.code)}
+                    className={`px-2.5 py-1 rounded-lg font-mono transition-colors cursor-pointer ${
+                      selectedJobdesk === jd.code
+                        ? 'bg-[#111111] text-[#FFD416] dark:bg-[#FFD416] dark:text-[#111111]'
+                        : 'text-slate-600 dark:text-neutral-300 hover:text-[#111111] dark:hover:text-white'
+                    }`}
+                  >
+                    {jd.code}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
@@ -420,7 +524,7 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
             waitingRoster={waitingRoster}
             waitingIsTomorrow={waitingIsTomorrow}
             offDayRoster={offDayRoster}
-            selectedJobdesk={null}
+            selectedJobdesk={selectedJobdesk}
             tvStats={tvStats}
           />
         </main>

@@ -15,6 +15,7 @@ export interface User {
   teamId?: string;
   teamName?: string;
   department?: string;
+  hubLocation?: string;
   avatarText?: string;
   avatarUrl?: string;
   createdAt: string;

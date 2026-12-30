@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { UserProfileMenu } from './UserProfileMenu';
 import { ToastContainer } from '../common/ToastContainer';
+import { PwaUpdateBanner } from '../common/PwaUpdateBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useDeviceNotifications } from '../../hooks/useDeviceNotifications';
 import { Radio, X, Menu } from 'lucide-react';
@@ -60,6 +61,7 @@ export const AppLayout: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#F5F5F2] dark:bg-[#111111] flex font-sans antialiased text-[#111111] dark:text-[#F5F5F2] transition-colors duration-[120ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] relative">
       <ToastContainer />
+      <PwaUpdateBanner />
 
       <Sidebar
         isMobileOpen={isMobileOpen}

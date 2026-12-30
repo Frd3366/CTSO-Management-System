@@ -382,8 +382,9 @@ export const ModernDatePicker: React.FC<ModernDatePickerProps> = ({
             {/* Month Days Grid (7 columns x 6 rows = 42 cells) */}
             <div className="grid grid-cols-7 gap-1">
               {calendarDays.map((d) => {
-                const isDisabled =
-                  (minDate && d.iso < minDate) || (maxDate && d.iso > maxDate);
+                const isDisabled = Boolean(
+                  (minDate && d.iso < minDate) || (maxDate && d.iso > maxDate)
+                );
 
                 return (
                   <button

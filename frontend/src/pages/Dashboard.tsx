@@ -23,6 +23,7 @@ import { DashboardJobdeskKanban } from '../components/dashboard/DashboardJobdesk
 import { DashboardShiftDistribution } from '../components/dashboard/DashboardShiftDistribution';
 import { DashboardDirectoryTable } from '../components/dashboard/DashboardDirectoryTable';
 import { DashboardDetailModal } from '../components/dashboard/DashboardModals';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 
 const getDashboardShiftDistRank = (code?: string): number => {
   const c = (code || '').trim().toLowerCase();
@@ -65,6 +66,7 @@ export const Dashboard: React.FC = () => {
 
   const [activeModalTitle, setActiveModalTitle] = useState<string | null>(null);
   const [modalAssignments, setModalAssignments] = useState<DashboardRosterItem[]>([]);
+  const [pendingDeleteItem, setPendingDeleteItem] = useState<DashboardRosterItem | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -404,10 +406,14 @@ export const Dashboard: React.FC = () => {
   };
 
   const handleDeleteFromModal = (item: DashboardRosterItem) => {
-    if (window.confirm(`Delete schedule for ${item.employeeName} (${item.shiftCode})?`)) {
-      deleteSchedule(item.id);
-      setModalAssignments((prev) => prev.filter((x) => x.id !== item.id));
-    }
+    setPendingDeleteItem(item);
+  };
+
+  const confirmDeleteFromModal = () => {
+    if (!pendingDeleteItem) return;
+    deleteSchedule(pendingDeleteItem.id);
+    setModalAssignments((prev) => prev.filter((x) => x.id !== pendingDeleteItem.id));
+    setPendingDeleteItem(null);
   };
 
   return (
@@ -546,6 +552,19 @@ export const Dashboard: React.FC = () => {
         canManage={canManage}
         onClose={() => setActiveModalTitle(null)}
         onDeleteItem={handleDeleteFromModal}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingDeleteItem)}
+        title="Delete Schedule"
+        message={
+          pendingDeleteItem
+            ? `Delete schedule for ${pendingDeleteItem.employeeName} (${pendingDeleteItem.shiftCode}) on ${selectedDate}?`
+            : ''
+        }
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteFromModal}
+        onCancel={() => setPendingDeleteItem(null)}
       />
     </div>
   );
