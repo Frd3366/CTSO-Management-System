@@ -2801,3 +2801,111 @@ def unsubscribe_web_push(
     endpoint = (payload.get("endpoint") or "") if isinstance(payload, dict) else ""
     remove_subscription(db, endpoint)
     return {"success": True}
+
+
+# ==========================================
+# DASHBOARD SUMMARY (Server-Side Aggregation)
+# ==========================================
+@router.get("/dashboard/summary")
+def get_dashboard_summary(
+    date: Optional[str] = None,
+    hub: str = "All",
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user),
+):
+    target_date = (date or datetime.utcnow().strftime("%Y-%m-%d")).strip()
+    hub_norm = (hub or "All").strip()
+
+    active_emps = (
+        db.query(EmployeeModel)
+        .filter(func.lower(func.coalesce(EmployeeModel.status, "active")) == "active")
+        .all()
+    )
+    if hub_norm != "All":
+        scoped_emps = [e for e in active_emps if (e.default_location or "") == hub_norm]
+    else:
+        scoped_emps = active_emps
+
+    emp_by_key = {}
+    for e in active_emps:
+        emp_by_key[e.id] = e
+        if e.employee_no:
+            emp_by_key[e.employee_no] = e
+
+    off_shift_codes = {
+        (s.code or "").strip().lower()
+        for s in db.query(ShiftModel).filter(ShiftModel.is_off == True).all()
+    }
+    off_shift_codes.update({"off", "cuti", "ijin", "izin", "sakit", "libur", "day off", "weekoff"})
+
+    sched_q = db.query(ScheduleModel).filter(ScheduleModel.date == target_date)
+    if current_user.role == "Employee":
+        sched_q = sched_q.filter(ScheduleModel.publication_status == "Published")
+    day_scheds = sched_q.all()
+
+    working_ids = set()
+    off_ids = set()
+    badung_working = 0
+    denpasar_working = 0
+
+    for s in day_scheds:
+        emp = emp_by_key.get(s.employee_id) or emp_by_key.get(s.employee_code)
+        if not emp:
+            continue
+        loc = s.location or emp.default_location or ""
+        if hub_norm != "All" and loc != hub_norm:
+            continue
+        code_l = (s.shift_code or "").strip().lower()
+        if code_l in off_shift_codes:
+            off_ids.add(emp.id)
+        else:
+            working_ids.add(emp.id)
+            if loc == "Badung":
+                badung_working += 1
+            elif loc == "Denpasar":
+                denpasar_working += 1
+
+    approved_leaves = (
+        db.query(LeaveModel)
+        .filter(
+            LeaveModel.status == "Approved",
+            LeaveModel.start_date <= target_date,
+            LeaveModel.end_date >= target_date,
+        )
+        .all()
+    )
+    for lv in approved_leaves:
+        emp = emp_by_key.get(lv.employee_id)
+        if emp and (hub_norm == "All" or (emp.default_location or "") == hub_norm):
+            if emp.id not in working_ids:
+                off_ids.add(emp.id)
+
+    scheduled_ids = working_ids | off_ids
+    unscheduled_count = sum(1 for e in scoped_emps if e.id not in scheduled_ids)
+
+    pending_requests = (
+        db.query(func.count(RosterRequestModel.id))
+        .filter(RosterRequestModel.status == "Pending Approval")
+        .scalar()
+        or 0
+    )
+    pending_leaves = (
+        db.query(func.count(LeaveModel.id))
+        .filter(LeaveModel.status.in_(["Pending", "Pending Approval"]))
+        .scalar()
+        or 0
+    )
+
+    return {
+        "date": target_date,
+        "hub": hub_norm,
+        "totalEmployees": len(scoped_emps),
+        "workingToday": len(working_ids),
+        "offDay": len(off_ids),
+        "unscheduled": unscheduled_count,
+        "badungWorking": badung_working,
+        "denpasarWorking": denpasar_working,
+        "pendingRequests": int(pending_requests),
+        "pendingLeaves": int(pending_leaves),
+        "generatedAt": datetime.utcnow().isoformat() + "Z",
+    }

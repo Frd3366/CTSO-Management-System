@@ -1,31 +1,28 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import {
-  Users,
-  UserCheck,
-  CalendarOff,
-  MapPin,
-  Clock,
-  Layers,
-  Search,
-  Calendar,
-  X,
-  ArrowRight,
-  Briefcase,
-  CheckCircle2,
-  Trash2,
-  Monitor
-} from 'lucide-react';
-import { getShiftBadgeStyle, getJobdeskBadgeStyle, getAgentPillStyle, getContrastTextColor, getHubBadgeStyle, isOffShiftCode } from '../utils/codeStyles';
+import { Monitor } from 'lucide-react';
+import { isOffShiftCode } from '../utils/codeStyles';
 import { ModernDatePicker } from '../components/common/ModernDatePicker';
 import { getTodayIso, parseLocalDate } from '../utils/dateUtils';
 import { getStoredHolidays } from '../utils/holidayUtils';
 import { sortByEmployeeOrder, EmployeeSortMode } from '../utils/employeeSort';
 import { getShiftOperationalRank } from '../utils/scheduleRules';
-import { getAvatarInitials, getEmployeeAvatarColor } from '../utils/avatarColors';
-import { EmployeeAssignmentCard } from '../components/common/EmployeeAssignmentCard';
+import { API_BASE } from '../api/client';
+import { ShiftMasterItem } from '../types';
+import {
+  DashboardRosterItem,
+  DashboardKpis,
+  DashboardKanbanColumn,
+  DashboardShiftGroup,
+  DashboardServerSummary,
+} from '../components/dashboard/DashboardTypes';
+import { DashboardAlertsBar } from '../components/dashboard/DashboardAlertsBar';
+import { DashboardKpiRow } from '../components/dashboard/DashboardKpiRow';
+import { DashboardJobdeskKanban } from '../components/dashboard/DashboardJobdeskKanban';
+import { DashboardShiftDistribution } from '../components/dashboard/DashboardShiftDistribution';
+import { DashboardDirectoryTable } from '../components/dashboard/DashboardDirectoryTable';
+import { DashboardDetailModal } from '../components/dashboard/DashboardModals';
 
 const getDashboardShiftDistRank = (code?: string): number => {
   const c = (code || '').trim().toLowerCase();
@@ -42,9 +39,20 @@ const getDashboardShiftDistRank = (code?: string): number => {
 };
 
 export const Dashboard: React.FC = () => {
-  const { employees, schedules, shifts, jobdesks, leaves, currentUser, deleteSchedule } = useAuth();
+  const {
+    employees,
+    schedules,
+    shifts,
+    jobdesks,
+    leaves,
+    requests,
+    currentUser,
+    deleteSchedule,
+  } = useAuth();
   const navigate = useNavigate();
+
   const canManage = currentUser?.role === 'Admin' || currentUser?.role === 'SPV';
+  const isEmployeeOnly = currentUser?.role === 'Employee';
 
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayIso());
   const [locationFilter, setLocationFilter] = useState<'All' | 'Badung' | 'Denpasar'>('All');
@@ -53,9 +61,37 @@ export const Dashboard: React.FC = () => {
   const [filterJobdesk, setFilterJobdesk] = useState<string>('all');
   const [filterDutyStatus, setFilterDutyStatus] = useState<'all' | 'working' | 'off'>('all');
   const [sortMode, setSortMode] = useState<EmployeeSortMode>('default');
+  const [serverSummary, setServerSummary] = useState<DashboardServerSummary | null>(null);
 
   const [activeModalTitle, setActiveModalTitle] = useState<string | null>(null);
-  const [modalAssignments, setModalAssignments] = useState<any[]>([]);
+  const [modalAssignments, setModalAssignments] = useState<DashboardRosterItem[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const fetchSummary = async () => {
+      try {
+        const token = localStorage.getItem('ctso_cms_token');
+        if (!token) return;
+        const res = await fetch(
+          `${API_BASE}/dashboard/summary?date=${encodeURIComponent(selectedDate)}&hub=${encodeURIComponent(locationFilter)}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as DashboardServerSummary;
+        if (!cancelled && data && typeof data.totalEmployees === 'number') {
+          setServerSummary(data);
+        }
+      } catch {
+        // Fallback silently to client-side state
+      }
+    };
+    fetchSummary();
+    const poll = window.setInterval(fetchSummary, 60000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(poll);
+    };
+  }, [selectedDate, locationFilter]);
 
   useEffect(() => {
     if (!activeModalTitle) return;
@@ -66,15 +102,13 @@ export const Dashboard: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeModalTitle]);
 
-  // Active employees only (inactive employees & their data are hidden on Dashboard)
   const activeEmployeesList = useMemo(
     () => employees.filter((e) => (e.status || 'active').toLowerCase() === 'active'),
     [employees]
   );
 
-  // Fast active employee lookup map
   const empMap = useMemo(() => {
-    const m = new Map<string, typeof employees[0]>();
+    const m = new Map<string, (typeof employees)[number]>();
     activeEmployeesList.forEach((e) => {
       m.set(e.id, e);
       m.set(e.employeeNo, e);
@@ -83,15 +117,29 @@ export const Dashboard: React.FC = () => {
     return m;
   }, [activeEmployeesList]);
 
-  // Helper to determine if a shift code counts as Off/Libur/Cuti/Ijin/Sakit/Weekoff
+  const shiftByCode = useMemo(() => {
+    const m = new Map<string, ShiftMasterItem>();
+    shifts.forEach((sh) => m.set(sh.code, sh));
+    return m;
+  }, [shifts]);
+
   const isOffShift = useCallback(
     (shiftCode: string): boolean => isOffShiftCode(shiftCode, shifts),
     [shifts]
   );
 
-  // Approved Leaves for selected date (active employees only)
+  const getShiftHours = useCallback(
+    (shiftCode: string): string => {
+      if (isOffShift(shiftCode)) return 'Off / Rest';
+      const sh = shiftByCode.get(shiftCode);
+      if (!sh) return '-';
+      return `${sh.startTime} - ${sh.endTime}${sh.endDayOffset > 0 ? ' (+1)' : ''}`;
+    },
+    [shiftByCode, isOffShift]
+  );
+
   const approvedLeavesToday = useMemo(() => {
-    if (!leaves || !Array.isArray(leaves)) return [];
+    if (!Array.isArray(leaves)) return [];
     return leaves.filter((l) => {
       if (l.status !== 'Approved') return false;
       const isActiveEmp =
@@ -102,106 +150,143 @@ export const Dashboard: React.FC = () => {
     });
   }, [leaves, selectedDate, empMap]);
 
-  // Day assignments from schedules for selected date & location (with auto-OFF on Sundays & Public Holidays)
-  const dayAssignments = useMemo(() => {
-    const explicit = schedules.filter((s) => {
-      if (s.date !== selectedDate) return false;
+  const buildDayAssignments = useCallback(
+    (dateIso: string): DashboardRosterItem[] => {
+      const explicit: DashboardRosterItem[] = schedules
+        .filter((s) => {
+          if (s.date !== dateIso) return false;
+          const hasEmp = empMap.has(s.employeeId) || (s.employeeCode && empMap.has(s.employeeCode));
+          if (!hasEmp) return false;
+          if (currentUser?.role === 'Employee' && s.publicationStatus !== 'Published') return false;
+          if (locationFilter !== 'All' && s.location !== locationFilter) return false;
+          return true;
+        })
+        .map((s) => ({
+          id: s.id,
+          employeeId: s.employeeId,
+          employeeName: s.employeeName,
+          employeeCode: s.employeeCode,
+          date: s.date,
+          shiftCode: s.shiftCode,
+          jobdeskCode: s.jobdeskCode,
+          agent: s.agent,
+          location: s.location,
+          publicationStatus: s.publicationStatus,
+          note: s.note,
+        }));
 
-      // Filter out orphaned schedules whose employee does not exist in master employee directory
-      const hasEmp = empMap.has(s.employeeId) || (s.employeeCode && empMap.has(s.employeeCode));
-      if (!hasEmp) return false;
+      const parsedDate = parseLocalDate(dateIso);
+      const holidays = getStoredHolidays(parsedDate.getFullYear());
+      const isAutoOffDay = parsedDate.getDay() === 0 || Boolean(holidays[dateIso]);
+      if (!isAutoOffDay) return explicit;
 
-      if (currentUser?.role === 'Employee' && s.publicationStatus !== 'Published') {
-        return false;
-      }
-      if (locationFilter !== 'All' && s.location !== locationFilter) {
-        return false;
-      }
-      return true;
-    });
+      const explicitAllForDay = schedules.filter((s) => s.date === dateIso);
+      const autoOff: DashboardRosterItem[] = activeEmployeesList
+        .filter((emp) => {
+          if (locationFilter !== 'All' && emp.defaultLocation !== locationFilter) return false;
+          return !explicitAllForDay.some(
+            (s) =>
+              s.employeeId === emp.id ||
+              s.employeeId === emp.employeeNo ||
+              s.employeeCode === emp.employeeNo
+          );
+        })
+        .map((emp) => ({
+          id: `auto_off_${dateIso}_${emp.id}`,
+          employeeId: emp.id,
+          employeeName: emp.name,
+          employeeCode: emp.employeeNo,
+          date: dateIso,
+          shiftCode: 'OFF',
+          location: emp.defaultLocation,
+          publicationStatus: 'Published',
+          isAutoOff: true,
+        }));
 
-    const parsedDate = parseLocalDate(selectedDate);
-    const holidays = getStoredHolidays(parsedDate.getFullYear());
-    const holidayName = holidays[selectedDate];
-    const isAutoOffDay = parsedDate.getDay() === 0 || Boolean(holidayName);
-    if (!isAutoOffDay) return explicit;
+      return [...explicit, ...autoOff];
+    },
+    [schedules, empMap, currentUser, locationFilter, activeEmployeesList]
+  );
 
-    const explicitAllForDay = schedules.filter((s) => s.date === selectedDate);
-    const autoOff = activeEmployeesList
-      .filter((emp) => {
-        if (locationFilter !== 'All' && emp.defaultLocation !== locationFilter) return false;
-        return !explicitAllForDay.some(
-          (s) =>
-            s.employeeId === emp.id ||
-            s.employeeId === emp.employeeNo ||
-            s.employeeCode === emp.employeeNo
-        );
-      })
-      .map((emp) => ({
-        id: `auto_off_${selectedDate}_${emp.id}`,
-        employeeId: emp.id,
-        employeeName: emp.name,
-        employeeCode: emp.employeeNo,
-        date: selectedDate,
-        shiftCode: 'OFF',
-        location: emp.defaultLocation,
-        publicationStatus: 'Published' as const
-      }));
+  const dayAssignments = useMemo(() => buildDayAssignments(selectedDate), [buildDayAssignments, selectedDate]);
 
-    return [...explicit, ...autoOff];
-  }, [schedules, selectedDate, locationFilter, currentUser, empMap, activeEmployeesList]);
-
-  // Comprehensive KPIs (active employees only)
-  const kpis = useMemo(() => {
+  const kpis: DashboardKpis = useMemo(() => {
     const relevantEmployees =
       locationFilter === 'All'
         ? activeEmployeesList
         : activeEmployeesList.filter((e) => e.defaultLocation === locationFilter);
 
-    const totalKaryawan = relevantEmployees.length;
-    const activeEmployees = relevantEmployees.length;
-
-    // Working assignments (actively on duty, not an off/libur shift)
     const workingAssignments = dayAssignments.filter((s) => !isOffShift(s.shiftCode));
-    const workingToday = workingAssignments.length;
-
-    // Off Day assignments (shift is off/libur/cuti)
     const offAssignments = dayAssignments.filter((s) => isOffShift(s.shiftCode));
 
-    // Approved leaves today
     const offEmpIds = new Set(offAssignments.map((s) => s.employeeId || s.employeeCode));
-    const additionalLeaves = approvedLeavesToday.filter(
-      (l) => !offEmpIds.has(l.employeeId)
-    );
-    const offDay = offAssignments.length + additionalLeaves.length;
+    const additionalLeaves: DashboardRosterItem[] = approvedLeavesToday
+      .filter((l) => !offEmpIds.has(l.employeeId))
+      .map((l) => ({
+        id: `leave_${l.id}`,
+        employeeId: l.employeeId,
+        employeeName: l.employeeName,
+        employeeCode: empMap.get(l.employeeId)?.employeeNo || l.employeeId,
+        date: selectedDate,
+        shiftCode: l.type || 'CUTI',
+        location: empMap.get(l.employeeId)?.defaultLocation || 'Badung',
+        publicationStatus: 'Approved Leave',
+      }));
 
-    // Hub specific working staff
+    const scheduledKeySet = new Set<string>();
+    [...workingAssignments, ...offAssignments, ...additionalLeaves].forEach((s) => {
+      if (s.employeeId) scheduledKeySet.add(s.employeeId);
+      if (s.employeeCode) scheduledKeySet.add(s.employeeCode);
+    });
+    const unscheduledEmployees = relevantEmployees.filter(
+      (e) => !scheduledKeySet.has(e.id) && !scheduledKeySet.has(e.employeeNo)
+    );
+
     const badungShift = workingAssignments.filter(
       (s) => s.location === 'Badung' || (!s.location && empMap.get(s.employeeId)?.defaultLocation === 'Badung')
     ).length;
-
     const denpasarShift = workingAssignments.filter(
       (s) => s.location === 'Denpasar' || (!s.location && empMap.get(s.employeeId)?.defaultLocation === 'Denpasar')
     ).length;
 
     return {
-      totalKaryawan,
-      activeEmployees,
-      workingToday,
-      offDay,
+      totalEmployees: relevantEmployees.length,
+      workingToday: workingAssignments.length,
+      offDay: offAssignments.length + additionalLeaves.length,
+      unscheduledCount: unscheduledEmployees.length,
       badungShift,
       denpasarShift,
       workingAssignments,
       offAssignments,
-      additionalLeaves
+      additionalLeaves,
+      unscheduledEmployees,
     };
-  }, [activeEmployeesList, dayAssignments, isOffShift, approvedLeavesToday, locationFilter, empMap]);
+  }, [
+    activeEmployeesList,
+    dayAssignments,
+    isOffShift,
+    approvedLeavesToday,
+    empMap,
+    selectedDate,
+    locationFilter,
+  ]);
 
-  // Kanban Columns - Active Master Jobdesks Only (Working Personnel Only)
-  const kanbanColumns = useMemo(() => {
-    // Only working personnel are allocated to active jobdesks (off day staff do not work jobdesks)
-    const workingStaff = dayAssignments.filter((s) => !isOffShift(s.shiftCode));
-
+  const kanbanColumns: DashboardKanbanColumn[] = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const workingStaff = dayAssignments.filter((s) => {
+      if (isOffShift(s.shiftCode)) return false;
+      if (filterShift !== 'all' && s.shiftCode !== filterShift) return false;
+      if (filterJobdesk !== 'all' && (s.jobdeskCode || 'UNASSIGNED') !== filterJobdesk) return false;
+      if (q) {
+        const match =
+          (s.employeeName || '').toLowerCase().includes(q) ||
+          (s.employeeCode || '').toLowerCase().includes(q) ||
+          (s.shiftCode || '').toLowerCase().includes(q) ||
+          (s.jobdeskCode || '').toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      return true;
+    });
     const activeMasterJobdesks = jobdesks.filter((j) => j.status === 'active' || !j.status);
     const targetJobdesks = activeMasterJobdesks.length > 0 ? activeMasterJobdesks : jobdesks;
 
@@ -217,28 +302,24 @@ export const Dashboard: React.FC = () => {
           name: jd.name || jd.code,
           color: jd.color || '#0284C7',
           textColor: jd.textColor,
-          items
+          items,
         };
       })
       .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' }));
-  }, [dayAssignments, jobdesks, isOffShift, sortMode]);
+  }, [dayAssignments, jobdesks, isOffShift, sortMode, filterShift, filterJobdesk, searchQuery]);
 
-  // Shift Distribution Groups
-  const shiftGroups = useMemo(() => {
-    const map = new Map<string, { shift: any; count: number; items: any[]; isOff: boolean }>();
-
-    // 1. Populate from master shifts
+  const shiftGroups: DashboardShiftGroup[] = useMemo(() => {
+    const map = new Map<string, DashboardShiftGroup>();
     shifts.forEach((sh) => {
       const items = dayAssignments.filter((s) => s.shiftCode === sh.code);
       map.set(sh.code, {
         shift: sh,
         count: items.length,
         items,
-        isOff: Boolean(sh.isOff || isOffShift(sh.code))
+        isOff: Boolean(sh.isOff || isOffShift(sh.code)),
       });
     });
 
-    // 2. Catch any active shift codes present in day assignments not in master
     dayAssignments.forEach((s) => {
       if (!map.has(s.shiftCode)) {
         const off = isOffShift(s.shiftCode);
@@ -250,66 +331,83 @@ export const Dashboard: React.FC = () => {
             startTime: off ? '-' : '08:00',
             endTime: off ? '-' : '16:00',
             endDayOffset: 0,
-            color: off ? '#E11D48' : '#0284C7',
-            isOff: off
+            color: off ? '#94A3B8' : '#0284C7',
+            isOff: off,
+            order: 99,
+            note: '',
+            status: 'active',
           },
-          count: 0,
-          items: [],
-          isOff: off
+          count: 1,
+          items: [s],
+          isOff: off,
         });
-      }
-      const existing = map.get(s.shiftCode);
-      if (existing && !existing.items.some((it) => it.id === s.id)) {
-        existing.items.push(s);
-        existing.count = existing.items.length;
       }
     });
 
     return Array.from(map.values()).sort((a, b) => {
-      const rankDiff =
-        getDashboardShiftDistRank(a.shift.code) - getDashboardShiftDistRank(b.shift.code);
-      if (rankDiff !== 0) return rankDiff;
-      return String(a.shift.code || '').localeCompare(String(b.shift.code || ''), 'id', {
-        numeric: true,
-        sensitivity: 'base'
-      });
+      const ra = getDashboardShiftDistRank(a.shift.code);
+      const rb = getDashboardShiftDistRank(b.shift.code);
+      if (ra !== rb) return ra - rb;
+      return a.shift.code.localeCompare(b.shift.code, undefined, { numeric: true, sensitivity: 'base' });
     });
   }, [shifts, dayAssignments, isOffShift]);
 
-  // Filtered Employee Directory Table
   const filteredRoster = useMemo(() => {
     const list = dayAssignments.filter((item) => {
+      const isOff = isOffShift(item.shiftCode);
       if (filterShift !== 'all' && item.shiftCode !== filterShift) return false;
       if (filterJobdesk !== 'all' && (item.jobdeskCode || 'UNASSIGNED') !== filterJobdesk) return false;
-
-      if (filterDutyStatus === 'working' && isOffShift(item.shiftCode)) return false;
-      if (filterDutyStatus === 'off' && !isOffShift(item.shiftCode)) return false;
-
+      if (filterDutyStatus === 'working' && isOff) return false;
+      if (filterDutyStatus === 'off' && !isOff) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const matchName = item.employeeName.toLowerCase().includes(q);
-        const matchCode = item.employeeCode.toLowerCase().includes(q);
-        const matchLoc = (item.location || '').toLowerCase().includes(q);
-        const matchJd = (item.jobdeskCode || '').toLowerCase().includes(q);
-        const matchShift = item.shiftCode.toLowerCase().includes(q);
-        if (!matchName && !matchCode && !matchLoc && !matchJd && !matchShift) return false;
+        const match =
+          (item.employeeName || '').toLowerCase().includes(q) ||
+          (item.employeeCode || '').toLowerCase().includes(q) ||
+          (item.shiftCode || '').toLowerCase().includes(q) ||
+          (item.jobdeskCode || '').toLowerCase().includes(q);
+        if (!match) return false;
       }
       return true;
     });
     return sortByEmployeeOrder(list, (item) => item.employeeName || '', sortMode);
   }, [dayAssignments, filterShift, filterJobdesk, filterDutyStatus, searchQuery, isOffShift, sortMode]);
 
-  const getShiftHours = (shiftCode: string) => {
-    if (isOffShift(shiftCode)) return 'OFF (Rest / Off Day)';
-    const sh = shifts.find((s) => s.code === shiftCode);
-    if (!sh) return '-';
-    if (sh.isOff) return 'OFF (Rest / Off Day)';
-    return `${sh.startTime} - ${sh.endTime}${sh.endDayOffset > 0 ? ' (+1)' : ''}`;
+  const pendingApprovalsCount = useMemo(() => {
+    if (serverSummary) {
+      return serverSummary.pendingRequests + serverSummary.pendingLeaves;
+    }
+    const reqPending = (requests || []).filter((r) => r.status === 'Pending Approval').length;
+    const lvPending = (leaves || []).filter((l) => l.status === 'Pending').length;
+    return reqPending + lvPending;
+  }, [serverSummary, requests, leaves]);
+
+  const myTodayAssignment = useMemo(() => {
+    if (!currentUser) return null;
+    const emailL = (currentUser.email || '').trim().toLowerCase();
+    const nameL = (currentUser.name || '').trim().toLowerCase();
+    return (
+      dayAssignments.find((s) => {
+        const emp = empMap.get(s.employeeId) || empMap.get(s.employeeCode);
+        return (
+          (currentUser.employeeId && (s.employeeId === currentUser.employeeId || s.employeeCode === currentUser.employeeId)) ||
+          (emailL && emp?.email?.trim().toLowerCase() === emailL) ||
+          (nameL && s.employeeName.trim().toLowerCase() === nameL)
+        );
+      }) || null
+    );
+  }, [currentUser, dayAssignments, empMap]);
+
+  const openKpiDetail = (title: string, items: DashboardRosterItem[]) => {
+    setActiveModalTitle(title);
+    setModalAssignments(items);
   };
 
-  const openKpiDetail = (title: string, list: any[]) => {
-    setActiveModalTitle(title);
-    setModalAssignments(list);
+  const handleDeleteFromModal = (item: DashboardRosterItem) => {
+    if (window.confirm(`Delete schedule for ${item.employeeName} (${item.shiftCode})?`)) {
+      deleteSchedule(item.id);
+      setModalAssignments((prev) => prev.filter((x) => x.id !== item.id));
+    }
   };
 
   return (
@@ -357,7 +455,7 @@ export const Dashboard: React.FC = () => {
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => setLocationFilter(loc)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     isActive
                       ? 'bg-[#0F172A] text-white shadow-xs dark:bg-white dark:text-[#0F172A]'
                       : 'text-slate-600 dark:text-gray-300 hover:text-[#0F172A] dark:hover:text-white'
@@ -371,647 +469,84 @@ export const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* KPI Cards Row (5 Cards) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-        {/* 1. Total Personnel */}
-        <button
-          type="button"
-          onClick={() =>
-            openKpiDetail(
-              'Registered Active Employees',
-              activeEmployeesList.map((e) => {
-                const todaySched = dayAssignments.find(
-                  (s) => s.employeeId === e.id || s.employeeCode === e.employeeNo
-                );
-                return {
-                  employeeName: e.name,
-                  employeeCode: e.employeeNo,
-                  shiftCode: todaySched ? todaySched.shiftCode : (e.status === 'active' ? 'Not Scheduled' : 'Inactive'),
-                  jobdeskCode: todaySched?.jobdeskCode || e.defaultJobdesk,
-                  location: todaySched?.location || e.defaultLocation,
-                  publicationStatus: todaySched ? todaySched.publicationStatus : (e.status === 'active' ? 'Active' : 'Inactive'),
-                  role: e.role || e.level,
-                  teamName: e.teamName
-                };
-              })
-            )
-          }
-          className="text-left bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 shadow-xs transition-all flex flex-col justify-between min-h-[148px]"
-        >
-          <div className="flex items-center justify-between w-full">
-            <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Total Employees</span>
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 flex items-center justify-center">
-              <Users className="w-4 h-4" aria-hidden="true" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-3xl font-black text-[#0F172A] dark:text-white font-mono tracking-tight">
-              {kpis.totalKaryawan}
-            </div>
-            <div className="mt-2">
-              <span className="text-[11px] text-slate-600 dark:text-gray-300">Employee</span>
-            </div>
-          </div>
-        </button>
+      {/* Role-Aware Banner + Pending Approvals */}
+      <DashboardAlertsBar
+        isEmployeeOnly={isEmployeeOnly}
+        canManage={canManage}
+        myTodayAssignment={myTodayAssignment}
+        myShiftHours={myTodayAssignment ? getShiftHours(myTodayAssignment.shiftCode) : '-'}
+        pendingApprovalsCount={pendingApprovalsCount}
+        onNavigate={(path) => navigate(path)}
+      />
 
-        {/* 2. Working Personnel */}
-        <button
-          type="button"
-          onClick={() =>
-            openKpiDetail(
-              `Active Employees (${selectedDate})`,
-              kpis.workingAssignments
-            )
-          }
-          className="text-left bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 shadow-xs transition-all flex flex-col justify-between min-h-[148px]"
-        >
-          <div className="flex items-center justify-between w-full">
-            <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Working Today</span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
-              <UserCheck className="w-4 h-4" aria-hidden="true" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-3xl font-black text-[#0F172A] dark:text-white font-mono tracking-tight">
-              {kpis.workingToday}
-            </div>
-            <div className="mt-2">
-              <span className="text-[11px] text-slate-600 dark:text-gray-300">Online</span>
-            </div>
-          </div>
-        </button>
+      {/* 5 KPI Cards Row */}
+      <DashboardKpiRow
+        kpis={kpis}
+        selectedDate={selectedDate}
+        locationFilter={locationFilter}
+        onChangeLocation={setLocationFilter}
+        onOpenDetail={openKpiDetail}
+        activeEmployeesList={activeEmployeesList}
+        dayAssignments={dayAssignments}
+      />
 
-        {/* 3. Off Day (Rest / Libur / Cuti) */}
-        <button
-          type="button"
-          onClick={() => {
-            const list = [
-              ...kpis.offAssignments,
-              ...kpis.additionalLeaves.map((l) => ({
-                employeeName: l.employeeName,
-                employeeCode: empMap.get(l.employeeId)?.employeeNo || l.employeeId,
-                shiftCode: l.type || 'CUTI',
-                jobdeskCode: undefined,
-                location: empMap.get(l.employeeId)?.defaultLocation || 'Hub',
-                publicationStatus: 'Approved Leave'
-              }))
-            ];
-            openKpiDetail(`Employees Off & Leave (${selectedDate})`, list);
-          }}
-          className="text-left bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 shadow-xs transition-all flex flex-col justify-between min-h-[148px]"
-        >
-          <div className="flex items-center justify-between w-full">
-            <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">OFF Day</span>
-            <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 flex items-center justify-center">
-              <CalendarOff className="w-4 h-4" aria-hidden="true" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-3xl font-black text-[#0F172A] dark:text-white font-mono tracking-tight">
-              {kpis.offDay}
-            </div>
-            <div className="mt-2">
-              <span className="text-[11px] text-slate-600 dark:text-gray-300">Off / Leave / Permit / Sick</span>
-            </div>
-          </div>
-        </button>
-
-        {/* 4. Badung Hub */}
-        <button
-          type="button"
-          onClick={() =>
-            openKpiDetail(
-              `Badung Hub On-Duty Roster (${selectedDate})`,
-              kpis.workingAssignments.filter(
-                (s) => s.location === 'Badung' || (!s.location && empMap.get(s.employeeId)?.defaultLocation === 'Badung')
-              )
-            )
-          }
-          className="text-left bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 shadow-xs transition-all flex flex-col justify-between min-h-[148px]"
-        >
-          <div className="flex items-center justify-between w-full">
-            <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Badung Hub</span>
-            <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 flex items-center justify-center">
-              <MapPin className="w-4 h-4" aria-hidden="true" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-3xl font-black text-[#0F172A] dark:text-white font-mono tracking-tight">
-              {kpis.badungShift}
-            </div>
-            <div className="mt-2">
-              <span className="text-[11px] text-slate-600 dark:text-gray-300">
-                {kpis.badungShift > 0 ? 'Active' : 'Not active'}
-              </span>
-            </div>
-          </div>
-        </button>
-
-        {/* 5. Denpasar Hub */}
-        <button
-          type="button"
-          onClick={() =>
-            openKpiDetail(
-              `Denpasar Hub On-Duty Roster (${selectedDate})`,
-              kpis.workingAssignments.filter(
-                (s) => s.location === 'Denpasar' || (!s.location && empMap.get(s.employeeId)?.defaultLocation === 'Denpasar')
-              )
-            )
-          }
-          className="text-left bg-white dark:bg-[#18181A] p-5 rounded-2xl border border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 shadow-xs transition-all flex flex-col justify-between min-h-[148px]"
-        >
-          <div className="flex items-center justify-between w-full">
-            <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">Denpasar Hub</span>
-            <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 flex items-center justify-center">
-              <MapPin className="w-4 h-4" aria-hidden="true" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-3xl font-black text-[#0F172A] dark:text-white font-mono tracking-tight">
-              {kpis.denpasarShift}
-            </div>
-            <div className="mt-2">
-              <span className="text-[11px] text-slate-600 dark:text-gray-300">
-                {kpis.denpasarShift > 0 ? 'Active' : 'Not Active'}
-              </span>
-            </div>
-          </div>
-        </button>
-      </div>
-
-      {/* Main Content: Left (Jobdesk Kanban + Employee Directory) & Right (Shift Distribution) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:items-stretch">
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 lg:relative">
-          <div className="lg:absolute lg:inset-0 flex flex-col gap-6">
-          {/* Section: Jobdesk Allocation Today */}
-          <div className="bg-white dark:bg-[#18181A] p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-5 shrink-0">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-black text-[#0F172A] dark:text-white tracking-tight flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
-                  <span>Jobdesk Allocation Today</span>
-                </h2>
-                <p className="text-xs text-slate-600 dark:text-gray-300 mt-1">
-                  Active on-duty personnel allocation per jobdesk master catalog ({kanbanColumns.reduce((acc, col) => acc + col.items.length, 0)} employees on duty).
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate('/jobdesk')}
-                className="text-xs font-bold text-indigo-700 dark:text-indigo-400 hover:underline flex items-center gap-1.5 self-start sm:self-auto"
-              >
-                <span>Open Jobdesk</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
+          <div className="flex flex-col gap-6 lg:absolute lg:inset-0">
+            <DashboardJobdeskKanban
+              columns={kanbanColumns}
+              totalWorking={kpis.workingToday}
+              employees={employees}
+              empMap={empMap}
+              onOpenJobdeskPage={() => navigate('/jobdesk')}
+              onSelectCard={(item) => openKpiDetail(`Assignment Detail: ${item.employeeName}`, [item])}
+            />
 
-            {/* Dynamic Grid: Auto fits number of jobdesk columns */}
-            <div className={`grid grid-cols-1 sm:grid-cols-2 ${kanbanColumns.length >= 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-4`}>
-              {kanbanColumns.map((col) => {
-                const badgeBorderColor = col.color || '#0284C7';
-                return (
-                  <div
-                    key={col.code}
-                    className="bg-white dark:bg-[#18181A] rounded-xl border border-slate-200/80 dark:border-white/10 overflow-hidden flex flex-col shadow-xs"
-                  >
-                    {/* Column Header: Jobdesk Code matching Jobdesk Master style */}
-                    <div className="px-4 py-3 border-b border-slate-100 dark:border-white/10 bg-white dark:bg-[#18181A] flex items-center justify-between gap-2">
-                      <span
-                        style={{
-                          backgroundColor: badgeBorderColor,
-                          borderColor: badgeBorderColor,
-                          color: col.textColor || getContrastTextColor(badgeBorderColor)
-                        }}
-                        className="text-xs font-black font-mono px-3 py-1 rounded-xl shadow-xs truncate"
-                      >
-                        {col.code}
-                      </span>
-                      <span className="shrink-0 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-gray-300">
-                        {col.items.length} Employees
-                      </span>
-                    </div>
-
-                  {/* Column Items (Exactly 3 compact cards visible, scrolls internally) */}
-                  <div className="p-2.5 space-y-2 flex-1 min-h-[140px] max-h-[218px] overflow-y-auto bg-slate-50/50 dark:bg-white/[0.02]">
-                    {col.items.length === 0 ? (
-                      <div className="h-full flex items-center justify-center text-center p-6 text-xs text-slate-500 dark:text-gray-400 italic">
-                        No personnel assigned to {col.code} on this date.
-                      </div>
-                    ) : (
-                      col.items.map((item) => {
-                        const emp = empMap.get(item.employeeId) || empMap.get(item.employeeCode);
-                        return (
-                          <EmployeeAssignmentCard
-                            key={item.id}
-                            employeeId={item.employeeId}
-                            employeeCode={item.employeeCode}
-                            employeeEmail={emp?.email}
-                            employeeName={item.employeeName}
-                            shiftCode={item.shiftCode}
-                            jobdeskCode={col.code}
-                            location={item.location || emp?.defaultLocation || '-'}
-                            cardClassName={getJobdeskBadgeStyle(col.code).card}
-                            employees={employees}
-                            onClick={() => openKpiDetail(`Assignment Detail: ${item.employeeName}`, [item])}
-                          />
-                        );
-                      })
-                    )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-          </div>
-
-          {/* Section: Personnel Employee Directory (Bottom aligned with Shift Distribution, scrolls internally) */}
-          <div className="bg-white dark:bg-[#18181A] p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs flex flex-col flex-1 min-h-[340px] lg:min-h-0 gap-4">
-            <div className="shrink-0">
-              <h2 className="text-sm font-black text-[#0F172A] dark:text-white tracking-tight flex items-center gap-2">
-                <Users className="w-4 h-4 text-slate-700 dark:text-slate-300" aria-hidden="true" />
-                <span>Personnel Employee Directory</span>
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
-                Scheduled personnel for {selectedDate} ({filteredRoster.length} records)
-              </p>
-            </div>
-
-            {/* Single-Line Compact Filter Bar */}
-            <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto pb-0.5 shrink-0">
-              <div className="relative flex items-center flex-1 min-w-[130px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none z-10" aria-hidden="true" />
-                <input
-                  type="text"
-                  aria-label="Search employee name or ID"
-                  placeholder="Search name, ID..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 pr-2 h-8 text-[11px] rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-white placeholder-slate-400 w-full focus:outline-none focus:ring-1 focus:ring-slate-400"
-                />
-              </div>
-
-              {/* Filter Shift */}
-              <select
-                aria-label="Filter by shift"
-                value={filterShift}
-                onChange={(e) => setFilterShift(e.target.value)}
-                className="h-8 px-2 text-[11px] rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-gray-200 font-medium focus:outline-none shrink-0"
-              >
-                <option value="all">All Shifts</option>
-                {shifts.map((sh) => (
-                  <option key={sh.id} value={sh.code}>
-                    {sh.code} {sh.isOff ? '(Off)' : ''}
-                  </option>
-                ))}
-              </select>
-
-              {/* Filter Jobdesk */}
-              <select
-                aria-label="Filter by jobdesk"
-                value={filterJobdesk}
-                onChange={(e) => setFilterJobdesk(e.target.value)}
-                className="h-8 px-2 text-[11px] rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-gray-200 font-medium focus:outline-none shrink-0"
-              >
-                <option value="all">All Jobdesks</option>
-                {jobdesks.map((jd) => (
-                  <option key={jd.id} value={jd.code}>
-                    {jd.code} - {jd.name || jd.code}
-                  </option>
-                ))}
-                <option value="UNASSIGNED">No Jobdesk</option>
-              </select>
-
-              {/* Filter Status Kerja / Libur */}
-              <select
-                aria-label="Filter duty status"
-                value={filterDutyStatus}
-                onChange={(e) => setFilterDutyStatus(e.target.value as any)}
-                className="h-8 px-2 text-[11px] rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-gray-200 font-medium focus:outline-none shrink-0"
-              >
-                <option value="all">All Statuses</option>
-                <option value="working">On Duty</option>
-                <option value="off">Off Day (Off / Leave)</option>
-              </select>
-
-              {/* Urutan Nama */}
-              <select
-                aria-label="Sort personnel name"
-                value={sortMode}
-                onChange={(e) => setSortMode(e.target.value as EmployeeSortMode)}
-                className="h-8 px-2 text-[11px] rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-gray-200 font-medium focus:outline-none shrink-0"
-              >
-                <option value="default">Default Order</option>
-                <option value="az">Alphabetical (A → Z)</option>
-                <option value="za">Alphabetical (Z → A)</option>
-              </select>
-            </div>
-
-            {/* Table (Scrolls cleanly inside box aligned to Distribusi Shift) */}
-            <div className="flex-1 min-h-0 overflow-auto border border-slate-200/80 dark:border-white/10 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#202023] text-slate-600 dark:text-gray-300 font-bold border-b border-slate-200/80 dark:border-white/10">
-                  <tr>
-                    <th className="py-3 px-4">Employee / ID</th>
-                    <th className="py-3 px-4">Position</th>
-                    <th className="py-3 px-4">Shift</th>
-                    <th className="py-3 px-4">Jobdesk</th>
-                    <th className="py-3 px-4">Agent</th>
-                    <th className="py-3 px-4">Hub Location</th>
-                    <th className="py-3 px-4">Working Hours</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                  {filteredRoster.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-10 text-center text-xs text-slate-600 dark:text-gray-300 italic">
-                        No personnel schedules match this date/category filter.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredRoster.map((item) => {
-                      const emp = empMap.get(item.employeeId) || empMap.get(item.employeeCode);
-                      const isOff = isOffShift(item.shiftCode);
-                      return (
-                        <tr
-                          key={item.id}
-                          className="hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
-                        >
-                          <td className="py-3 px-4">
-                            {(() => {
-                              const av = getEmployeeAvatarColor([item.employeeId, item.employeeCode, emp?.email, item.employeeName], employees);
-                              return (
-                                <div className="flex items-center gap-2.5">
-                                  <span
-                                    style={{ backgroundColor: av.bg, color: av.text }}
-                                    className="w-7 h-7 rounded-full text-[10px] font-black flex items-center justify-center shrink-0"
-                                  >
-                                    {getAvatarInitials(item.employeeName, 'EM')}
-                                  </span>
-                                  <div>
-                                    <div className="font-bold text-[#0F172A] dark:text-white">{item.employeeName}</div>
-                                    <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono mt-0.5">
-                                      {item.employeeCode}
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })()}
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="text-[11px] font-semibold text-slate-700 dark:text-gray-200">
-                              {emp?.role || emp?.level || 'CTSO Employee'}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-md text-[10px] font-bold font-mono ${
-                                getShiftBadgeStyle(item.shiftCode).badge
-                              }`}
-                            >
-                              {item.shiftCode}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            {item.jobdeskCode && !isOff ? (
-                              <span
-                                className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-md text-[10px] font-extrabold font-mono ${
-                                  getJobdeskBadgeStyle(item.jobdeskCode).badge
-                                }`}
-                              >
-                                {item.jobdeskCode}
-                              </span>
-                            ) : (
-                              <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            {item.agent && !isOff ? (
-                              <span
-                                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-black font-mono shadow-2xs ${
-                                  getAgentPillStyle(item.agent).bg
-                                }`}
-                              >
-                                <span className={`w-1.5 h-1.5 rounded-full ${getAgentPillStyle(item.agent).dot}`} />
-                                <span>{item.agent}</span>
-                              </span>
-                            ) : (
-                              <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            {isOff ? (
-                              <span className="text-[10px] text-slate-400 dark:text-gray-500">-</span>
-                            ) : (() => {
-                              const loc = item.location || emp?.defaultLocation || '-';
-                              const hubStyle = getHubBadgeStyle(loc);
-                              return (
-                                <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap ${hubStyle.badge}`}>
-                                  <MapPin className={`w-3.5 h-3.5 shrink-0 ${hubStyle.icon}`} aria-hidden="true" />
-                                  {loc}
-                                </span>
-                              );
-                            })()}
-                          </td>
-                          <td className="py-3 px-4 text-slate-600 dark:text-gray-300 font-mono text-[11px] whitespace-nowrap">
-                            {getShiftHours(item.shiftCode)}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+            <DashboardDirectoryTable
+              selectedDate={selectedDate}
+              filteredRoster={filteredRoster}
+              employees={employees}
+              empMap={empMap}
+              shifts={shifts}
+              jobdesks={jobdesks}
+              isOffShift={isOffShift}
+              getShiftHours={getShiftHours}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              filterShift={filterShift}
+              onFilterShiftChange={setFilterShift}
+              filterJobdesk={filterJobdesk}
+              onFilterJobdeskChange={setFilterJobdesk}
+              filterDutyStatus={filterDutyStatus}
+              onFilterDutyStatusChange={setFilterDutyStatus}
+              sortMode={sortMode}
+              onSortModeChange={setSortMode}
+            />
           </div>
         </div>
 
-        {/* Right Sidebar: Shift Distribution */}
         <div className="lg:col-span-4 space-y-6">
-          <div className="bg-white dark:bg-[#18181A] p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-black text-[#0F172A] dark:text-white tracking-tight flex items-center gap-2">
-                <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
-                <span>Shift Distribution</span>
-              </h2>
-              <span className="text-[11px] text-slate-600 dark:text-gray-300">Click to View</span>
-            </div>
-
-            <div className="space-y-3">
-              {shiftGroups.map((sg) => {
-                const total = dayAssignments.length || 1;
-                const pct = Math.round((sg.count / total) * 100);
-                const sh = sg.shift;
-
-                return (
-                  <button
-                    key={sh.code}
-                    type="button"
-                    onClick={() =>
-                      openKpiDetail(
-                        `Shift Personnel: ${sh.name || sh.code} (${sg.isOff ? 'Off/Rest' : 'On Duty'})`,
-                        sg.items
-                      )
-                    }
-                    className="w-full text-left p-3.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 hover:border-indigo-400 dark:hover:border-indigo-500/40 transition-all shadow-2xs"
-                  >
-                    <div className="flex items-center justify-between text-xs font-bold text-[#0F172A] dark:text-white mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <span
-                          style={{
-                            backgroundColor: sh.color || '#0284C7',
-                            color: sh.textColor || getContrastTextColor(sh.color || '#0284C7')
-                          }}
-                          className="font-mono text-[10px] font-black px-2 py-0.5 rounded-md shadow-2xs"
-                        >
-                          {sh.code}
-                        </span>
-                        <span className="text-[11px] font-medium text-slate-600 dark:text-gray-300">
-                          {sg.isOff ? 'Off (Rest)' : `${sh.startTime} - ${sh.endTime}`}
-                        </span>
-                      </div>
-                      <span className="font-mono text-[11px] text-[#0F172A] dark:text-white">
-                        {sg.count} Employees
-                      </span>
-                    </div>
-
-                    <div className="w-full h-2 rounded-full bg-slate-200/80 dark:bg-white/10 overflow-hidden mt-2">
-                      <div
-                        className="h-full rounded-full transition-all"
-                        style={{ width: `${pct}%`, backgroundColor: sh.color || '#F9C900' }}
-                      />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <DashboardShiftDistribution
+            shiftGroups={shiftGroups}
+            totalAssignments={dayAssignments.length}
+            activeFilterShift={filterShift}
+            onToggleFilterShift={setFilterShift}
+            onOpenModal={openKpiDetail}
+          />
         </div>
       </div>
 
-      {/* Reusable KPI & Assignment Detail Modal */}
-      {activeModalTitle &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 !mt-0 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in"
-            role="dialog"
-            aria-modal="true"
-            aria-label={activeModalTitle}
-            onClick={() => setActiveModalTitle(null)}
-          >
-            <div
-              className="bg-white dark:bg-[#18181A] rounded-2xl max-w-xl w-full p-6 border border-slate-200 dark:border-white/10 shadow-2xl space-y-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-base font-black text-[#111111] dark:text-white">{activeModalTitle}</h3>
-                  <p className="text-xs text-slate-600 dark:text-gray-300">
-                    Total {modalAssignments.length} records found for this category
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Close dialog"
-                  onClick={() => setActiveModalTitle(null)}
-                  className="p-2 text-slate-500 hover:text-[#111111] dark:text-gray-300 dark:hover:text-white rounded-lg"
-                >
-                  <X className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
-
-              <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 pr-1">
-                {modalAssignments.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-600 dark:text-gray-300 italic">
-                    No personnel in this category on {selectedDate}.
-                  </div>
-                ) : (
-                  modalAssignments.map((item, idx) => {
-                    const emp = empMap.get(item.employeeId) || empMap.get(item.employeeCode);
-                    const isOff = isOffShift(item.shiftCode);
-                    const av = getEmployeeAvatarColor([item.employeeId, item.employeeCode, emp?.email, item.employeeName], employees);
-                    return (
-                      <div key={idx} className="py-3 flex items-center justify-between text-xs gap-3">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            style={{ backgroundColor: av.bg, color: av.text }}
-                            className="w-7 h-7 rounded-full text-[10px] font-black flex items-center justify-center shrink-0"
-                          >
-                            {getAvatarInitials(item.employeeName, 'EM')}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="font-bold text-[#111111] dark:text-white truncate">
-                              {item.employeeName}
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-gray-400 font-mono mt-0.5">
-                              {item.employeeCode}
-                              {!isOff && (
-                                <>
-                                  {' • '}
-                                  <span>{item.location || emp?.defaultLocation || 'Hub'}</span>
-                                </>
-                              )}
-                            </div>
-                            {(item.role || emp?.role || emp?.level) && (
-                              <div className="text-[10px] text-slate-400 dark:text-gray-500 mt-0.5">
-                                {item.role || emp?.role || emp?.level} &bull; {item.teamName || emp?.teamName || 'CTSO'}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0 flex items-center gap-2">
-                          <div>
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${
-                                getShiftBadgeStyle(item.shiftCode).badge
-                              }`}
-                            >
-                              {item.shiftCode}
-                            </span>
-                            {item.jobdeskCode && !isOff && (
-                              <span
-                                className={`ml-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold font-mono ${
-                                  getJobdeskBadgeStyle(item.jobdeskCode).badge
-                                }`}
-                              >
-                                {item.jobdeskCode}
-                              </span>
-                            )}
-                          </div>
-                          {canManage && item.id && !item.id.startsWith('leave_') && (
-                            <button
-                              type="button"
-                              title="Remove this assignment from roster"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (window.confirm(`Remove shift assignment ${item.shiftCode} for ${item.employeeName}?`)) {
-                                  deleteSchedule(item.id);
-                                  setModalAssignments((prev) => prev.filter((m) => m.id !== item.id));
-                                }
-                              }}
-                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 dark:border-white/10 text-right">
-                <button
-                  type="button"
-                  onClick={() => setActiveModalTitle(null)}
-                  className="px-4 py-2 rounded-xl bg-[#111111] text-[#F9C900] dark:bg-white dark:text-[#111111] text-xs font-bold"
-                >Close</button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+      {/* Detail Modal */}
+      <DashboardDetailModal
+        title={activeModalTitle}
+        selectedDate={selectedDate}
+        items={modalAssignments}
+        empMap={empMap}
+        canManage={canManage}
+        onClose={() => setActiveModalTitle(null)}
+        onDeleteItem={handleDeleteFromModal}
+      />
     </div>
   );
 };

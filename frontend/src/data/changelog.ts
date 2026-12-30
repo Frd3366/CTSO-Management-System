@@ -10,9 +10,28 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.14.6';
+export const APP_VERSION = 'v1.14.7';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.14.7',
+    date: '30 Dec 2026',
+    title: 'Modular Operations Dashboard, Cross-Filtering & Server Summary API',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Added server-side GET /api/dashboard/summary endpoint with 60s background polling, Pending Approvals banner for Admin/SPV, and "Your Shift Today" banner for Employees.',
+      },
+      {
+        type: 'improve',
+        text: 'Refactored Dashboard into strictly-typed modular components with cross-filtering from Hub KPI cards and Shift Distribution into both Jobdesk Allocation and Personnel Directory.',
+      },
+      {
+        type: 'improve',
+        text: 'Redesigned Jobdesk Allocation Today with compact full-color cards (avatar, name, and plain Shift • Hub text) capped at 3 visible rows with scroll, and simplified the assignment detail modal.',
+      },
+    ],
+  },
   {
     version: 'v1.14.6',
     date: '29 Dec 2026',
