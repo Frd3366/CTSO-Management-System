@@ -181,6 +181,28 @@
     border-color: transparent !important;
   }
 
+  /* Global borderless tonal-surface aesthetic: replace neutral 1px outlines with subtle surface contrast */
+  [class*="border-slate-"],
+  [class*="border-neutral-"],
+  [class*="border-zinc-"],
+  [class*="border-gray-"],
+  [class*="border-[#E7E6E0]"],
+  [class*="border-white/"] {
+    border-color: transparent !important;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    border-color: transparent !important;
+  }
+
+  :not(.dark) input:not([type="checkbox"]):not([type="radio"]):not(.global-search-input),
+  :not(.dark) select,
+  :not(.dark) textarea {
+    background-color: #f1f2f5;
+  }
+
   .dark select option {
     background-color: var(--gx-color-rail-hover) !important;
     color: var(--gx-color-neutral-50) !important;

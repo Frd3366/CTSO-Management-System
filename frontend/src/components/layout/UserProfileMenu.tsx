@@ -80,13 +80,24 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({ compact = fals
     setIsRefreshingAccess(true);
     try {
       await refreshFromServer();
-      showToast('Access & data synced. Reloading page...', 'success');
+      // Clear CacheStorage & trigger Service Worker update so iOS/Android PWA never serves stale bundles
+      if ('caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((k) => window.caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        await reg?.update().catch(() => {});
+      }
+      showToast('Access & data synced. Reloading...', 'success');
       setIsProfileOpen(false);
-      window.setTimeout(() => {
-        window.location.reload();
-      }, 300);
     } catch {
-      window.location.reload();
+      // Proceed with hard cache-busted reload even if one step fails
+    } finally {
+      // Use cache-busted location.replace so iOS standalone PWA bypasses HTTP/bfcache
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('_r', String(Date.now()));
+      window.location.replace(nextUrl.toString());
     }
   };
 

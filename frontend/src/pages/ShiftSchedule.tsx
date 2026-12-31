@@ -1171,8 +1171,8 @@ export const ShiftSchedule: React.FC = () => {
         );
       })()}
 
-      {/* Fatigue / Clopening (< 9h rest) Warning Banner */}
-      {(() => {
+      {/* Fatigue / Clopening (< 9h rest) Warning Banner (Admin & SPV only) */}
+      {canManageSchedule && (() => {
         const activeDateSet = new Set<string>(
           viewMode === 'daily'
             ? [currentDateStr]

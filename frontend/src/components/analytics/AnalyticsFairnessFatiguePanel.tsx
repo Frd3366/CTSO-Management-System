@@ -50,7 +50,7 @@ export const AnalyticsFairnessFatiguePanel: React.FC<AnalyticsFairnessFatiguePan
   );
 
   const streaks = useMemo(
-    () => detectConsecutiveWorkStreaks(periodSchedules, shifts, 6),
+    () => detectConsecutiveWorkStreaks(periodSchedules, shifts, 7),
     [periodSchedules, shifts]
   );
 
@@ -129,7 +129,7 @@ export const AnalyticsFairnessFatiguePanel: React.FC<AnalyticsFairnessFatiguePan
                 Fatigue &amp; Consecutive Workdays
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-gray-400">
-                Detects ≥ 6 consecutive working days without OFF &amp; &lt; 9h rest turnarounds
+                Detects &gt; 6 consecutive working days without OFF &amp; &lt; 9h rest turnarounds
               </p>
             </div>
           </div>
@@ -145,7 +145,7 @@ export const AnalyticsFairnessFatiguePanel: React.FC<AnalyticsFairnessFatiguePan
               Healthy Roster — No Fatigue Alerts
             </div>
             <p className="text-[11px] text-slate-500 dark:text-gray-400 max-w-xs">
-              No employee exceeds 5 consecutive working days or has a short-rest shift turnaround in this period.
+              No employee works more than 6 consecutive days or has a short-rest shift turnaround in this period.
             </p>
           </div>
         ) : (
@@ -153,7 +153,7 @@ export const AnalyticsFairnessFatiguePanel: React.FC<AnalyticsFairnessFatiguePan
             {streaks.length > 0 && (
               <div className="space-y-1.5">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                  Consecutive Work Streaks (≥ 6 days)
+                  Consecutive Work Streaks (&gt; 6 days)
                 </div>
                 {streaks.map((st) => (
                   <div

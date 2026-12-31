@@ -8,7 +8,8 @@ import {
   CalendarOff,
   Bookmark
 } from 'lucide-react';
-import { EmployeeItem, LeaveRecord, RosterChangeRequest } from '../../types';
+import { EmployeeItem, LeaveRecord, RosterChangeRequest, ScheduleAssignment } from '../../types';
+import { useAuth } from '../../context/AuthContext';
 import {
   expandDateRangeIso,
   formatDateDMY,
@@ -170,6 +171,8 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
     return () => window.removeEventListener('cms_holidays_updated', reload);
   }, [cursorYear]);
 
+  const { schedules } = useAuth();
+
   const entriesByDate = useMemo(() => {
     const map = new Map<string, CalendarEntry[]>();
     const addEntry = (entry: CalendarEntry) => {
@@ -177,6 +180,27 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
       const list = map.get(entry.date);
       if (list) list.push(entry);
       else map.set(entry.date, [entry]);
+    };
+
+    // Fast lookup of actual schedule records so manual Schedule overrides always win over stale request/leave dates
+    const schedLookup = new Map<string, ScheduleAssignment>();
+    schedules.forEach((s) => {
+      if (!s.date) return;
+      if (s.employeeId) schedLookup.set(`${s.date}::id:${s.employeeId.trim().toLowerCase()}`, s);
+      if (s.employeeCode) schedLookup.set(`${s.date}::code:${s.employeeCode.trim().toLowerCase()}`, s);
+      if (s.employeeName) schedLookup.set(`${s.date}::name:${s.employeeName.trim().toLowerCase()}`, s);
+    });
+    const findActualSchedule = (date: string, empId?: string, empName?: string): ScheduleAssignment | undefined => {
+      const idKey = (empId || '').trim().toLowerCase();
+      if (idKey) {
+        const byId = schedLookup.get(`${date}::id:${idKey}`) || schedLookup.get(`${date}::code:${idKey}`);
+        if (byId) return byId;
+      }
+      const nameKey = (empName || '').trim().toLowerCase();
+      if (nameKey) {
+        return schedLookup.get(`${date}::name:${nameKey}`);
+      }
+      return undefined;
     };
 
     if (typeFilter === 'all' || typeFilter === 'shifts') {
@@ -189,37 +213,63 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
               dates.push(req.swapDate);
             }
             dates.forEach((d) => {
-              addEntry({
-                key: `req-${req.id}-${d}-a`,
-                kind: 'shift',
-                date: d,
-                employeeKey: req.requesterEmployeeId || req.requesterName,
-                employeeName: req.requesterName,
-                category: 'exchange',
-                badgeLabel: 'Shift Exchange',
-                detail: req.replacementName
-                  ? `Swap shift with ${req.replacementName}`
-                  : 'Shift exchange',
-                item: req
-              });
-              if (req.replacementName) {
+              const actualA = findActualSchedule(d, req.requesterEmployeeId, req.requesterName);
+              const expectedA =
+                d === req.workDate && req.replacementCurrentShift && req.replacementCurrentShift !== '-'
+                  ? req.replacementCurrentShift.trim().toLowerCase()
+                  : null;
+              if (!actualA || !expectedA || actualA.shiftCode.trim().toLowerCase() === expectedA) {
                 addEntry({
-                  key: `req-${req.id}-${d}-b`,
+                  key: `req-${req.id}-${d}-a`,
                   kind: 'shift',
                   date: d,
-                  employeeKey: req.replacementEmployeeId || req.replacementName,
-                  employeeName: req.replacementName,
+                  employeeKey: req.requesterEmployeeId || req.requesterName,
+                  employeeName: req.requesterName,
                   category: 'exchange',
                   badgeLabel: 'Shift Exchange',
-                  detail: `Swap shift with ${req.requesterName}`,
+                  detail: req.replacementName
+                    ? `Swap shift with ${req.replacementName}`
+                    : 'Shift exchange',
                   item: req
                 });
+              }
+              if (req.replacementName) {
+                const actualB = findActualSchedule(d, req.replacementEmployeeId, req.replacementName);
+                const expectedB =
+                  d === req.workDate && req.currentShift && req.currentShift !== '-'
+                    ? req.currentShift.trim().toLowerCase()
+                    : null;
+                if (!actualB || !expectedB || actualB.shiftCode.trim().toLowerCase() === expectedB) {
+                  addEntry({
+                    key: `req-${req.id}-${d}-b`,
+                    kind: 'shift',
+                    date: d,
+                    employeeKey: req.replacementEmployeeId || req.replacementName,
+                    employeeName: req.replacementName,
+                    category: 'exchange',
+                    badgeLabel: 'Shift Exchange',
+                    detail: `Swap shift with ${req.requesterName}`,
+                    item: req
+                  });
+                }
               }
             });
           } else {
             const dates = expandDateRangeIso(req.workDate, req.endDate, 62, req.daysOfWeek);
             const isJobdesk = req.requestType === 'Jobdesk Change';
             dates.forEach((d) => {
+              const actual = findActualSchedule(d, req.requesterEmployeeId, req.requesterName);
+              if (actual) {
+                if (isJobdesk && req.requestedJobdesk) {
+                  if ((actual.jobdeskCode || '').trim().toLowerCase() !== req.requestedJobdesk.trim().toLowerCase()) {
+                    return;
+                  }
+                } else if (!isJobdesk && req.requestedShift) {
+                  if ((actual.shiftCode || '').trim().toLowerCase() !== req.requestedShift.trim().toLowerCase()) {
+                    return;
+                  }
+                }
+              }
               addEntry({
                 key: `req-${req.id}-${d}`,
                 kind: 'shift',
@@ -246,6 +296,15 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
           const label = cat === 'sakit' ? 'Sick' : cat === 'ijin' ? 'Permit' : 'Leave';
           const dates = expandDateRangeIso(leave.startDate, leave.endDate, 366);
           dates.forEach((d) => {
+            const actual = findActualSchedule(d, leave.employeeId, leave.employeeName);
+            if (actual) {
+              const codeL = (actual.shiftCode || '').trim().toLowerCase();
+              const stillMatchesLeave =
+                (cat === 'cuti' && (codeL.includes('cuti') || codeL.includes('leave'))) ||
+                (cat === 'sakit' && (codeL.includes('sakit') || codeL.includes('sick'))) ||
+                (cat === 'ijin' && (codeL.includes('ijin') || codeL.includes('izin') || codeL.includes('permit')));
+              if (!stillMatchesLeave) return;
+            }
             addEntry({
               key: `leave-${leave.id}-${d}`,
               kind: 'leave',
@@ -262,7 +321,7 @@ export const RequestLeaveCalendar: React.FC<RequestLeaveCalendarProps> = ({
     }
 
     return map;
-  }, [requests, leaves, typeFilter]);
+  }, [requests, leaves, schedules, typeFilter]);
 
   const getUniqueAvatars = (entries: CalendarEntry[]) => {
     const seen = new Set<string>();

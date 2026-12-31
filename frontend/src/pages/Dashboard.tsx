@@ -439,7 +439,7 @@ export const Dashboard: React.FC = () => {
             <span>Live Workspace</span>
           </button>
 
-          <div className="w-56 sm:w-64">
+          <div className="w-44 sm:w-48">
             <ModernDatePicker
               value={selectedDate}
               onChange={setSelectedDate}

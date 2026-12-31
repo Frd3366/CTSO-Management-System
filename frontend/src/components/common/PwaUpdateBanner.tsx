@@ -47,7 +47,11 @@ export const PwaUpdateBanner: React.FC = () => {
       <span className="font-semibold">New CMS version available</span>
       <button
         type="button"
-        onClick={() => window.location.reload()}
+        onClick={() => {
+          const nextUrl = new URL(window.location.href);
+          nextUrl.searchParams.set('_r', String(Date.now()));
+          window.location.replace(nextUrl.toString());
+        }}
         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F9C900] hover:bg-[#E5B800] text-[#111111] font-bold cursor-pointer"
       >
         <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />

@@ -10,9 +10,28 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.15.0';
+export const APP_VERSION = 'v1.15.1';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.15.1',
+    date: '31 Dec 2026',
+    title: 'Global Borderless Tonal UI, Calendar Schedule Sync & Mobile PWA Hard Refresh',
+    changes: [
+      {
+        type: 'fix',
+        text: 'Fixed Refresh Access on mobile PWA (iOS/Android standalone) by clearing CacheStorage, updating the Service Worker, and reloading with a cache-busting URL.',
+      },
+      {
+        type: 'fix',
+        text: 'Synced Requests & Leaves Calendar with manual Schedule overrides so dates changed manually in Schedule no longer display stale leave/request badges.',
+      },
+      {
+        type: 'improve',
+        text: 'Applied global borderless tonal-surface styling, restricted Schedule Fatigue Warning to Admin/SPV only, adjusted Analytics consecutive workday threshold to > 6 days, updated My Status labels/calendar icon background, and compacted the Dashboard date picker width.',
+      },
+    ],
+  },
   {
     version: 'v1.15.0',
     date: '30 Dec 2026',

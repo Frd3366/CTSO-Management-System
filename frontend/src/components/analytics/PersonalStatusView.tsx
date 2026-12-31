@@ -700,10 +700,10 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
               </div>
             </div>
 
-            {/* Daily Job */}
+            {/* Jobdesk */}
             <div className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
-                Daily Job
+                Jobdesk
               </div>
               <div className="mt-2 flex items-center gap-2 flex-wrap">
                 {isTodayOff ? (
