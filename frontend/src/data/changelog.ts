@@ -10,9 +10,20 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.16.1';
+export const APP_VERSION = 'v1.16.2';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.16.2',
+    date: '02 Jan 2027',
+    title: 'Schedule Consecutive Work Streaks (> 6 Days) Alert',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Added a dedicated orange Consecutive Work Streaks (> 6 days) alert banner on the Schedule page (Admin & SPV only), separated from the rose Short Rest Turnaround (< 9h) fatigue warning.',
+      },
+    ],
+  },
   {
     version: 'v1.16.1',
     date: '02 Jan 2027',

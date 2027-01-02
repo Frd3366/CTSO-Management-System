@@ -27,6 +27,7 @@ import { EmployeeAssignmentCard } from '../components/common/EmployeeAssignmentC
 import {
   getFridayMiddayWarning,
   detectClopeningConflicts,
+  detectConsecutiveWorkStreaks,
   isFridayDate,
   isMiddayOrSiangShift,
   isMuslimMaleEmployee
@@ -1256,29 +1257,61 @@ export const ShiftSchedule: React.FC = () => {
               : monthlyDays.map((d) => d.iso)
         );
         const clopenings = detectClopeningConflicts(visibleSchedules, shifts, activeDateSet, 9);
-        if (clopenings.length === 0) return null;
+        const activeDatesArr = Array.from(activeDateSet);
+        const streaks = detectConsecutiveWorkStreaks(visibleSchedules, shifts, 7).filter((s) =>
+          activeDatesArr.some((d) => d >= s.startDate && d <= s.endDate)
+        );
+        if (clopenings.length === 0 && streaks.length === 0) return null;
 
         return (
-          <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 rounded-2xl p-3.5 flex items-start gap-2.5 text-rose-900 dark:text-rose-200">
-            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="text-xs leading-relaxed">
-              <div className="font-bold">
-                Fatigue Warning: Short rest turnaround (&lt; 9h) detected ({clopenings.length})
+          <div className="space-y-2.5">
+            {clopenings.length > 0 && (
+              <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 rounded-2xl p-3.5 flex items-start gap-2.5 text-rose-900 dark:text-rose-200">
+                <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="text-xs leading-relaxed">
+                  <div className="font-bold">
+                    Fatigue Warning: Short rest turnaround (&lt; 9h) detected ({clopenings.length})
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-rose-800 dark:text-rose-300 mt-1">
+                    {clopenings.slice(0, 8).map((c) => (
+                      <span key={`${c.employeeId}-${c.prevDate}-${c.nextDate}`} className="inline-flex items-center gap-1">
+                        <span aria-hidden="true">&bull;</span>
+                        <span>
+                          {c.employeeName}: {c.prevShift} ({formatDateDMY(c.prevDate)}) → {c.nextShift} ({formatDateDMY(c.nextDate)}) [{c.restHours}h rest]
+                        </span>
+                      </span>
+                    ))}
+                    {clopenings.length > 8 && (
+                      <span className="font-semibold">+{clopenings.length - 8} more</span>
+                    )}
+                  </div>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-rose-800 dark:text-rose-300 mt-1">
-                {clopenings.slice(0, 8).map((c) => (
-                  <span key={`${c.employeeId}-${c.prevDate}-${c.nextDate}`} className="inline-flex items-center gap-1">
-                    <span aria-hidden="true">&bull;</span>
-                    <span>
-                      {c.employeeName}: {c.prevShift} ({formatDateDMY(c.prevDate)}) → {c.nextShift} ({formatDateDMY(c.nextDate)}) [{c.restHours}h rest]
-                    </span>
-                  </span>
-                ))}
-                {clopenings.length > 8 && (
-                  <span className="font-semibold">+{clopenings.length - 8} more</span>
-                )}
+            )}
+
+            {streaks.length > 0 && (
+              <div className="bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800/60 rounded-2xl p-3.5 flex items-start gap-2.5 text-orange-900 dark:text-orange-200">
+                <AlertTriangle className="w-4 h-4 text-orange-600 dark:text-orange-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="text-xs leading-relaxed">
+                  <div className="font-bold">
+                    Consecutive Work Streaks (&gt; 6 days) detected ({streaks.length})
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-orange-800 dark:text-orange-300 mt-1">
+                    {streaks.slice(0, 8).map((s) => (
+                      <span key={`${s.employeeId}-${s.startDate}-${s.endDate}`} className="inline-flex items-center gap-1">
+                        <span aria-hidden="true">&bull;</span>
+                        <span>
+                          {s.employeeName}: {s.streakDays}d ({formatDateDMY(s.startDate)} – {formatDateDMY(s.endDate)})
+                        </span>
+                      </span>
+                    ))}
+                    {streaks.length > 8 && (
+                      <span className="font-semibold">+{streaks.length - 8} more</span>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         );
       })()}
