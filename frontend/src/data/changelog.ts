@@ -10,9 +10,32 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.15.1';
+export const APP_VERSION = 'v1.16.0';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.16.0',
+    date: '02 Jan 2027',
+    title: 'Daily Pipeline Drag & Drop, Weekly Operations Overview & Dynamic UI Refinements',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Added native HTML5 Drag & Drop in Daily Pipeline View across Schedule, Jobdesk, and Agents (Admin & SPV) with full business rule validation and Undo support.',
+      },
+      {
+        type: 'feat',
+        text: 'Added No Shift pipeline column in Schedule and No Jobdesk pipeline column in Jobdesk with dynamic 1-employee default height scaling across all three pipeline views.',
+      },
+      {
+        type: 'feat',
+        text: 'Added interactive Weekly Operations Overview chart (Shift, Jobdesk, Off & Leaves, Hub tabs with WoW delta and click-to-jump dates) on Operations Dashboard and made Jobdesk Allocation Today height fully dynamic.',
+      },
+      {
+        type: 'improve',
+        text: 'Replaced Dark/Light mode icon with an animated Sun/Moon toggle switch, reordered & spaced sidebar footer controls, made Jobdesk Master task descriptions auto-grow, and fixed long text wrapping in Jobdesk Details.',
+      },
+    ],
+  },
   {
     version: 'v1.15.1',
     date: '31 Dec 2026',

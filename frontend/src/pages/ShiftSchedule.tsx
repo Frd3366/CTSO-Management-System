@@ -97,6 +97,8 @@ export const ShiftSchedule: React.FC = () => {
 
   // View state: daily kanban, weekly table, monthly table (PRD 5.2, 5.3, 5.4)
   const [viewMode, setViewMode] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+  const [draggedAssignmentId, setDraggedAssignmentId] = useState<string | null>(null);
+  const [dragOverShiftCode, setDragOverShiftCode] = useState<string | null>(null);
 
   // Active anchor date
   const [currentDateStr, setCurrentDateStr] = useState<string>(() => getTodayIso());
@@ -641,6 +643,79 @@ export const ShiftSchedule: React.FC = () => {
     }
 
     setIsManualModalOpen(false);
+  };
+
+  const handleDropToShift = (targetShiftCode: string | null, e: React.DragEvent) => {
+    e.preventDefault();
+    if (!canManageSchedule) return;
+    const rawId = e.dataTransfer.getData('text/plain') || draggedAssignmentId;
+    setDraggedAssignmentId(null);
+    setDragOverShiftCode(null);
+    if (!rawId) return;
+
+    // Drop onto "No Shift" column -> remove explicit shift assignment
+    if (targetShiftCode === null) {
+      if (rawId.startsWith('no_shift_') || rawId.startsWith('auto_off_')) return;
+      const existing = schedules.find((s) => s.id === rawId);
+      if (!existing) return;
+      deleteSchedule(existing.id, {
+        undoScope: 'schedule',
+        undoLabel: `Remove shift ${existing.employeeName} (${existing.date})`
+      });
+      showToast(`Moved ${existing.employeeName} to No Shift.`, 'info');
+      return;
+    }
+
+    const targetIsOff = isOffShiftCode(targetShiftCode, shifts);
+
+    if (rawId.startsWith('auto_off_') || rawId.startsWith('no_shift_')) {
+      const isAutoOff = rawId.startsWith('auto_off_');
+      const prefix = isAutoOff ? `auto_off_${currentDateStr}_` : `no_shift_${currentDateStr}_`;
+      const empId = rawId.startsWith(prefix) ? rawId.slice(prefix.length) : '';
+      const emp = employees.find((item) => item.id === empId);
+      if (!emp || (isAutoOff && targetShiftCode === 'OFF')) return;
+
+      const fridayWarning = getFridayMiddayWarning(currentDateStr, targetShiftCode, emp, shifts);
+      const res = addSchedule(
+        {
+          employeeId: emp.id,
+          employeeName: emp.name,
+          employeeCode: emp.employeeNo,
+          date: currentDateStr,
+          shiftCode: targetShiftCode,
+          location: targetIsOff ? undefined : (emp.defaultLocation || 'Badung'),
+          publicationStatus: 'Published'
+        },
+        { undoScope: 'schedule', undoLabel: `Move ${emp.name} to ${targetShiftCode} (${currentDateStr})` }
+      );
+      if (!res.success) {
+        showToast(res.error || 'Failed to move shift.', 'error');
+        return;
+      }
+      showToast(fridayWarning || `Moved ${emp.name} to ${targetShiftCode}.`, fridayWarning ? 'warning' : 'success');
+      return;
+    }
+
+    const existing = schedules.find((s) => s.id === rawId);
+    if (!existing || existing.shiftCode === targetShiftCode) return;
+
+    const emp = employees.find((item) => item.id === existing.employeeId || item.employeeNo === existing.employeeCode);
+    const fridayWarning = emp ? getFridayMiddayWarning(existing.date, targetShiftCode, emp, shifts) : null;
+    const res = updateSchedule(
+      existing.id,
+      {
+        shiftCode: targetShiftCode,
+        jobdeskCode: targetIsOff ? undefined : existing.jobdeskCode,
+        agent: targetIsOff ? undefined : existing.agent,
+        location: targetIsOff ? undefined : (existing.location || emp?.defaultLocation || 'Badung')
+      },
+      { undoScope: 'schedule', undoLabel: `Move ${existing.employeeName} to ${targetShiftCode} (${existing.date})` }
+    );
+    if (!res.success) {
+      showToast(res.error || 'Failed to move shift.', 'error');
+      return;
+    }
+    showToast(fridayWarning || `Moved ${existing.employeeName} to ${targetShiftCode}.`, fridayWarning ? 'warning' : 'success');
   };
 
   // Delete Assignment
@@ -1268,9 +1343,21 @@ export const ShiftSchedule: React.FC = () => {
         const isDailyAutoOffDay =
           parseLocalDate(currentDateStr).getDay() === 0 || Boolean(holidays[currentDateStr]);
         const explicitDailySchedules = visibleSchedules.filter((s) => s.date === currentDateStr);
+        const noShiftEmployees = !isDailyAutoOffDay
+          ? filteredEmployees.filter(
+              (emp) =>
+                emp.status !== 'inactive' &&
+                !explicitDailySchedules.some(
+                  (s) =>
+                    s.employeeId === emp.id ||
+                    s.employeeId === emp.employeeNo ||
+                    s.employeeCode === emp.employeeNo
+                )
+            )
+          : [];
 
         return (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5 items-start">
           {orderedDailyShifts.map((sh) => {
             const shIsOff = isOffShiftCode(sh.code, shifts);
             const hasEmpFilter = selectedEmployeeIds.length > 0;
@@ -1328,10 +1415,26 @@ export const ShiftSchedule: React.FC = () => {
               );
             });
 
+            const isDropTarget = canManageSchedule && dragOverShiftCode === sh.code;
+
             return (
               <div
                 key={sh.id}
-                className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col"
+                onDragOver={(e) => {
+                  if (!canManageSchedule) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverShiftCode !== sh.code) setDragOverShiftCode(sh.code);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setDragOverShiftCode((prev) => (prev === sh.code ? null : prev));
+                  }
+                }}
+                onDrop={(e) => handleDropToShift(sh.code, e)}
+                className={`bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col transition-all ${
+                  isDropTarget ? 'ring-2 ring-[#F9C900] bg-amber-50/40 dark:bg-amber-500/[0.06]' : ''
+                }`}
               >
                 {/* Dynamic Shift Column Header */}
                 <div
@@ -1357,11 +1460,11 @@ export const ShiftSchedule: React.FC = () => {
                 </div>
 
                 {/* Column Cards */}
-                <div className="p-2.5 flex flex-col gap-2 flex-1 min-h-[220px] bg-slate-50/50 dark:bg-white/[0.02]">
+                <div className="p-2.5 flex flex-col gap-2 bg-slate-50/50 dark:bg-white/[0.02]">
                   {items.length === 0 && pendingItems.length === 0 ? (
-                    <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-[11px] text-slate-400 dark:text-gray-500">Empty</div>
+                    <div className="min-h-[72px] flex items-center justify-center text-center text-[11px] text-slate-400 dark:text-gray-500">Empty</div>
                   ) : (
-                    <div className="space-y-2 flex-1">
+                    <div className="space-y-2">
                       {items.map((item) => {
                         const noteBadge = getScheduleNoteBadge(item.note);
                         return (
@@ -1377,6 +1480,17 @@ export const ShiftSchedule: React.FC = () => {
                             isDraft={item.publicationStatus === 'Draft'}
                             noteBadge={noteBadge}
                             employees={employees}
+                            draggable={canManageSchedule}
+                            isDragging={draggedAssignmentId === item.id}
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData('text/plain', item.id);
+                              e.dataTransfer.effectAllowed = 'move';
+                              setDraggedAssignmentId(item.id);
+                            }}
+                            onDragEnd={() => {
+                              setDraggedAssignmentId(null);
+                              setDragOverShiftCode(null);
+                            }}
                             onClick={() => {
                               if (item.id.startsWith('auto_off_')) {
                                 if (canManageSchedule) {
@@ -1440,6 +1554,88 @@ export const ShiftSchedule: React.FC = () => {
               </div>
             );
           })}
+
+          {/* No Shift Pipeline Column */}
+          <div
+            onDragOver={(e) => {
+              if (!canManageSchedule) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverShiftCode !== '__NO_SHIFT__') setDragOverShiftCode('__NO_SHIFT__');
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                setDragOverShiftCode((prev) => (prev === '__NO_SHIFT__' ? null : prev));
+              }
+            }}
+            onDrop={(e) => handleDropToShift(null, e)}
+            className={`bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col transition-all ${
+              canManageSchedule && dragOverShiftCode === '__NO_SHIFT__'
+                ? 'ring-2 ring-[#F9C900] bg-amber-50/40 dark:bg-amber-500/[0.06]'
+                : ''
+            }`}
+          >
+            <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-white dark:bg-[#18181A]">
+              <div>
+                <span className="text-xs font-black font-mono px-2.5 py-0.5 rounded-lg shadow-2xs inline-block bg-slate-200 dark:bg-white/15 text-slate-700 dark:text-slate-200">
+                  No Shift
+                </span>
+                <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono mt-1">
+                  Unscheduled
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-gray-200 border border-slate-200 dark:border-white/10 font-mono">
+                {noShiftEmployees.length}
+              </span>
+            </div>
+
+            <div
+              className={`p-2.5 flex flex-col gap-2 bg-slate-50/50 dark:bg-white/[0.02] ${
+                canManageSchedule ? 'min-h-[132px]' : 'min-h-[92px]'
+              }`}
+            >
+              {noShiftEmployees.length === 0 ? (
+                <div className="flex-1 flex items-center justify-center text-center text-[11px] text-slate-400 dark:text-gray-500">
+                  All employees scheduled
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {noShiftEmployees.map((emp) => {
+                    const virtualId = `no_shift_${currentDateStr}_${emp.id}`;
+                    return (
+                      <EmployeeAssignmentCard
+                        key={virtualId}
+                        employeeId={emp.id}
+                        employeeCode={emp.employeeNo}
+                        employeeEmail={emp.email}
+                        employeeName={emp.name}
+                        location={emp.defaultLocation || 'Badung'}
+                        dashed
+                        employees={employees}
+                        draggable={canManageSchedule}
+                        isDragging={draggedAssignmentId === virtualId}
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData('text/plain', virtualId);
+                          e.dataTransfer.effectAllowed = 'move';
+                          setDraggedAssignmentId(virtualId);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedAssignmentId(null);
+                          setDragOverShiftCode(null);
+                        }}
+                        title={canManageSchedule ? 'Click or drag to assign shift' : undefined}
+                        onClick={() => {
+                          if (canManageSchedule) {
+                            handleOpenAdd(emp.id, currentDateStr);
+                          }
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
         );
       })()}

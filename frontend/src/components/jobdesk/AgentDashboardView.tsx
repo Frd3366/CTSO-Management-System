@@ -41,6 +41,7 @@ export interface AgentDashboardViewProps {
   onOpenAddAgentModal?: () => void;
   onDeleteAgent: (name: string) => void;
   onClickAssignment: (item: ScheduleAssignment) => void;
+  onDropAssignmentToAgent?: (assignmentId: string, targetAgent: string | undefined) => void;
 }
 
 export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
@@ -61,9 +62,23 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
   onAddAgent,
   onOpenAddAgentModal,
   onDeleteAgent,
-  onClickAssignment
+  onClickAssignment,
+  onDropAssignmentToAgent
 }) => {
   const [selectedAgentFilter, setSelectedAgentFilter] = useState<string>('ALL');
+  const [draggedAssignmentId, setDraggedAssignmentId] = useState<string | null>(null);
+  const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
+  const canDrag = canManageJobdesk && agentScope === 'daily' && Boolean(onDropAssignmentToAgent);
+
+  const handleColumnDrop = (targetAgent: string | undefined, e: React.DragEvent) => {
+    e.preventDefault();
+    if (!canDrag || !onDropAssignmentToAgent) return;
+    const assignmentId = e.dataTransfer.getData('text/plain') || draggedAssignmentId;
+    setDraggedAssignmentId(null);
+    setDragOverColumn(null);
+    if (!assignmentId) return;
+    onDropAssignmentToAgent(assignmentId, targetAgent);
+  };
 
   const {
     allAgents,
@@ -395,14 +410,29 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
       </div>
 
       {/* Agent Cards Grid (includes No Agent Kanban column) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5 items-start">
         {selectedAgentFilter !== 'NO_AGENT' &&
           visibleAgentGroups.map((group) => {
             const pillStyle = getAgentPillStyle(group.name);
+            const isDropTarget = canDrag && dragOverColumn === group.name;
             return (
               <div
                 key={group.name}
-                className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col"
+                onDragOver={(e) => {
+                  if (!canDrag) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverColumn !== group.name) setDragOverColumn(group.name);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setDragOverColumn((prev) => (prev === group.name ? null : prev));
+                  }
+                }}
+                onDrop={(e) => handleColumnDrop(group.name, e)}
+                className={`bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col transition-all ${
+                  isDropTarget ? 'ring-2 ring-[#F9C900] bg-amber-50/40 dark:bg-amber-500/[0.06]' : ''
+                }`}
               >
                 {/* Agent Header */}
                 <div className="p-4 border-b border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02]">
@@ -420,9 +450,9 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                 </div>
 
                 {/* Staff List */}
-                <div className="p-3 space-y-2 flex-1 min-h-[220px]">
+                <div className="p-3 flex flex-col gap-2 min-h-[96px]">
                   {group.items.length === 0 ? (
-                    <div className="py-10 text-center text-xs text-slate-400 dark:text-gray-500 italic">
+                    <div className="flex-1 flex items-center justify-center text-center text-xs text-slate-400 dark:text-gray-500 italic">
                       No personnel in {group.name} for this period.
                     </div>
                   ) : (
@@ -444,7 +474,18 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                           cardClassName={pillStyle.bg}
                           noteBadge={noteBadge}
                           employees={employees}
-                          title={canManageJobdesk ? 'Click to change Agent' : 'Click to view details'}
+                          draggable={canDrag}
+                          isDragging={draggedAssignmentId === item.id}
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData('text/plain', item.id);
+                            e.dataTransfer.effectAllowed = 'move';
+                            setDraggedAssignmentId(item.id);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedAssignmentId(null);
+                            setDragOverColumn(null);
+                          }}
+                          title={canDrag ? 'Click or drag to change Agent' : canManageJobdesk ? 'Click to change Agent' : 'Click to view details'}
                           onClick={() => onClickAssignment(item)}
                         />
                       );
@@ -457,7 +498,25 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
 
         {/* No Agent Kanban Column */}
         {(selectedAgentFilter === 'ALL' || selectedAgentFilter === 'NO_AGENT') && (
-          <div className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col">
+          <div
+            onDragOver={(e) => {
+              if (!canDrag) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverColumn !== '__NO_AGENT__') setDragOverColumn('__NO_AGENT__');
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                setDragOverColumn((prev) => (prev === '__NO_AGENT__' ? null : prev));
+              }
+            }}
+            onDrop={(e) => handleColumnDrop(undefined, e)}
+            className={`bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col transition-all ${
+              canDrag && dragOverColumn === '__NO_AGENT__'
+                ? 'ring-2 ring-[#F9C900] bg-amber-50/40 dark:bg-amber-500/[0.06]'
+                : ''
+            }`}
+          >
             {/* No Agent Header */}
             <div className="p-4 border-b border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02]">
               <div className="flex items-center justify-between gap-2">
@@ -472,9 +531,9 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
             </div>
 
             {/* Staff List */}
-            <div className="p-3 space-y-2 flex-1 min-h-[220px]">
+            <div className="p-3 flex flex-col gap-2 min-h-[96px]">
               {unassignedItems.length === 0 ? (
-                <div className="py-10 text-center text-xs text-slate-400 dark:text-gray-500 italic">
+                <div className="flex-1 flex items-center justify-center text-center text-xs text-slate-400 dark:text-gray-500 italic">
                   All on-duty personnel already have an Agent.
                 </div>
               ) : (
@@ -496,7 +555,18 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                       noteBadge={noteBadge}
                       dashed
                       employees={employees}
-                      title={canManageJobdesk ? 'Click to assign Agent' : 'Click to view details'}
+                      draggable={canDrag}
+                      isDragging={draggedAssignmentId === item.id}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', item.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                        setDraggedAssignmentId(item.id);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedAssignmentId(null);
+                        setDragOverColumn(null);
+                      }}
+                      title={canDrag ? 'Click or drag to assign Agent' : canManageJobdesk ? 'Click to assign Agent' : 'Click to view details'}
                       onClick={() => onClickAssignment(item)}
                     />
                   );

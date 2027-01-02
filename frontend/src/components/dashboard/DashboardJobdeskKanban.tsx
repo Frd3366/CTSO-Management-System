@@ -45,7 +45,7 @@ export const DashboardJobdeskKanban: React.FC<DashboardJobdeskKanbanProps> = ({
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
         {columns.map((col) => (
           <div
             key={col.code}
@@ -66,9 +66,9 @@ export const DashboardJobdeskKanban: React.FC<DashboardJobdeskKanbanProps> = ({
               </span>
             </div>
 
-            <div className="p-2 space-y-1.5 max-h-[168px] overflow-y-auto">
+            <div className="p-2 space-y-1.5">
               {col.items.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400 italic">
+                <div className="py-4 text-center text-xs text-slate-400 italic">
                   No personnel assigned to {col.code}.
                 </div>
               ) : (

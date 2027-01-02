@@ -75,6 +75,8 @@ export const JobdeskView: React.FC = () => {
   const { showToast } = useToast();
 
   const [viewMode, setViewMode] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+  const [draggedJobdeskAssignmentId, setDraggedJobdeskAssignmentId] = useState<string | null>(null);
+  const [dragOverJobdeskCode, setDragOverJobdeskCode] = useState<string | null>(null);
   const [selectedJobdeskCode, setSelectedJobdeskCode] = useState<string | null>(null);
   const [expandedTaskIdx, setExpandedTaskIdx] = useState<number | null>(null);
   const [isEditingJobdeskMaster, setIsEditingJobdeskMaster] = useState(false);
@@ -522,6 +524,79 @@ export const JobdeskView: React.FC = () => {
     setIsAddModalOpen(false);
   };
 
+  const handleDropToJobdesk = (targetJobdeskCode: string | undefined, e: React.DragEvent) => {
+    e.preventDefault();
+    if (!canManageJobdesk) return;
+    const assignmentId = e.dataTransfer.getData('text/plain') || draggedJobdeskAssignmentId;
+    setDraggedJobdeskAssignmentId(null);
+    setDragOverJobdeskCode(null);
+    if (!assignmentId) return;
+
+    const existing = schedules.find((s) => s.id === assignmentId);
+    if (!existing) return;
+
+    const currentCode = (existing.jobdeskCode || '').trim() || undefined;
+    const nextCode = (targetJobdeskCode || '').trim() || undefined;
+    if (currentCode === nextCode) return;
+
+    if (nextCode && isOffShiftCode(existing.shiftCode, shifts)) {
+      showToast(
+        `Employee ${existing.employeeName} is off duty (${existing.shiftCode}) on ${existing.date}.`,
+        'error'
+      );
+      return;
+    }
+
+    const res = updateSchedule(
+      existing.id,
+      { jobdeskCode: nextCode },
+      {
+        undoScope: 'jobdesk',
+        undoLabel: nextCode
+          ? `Move ${existing.employeeName} to ${nextCode} (${existing.date})`
+          : `Clear jobdesk for ${existing.employeeName} (${existing.date})`
+      }
+    );
+    if (!res.success) {
+      showToast(res.error || 'Failed to move jobdesk.', 'error');
+      return;
+    }
+
+    if (
+      nextCode &&
+      nextCode.toUpperCase() === 'CT1' &&
+      isFridayDate(existing.date) &&
+      isMorningOrMiddayShift(existing.shiftCode, shifts)
+    ) {
+      const simulated = schedules.map((s) =>
+        s.id === existing.id ? { ...s, jobdeskCode: nextCode } : s
+      );
+      const conflicts = getFridayCt1MuslimMaleConflicts(
+        simulated,
+        activeEmployees,
+        shifts,
+        new Set([existing.date])
+      );
+      if (conflicts.length > 0) {
+        const names = conflicts[0].entries
+          .map((item) => `${item.emp.name} (${item.schedule.shiftCode})`)
+          .join(', ');
+        showToast(
+          `Moved ${existing.employeeName} to CT1. Friday Warning: ${conflicts[0].entries.length} Muslim male CTSO staff on CT1 Morning/Midday shift (${names}).`,
+          'warning'
+        );
+        return;
+      }
+    }
+
+    showToast(
+      nextCode
+        ? `Moved ${existing.employeeName} to ${nextCode}.`
+        : `Moved ${existing.employeeName} to No Jobdesk.`,
+      nextCode ? 'success' : 'info'
+    );
+  };
+
   const handleDeleteJobdesk = (scheduleId: string) => {
     const target = schedules.find((s) => s.id === scheduleId);
     const res = updateSchedule(
@@ -856,8 +931,26 @@ export const JobdeskView: React.FC = () => {
       })()}
 
       {/* VIEW 1: DAILY KANBAN (PRD Section 6.2) — Unified card sizing matching Agents page */}
-      {viewMode === 'daily' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
+      {viewMode === 'daily' && (() => {
+        const noJobdeskItems = sortByEmployeeOrder(
+          visibleSchedules.filter((s) => {
+            if (s.date !== currentDateStr) return false;
+            if (isOffShiftCode(s.shiftCode, shifts)) return false;
+            if ((s.jobdeskCode || '').trim()) return false;
+            if (selectedEmployeeIds.length === 0) return true;
+            return filteredEmployees.some(
+              (emp) =>
+                s.employeeId === emp.id ||
+                s.employeeId === emp.employeeNo ||
+                s.employeeCode === emp.employeeNo
+            );
+          }),
+          (s) => s.employeeName || '',
+          sortMode
+        );
+
+        return (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5 items-start">
           {jobdeskCards.map((col) => {
             const getShiftRank = (code: string) => {
               const idx = shifts.findIndex((s) => s.code.toLowerCase() === (code || '').toLowerCase());
@@ -906,10 +999,26 @@ export const JobdeskView: React.FC = () => {
               return 0;
             });
 
+            const isDropTarget = canManageJobdesk && dragOverJobdeskCode === col.code;
+
             return (
               <div
                 key={col.code}
-                className="bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col"
+                onDragOver={(e) => {
+                  if (!canManageJobdesk) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverJobdeskCode !== col.code) setDragOverJobdeskCode(col.code);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setDragOverJobdeskCode((prev) => (prev === col.code ? null : prev));
+                  }
+                }}
+                onDrop={(e) => handleDropToJobdesk(col.code, e)}
+                className={`bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col transition-all ${
+                  isDropTarget ? 'ring-2 ring-[#F9C900] bg-amber-50/40 dark:bg-amber-500/[0.06]' : ''
+                }`}
               >
                 {/* Jobdesk Header */}
                 <div className="p-4 border-b border-slate-100 dark:border-white/10 space-y-2 bg-slate-50/70 dark:bg-white/[0.02]">
@@ -946,9 +1055,9 @@ export const JobdeskView: React.FC = () => {
                 </div>
 
                 {/* Staff List */}
-                <div className="p-3 space-y-2 flex-1 min-h-[220px]">
+                <div className="p-3 flex flex-col gap-2 min-h-[96px]">
                   {dailyItems.length === 0 ? (
-                    <div className="py-10 text-center text-xs text-slate-400 dark:text-gray-500 italic">
+                    <div className="flex-1 flex items-center justify-center text-center text-xs text-slate-400 dark:text-gray-500 italic">
                       No personnel assigned to {col.code} on this date.
                     </div>
                   ) : (
@@ -969,7 +1078,18 @@ export const JobdeskView: React.FC = () => {
                           cardClassName={getJobdeskBadgeStyle(col.code).card}
                           noteBadge={getScheduleNoteBadge(item.note)}
                           employees={employees}
-                          title={canManageJobdesk ? 'Click to change jobdesk' : 'Click to view details & notes'}
+                          draggable={canManageJobdesk}
+                          isDragging={draggedJobdeskAssignmentId === item.id}
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData('text/plain', item.id);
+                            e.dataTransfer.effectAllowed = 'move';
+                            setDraggedJobdeskAssignmentId(item.id);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedJobdeskAssignmentId(null);
+                            setDragOverJobdeskCode(null);
+                          }}
+                          title={canManageJobdesk ? 'Click or drag to change jobdesk' : 'Click to view details & notes'}
                           onClick={() => {
                             if (canManageJobdesk) {
                               handleOpenAddJobdesk(item.jobdeskCode, item.date, item.employeeId);
@@ -997,8 +1117,96 @@ export const JobdeskView: React.FC = () => {
               </div>
             );
           })}
+
+          {/* No Jobdesk Pipeline Column */}
+          <div
+            onDragOver={(e) => {
+              if (!canManageJobdesk) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverJobdeskCode !== '__NO_JOBDESK__') setDragOverJobdeskCode('__NO_JOBDESK__');
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                setDragOverJobdeskCode((prev) => (prev === '__NO_JOBDESK__' ? null : prev));
+              }
+            }}
+            onDrop={(e) => handleDropToJobdesk(undefined, e)}
+            className={`bg-white dark:bg-[#18181A] rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col transition-all ${
+              canManageJobdesk && dragOverJobdeskCode === '__NO_JOBDESK__'
+                ? 'ring-2 ring-[#F9C900] bg-amber-50/40 dark:bg-amber-500/[0.06]'
+                : ''
+            }`}
+          >
+            <div className="p-4 border-b border-slate-100 dark:border-white/10 space-y-2 bg-slate-50/70 dark:bg-white/[0.02]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black font-mono px-3 py-1 rounded-full shadow-2xs inline-flex items-center gap-1.5 bg-slate-200 dark:bg-white/15 text-slate-700 dark:text-slate-200">
+                  <span className="w-2 h-2 rounded-full bg-slate-500 dark:bg-slate-400" />
+                  <span>No Jobdesk</span>
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-white dark:bg-white/10 border border-slate-200 dark:border-white/15 text-[10px] font-bold font-mono text-slate-600 dark:text-slate-300 shrink-0">
+                  {noJobdeskItems.length} employees
+                </span>
+              </div>
+              <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 leading-snug truncate">
+                On-duty without Jobdesk
+              </h3>
+            </div>
+
+            <div
+              className={`p-3 flex flex-col gap-2 ${
+                canManageJobdesk ? 'min-h-[148px]' : 'min-h-[96px]'
+              }`}
+            >
+              {noJobdeskItems.length === 0 ? (
+                <div className="flex-1 flex items-center justify-center text-center text-xs text-slate-400 dark:text-gray-500 italic">
+                  All on-duty personnel already have a jobdesk.
+                </div>
+              ) : (
+                noJobdeskItems.map((item) => {
+                  const loc =
+                    item.location ||
+                    employees.find((e) => e.id === item.employeeId || e.employeeNo === item.employeeCode)?.defaultLocation ||
+                    '-';
+                  return (
+                    <EmployeeAssignmentCard
+                      key={item.id}
+                      employeeId={item.employeeId}
+                      employeeCode={item.employeeCode}
+                      employeeName={item.employeeName}
+                      shiftCode={item.shiftCode}
+                      location={loc}
+                      dashed
+                      noteBadge={getScheduleNoteBadge(item.note)}
+                      employees={employees}
+                      draggable={canManageJobdesk}
+                      isDragging={draggedJobdeskAssignmentId === item.id}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', item.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                        setDraggedJobdeskAssignmentId(item.id);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedJobdeskAssignmentId(null);
+                        setDragOverJobdeskCode(null);
+                      }}
+                      title={canManageJobdesk ? 'Click or drag to assign jobdesk' : 'Click to view details & notes'}
+                      onClick={() => {
+                        if (canManageJobdesk) {
+                          handleOpenAddJobdesk(undefined, item.date, item.employeeId);
+                        } else {
+                          setSelectedAssignmentForView(item);
+                        }
+                      }}
+                    />
+                  );
+                })
+              )}
+            </div>
+          </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* VIEW 2: WEEKLY TABLE (PRD Section 6.2) */}
       {viewMode === 'weekly' && (
@@ -1957,7 +2165,7 @@ export const JobdeskView: React.FC = () => {
                                 className="w-1.5 h-1.5 rounded-full shrink-0"
                                 style={{ backgroundColor: selectedJobdeskDetail.color || '#0284C7' }}
                               />
-                              <span className="leading-relaxed font-semibold truncate">{task.title}</span>
+                              <span className="leading-relaxed font-semibold break-words [overflow-wrap:anywhere]">{task.title}</span>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
                               {task.detail && (
@@ -1973,7 +2181,7 @@ export const JobdeskView: React.FC = () => {
                           {isExpanded && (
                             <div className="px-3.5 pb-3 pt-1 border-t border-slate-100 dark:border-white/10 text-xs">
                               {task.detail ? (
-                                <p className="text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                                <p className="text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                                   {task.detail}
                                 </p>
                               ) : (

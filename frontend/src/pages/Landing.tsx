@@ -428,12 +428,25 @@ export const Landing: React.FC<LandingProps> = ({ openAuthModal = false }) => {
 
             <button
               type="button"
+              role="switch"
+              aria-checked={theme === 'dark'}
               onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="p-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-neutral-200 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Toggle Dark Mode"
+              title={theme === 'dark' ? 'Dark Mode: On' : 'Dark Mode: Off'}
+              className={`relative inline-flex items-center w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD416] ${
+                theme === 'dark' ? 'bg-[#FFD416]' : 'bg-slate-200 hover:bg-slate-300'
+              }`}
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-[#FFD416]" /> : <Moon className="w-4 h-4" />}
+              <span
+                aria-hidden="true"
+                className={`flex items-center justify-center w-5 h-5 rounded-full shadow-xs transition-transform duration-200 ${
+                  theme === 'dark'
+                    ? 'translate-x-5 bg-[#111111] text-[#FFD416]'
+                    : 'translate-x-0 bg-white text-amber-500'
+                }`}
+              >
+                {theme === 'dark' ? <Moon className="w-3 h-3" /> : <Sun className="w-3 h-3" />}
+              </span>
             </button>
 
             {isAuthenticated ? (

@@ -22,6 +22,7 @@ import { DashboardKpiRow } from '../components/dashboard/DashboardKpiRow';
 import { DashboardJobdeskKanban } from '../components/dashboard/DashboardJobdeskKanban';
 import { DashboardShiftDistribution } from '../components/dashboard/DashboardShiftDistribution';
 import { DashboardDirectoryTable } from '../components/dashboard/DashboardDirectoryTable';
+import { DashboardWeeklyChart } from '../components/dashboard/DashboardWeeklyChart';
 import { DashboardDetailModal } from '../components/dashboard/DashboardModals';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 
@@ -500,13 +501,17 @@ export const Dashboard: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 lg:relative">
           <div className="flex flex-col gap-6 lg:absolute lg:inset-0">
-            <DashboardJobdeskKanban
-              columns={kanbanColumns}
-              totalWorking={kpis.workingToday}
+            <DashboardWeeklyChart
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+              locationFilter={locationFilter}
+              schedules={schedules}
               employees={employees}
               empMap={empMap}
-              onOpenJobdeskPage={() => navigate('/jobdesk')}
-              onSelectCard={(item) => openKpiDetail(`Assignment Detail: ${item.employeeName}`, [item])}
+              shifts={shifts}
+              jobdesks={jobdesks}
+              requests={requests}
+              leaves={leaves}
             />
 
             <DashboardDirectoryTable
@@ -542,6 +547,16 @@ export const Dashboard: React.FC = () => {
           />
         </div>
       </div>
+
+      {/* Jobdesk Allocation Today */}
+      <DashboardJobdeskKanban
+        columns={kanbanColumns}
+        totalWorking={kpis.workingToday}
+        employees={employees}
+        empMap={empMap}
+        onOpenJobdeskPage={() => navigate('/jobdesk')}
+        onSelectCard={(item) => openKpiDetail(`Assignment Detail: ${item.employeeName}`, [item])}
+      />
 
       {/* Detail Modal */}
       <DashboardDetailModal

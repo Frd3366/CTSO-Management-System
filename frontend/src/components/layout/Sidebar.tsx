@@ -8,8 +8,6 @@ import { APP_VERSION } from '../../data/changelog';
 import { getDeviceNotifState, toggleDeviceNotifications } from '../../hooks/useDeviceNotifications';
 import { getEmployeeAvatarColor, getAvatarInitials } from '../../utils/avatarColors';
 import cmsLogo from '../../assets/cms-logo.jpeg';
-import themeLightIcon from '../../assets/theme-light.png';
-import themeDarkIcon from '../../assets/theme-dark.png';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -598,21 +596,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </nav>
 
-        <div className="p-3 shrink-0">
-          <div className={`flex items-center ${isCollapsed ? 'flex-col gap-2' : 'justify-between px-2'}`}>
+        <div className="px-3 pt-2 pb-4 shrink-0">
+          <div className={`flex items-center ${isCollapsed ? 'flex-col gap-3' : 'justify-around px-1'}`}>
             <button
               type="button"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="p-2.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
-              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              onClick={toggleCollapse}
+              aria-expanded={!isCollapsed}
+              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="hidden lg:flex p-2.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
+              title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
             >
-              <img
-                src={theme === 'dark' ? themeLightIcon : themeDarkIcon}
-                alt=""
-                aria-hidden="true"
-                className="w-4 h-4 object-contain brightness-0 invert"
-              />
+              {isCollapsed ? <ChevronsRight className="w-4 h-4" aria-hidden="true" /> : <ChevronsLeft className="w-4 h-4" aria-hidden="true" />}
             </button>
 
             <NavLink
@@ -633,13 +627,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             <button
               type="button"
-              onClick={toggleCollapse}
-              aria-expanded={!isCollapsed}
-              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="hidden lg:flex p-2.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
-              title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+              role="switch"
+              aria-checked={theme === 'dark'}
+              onClick={toggleTheme}
+              aria-label="Toggle Dark Mode"
+              title={theme === 'dark' ? 'Dark Mode: On' : 'Dark Mode: Off'}
+              className={`relative inline-flex items-center w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD416] ${
+                theme === 'dark' ? 'bg-[#FFD416]' : 'bg-white/20 hover:bg-white/30'
+              }`}
             >
-              {isCollapsed ? <ChevronsRight className="w-4 h-4" aria-hidden="true" /> : <ChevronsLeft className="w-4 h-4" aria-hidden="true" />}
+              <span
+                aria-hidden="true"
+                className={`flex items-center justify-center w-5 h-5 rounded-full shadow-xs transition-transform duration-200 ${
+                  theme === 'dark'
+                    ? 'translate-x-5 bg-[#111111] text-[#FFD416]'
+                    : 'translate-x-0 bg-white text-amber-500'
+                }`}
+              >
+                {theme === 'dark' ? <Moon className="w-3 h-3" /> : <Sun className="w-3 h-3" />}
+              </span>
             </button>
           </div>
         </div>

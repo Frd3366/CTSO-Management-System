@@ -417,6 +417,43 @@ export const AgentDashboard: React.FC = () => {
     setEditingItem(null);
   };
 
+  const handleDropToAgent = (assignmentId: string, targetAgent: string | undefined) => {
+    if (!canManageAgent) return;
+    const existing = schedules.find((s) => s.id === assignmentId);
+    if (!existing) return;
+
+    const currentAgent = (existing.agent || '').trim() || undefined;
+    const nextAgent = (targetAgent || '').trim() || undefined;
+    if (currentAgent === nextAgent) return;
+
+    const isCt1 = (existing.jobdeskCode || '').trim().toUpperCase() === 'CT1';
+    if (isCt1 && nextAgent) {
+      showToast('Operational rule: Jobdesk CT1 cannot be assigned an Agent.', 'error');
+      return;
+    }
+
+    const res = updateSchedule(
+      existing.id,
+      { agent: nextAgent },
+      {
+        undoScope: 'agent',
+        undoLabel: nextAgent
+          ? `Move ${existing.employeeName} to ${nextAgent} (${existing.date})`
+          : `Clear Agent for ${existing.employeeName} (${existing.date})`
+      }
+    );
+    if (!res.success) {
+      showToast(res.error || 'Failed to update Agent allocation.', 'error');
+      return;
+    }
+    showToast(
+      nextAgent
+        ? `Moved ${existing.employeeName} to ${nextAgent}.`
+        : `Moved ${existing.employeeName} to No Agent.`,
+      nextAgent ? 'success' : 'info'
+    );
+  };
+
   const agentUndoList = scheduleUndoStacks.agent;
   const handleUndoAgent = () => {
     if (!canManageAgent || agentUndoList.length === 0) return;
@@ -667,6 +704,7 @@ export const AgentDashboard: React.FC = () => {
           onOpenAddAgentModal={handleOpenAddAgentModal}
           onDeleteAgent={handleDeleteAgent}
           onClickAssignment={handleOpenAssignment}
+          onDropAssignmentToAgent={handleDropToAgent}
         />
       )}
 

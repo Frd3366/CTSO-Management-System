@@ -22,6 +22,10 @@ export interface EmployeeAssignmentCardProps {
   noteBadge?: { cleanText: string; dotClass: string } | null;
   title?: string;
   onClick?: () => void;
+  draggable?: boolean;
+  isDragging?: boolean;
+  onDragStart?: React.DragEventHandler<HTMLButtonElement>;
+  onDragEnd?: React.DragEventHandler<HTMLButtonElement>;
 }
 
 export const EmployeeAssignmentCard: React.FC<EmployeeAssignmentCardProps> = ({
@@ -39,7 +43,11 @@ export const EmployeeAssignmentCard: React.FC<EmployeeAssignmentCardProps> = ({
   dashed = false,
   noteBadge,
   title,
-  onClick
+  onClick,
+  draggable = false,
+  isDragging = false,
+  onDragStart,
+  onDragEnd
 }) => {
   const av = getEmployeeAvatarColor(
     [employeeId, employeeCode, employeeEmail, employeeName],
@@ -58,7 +66,12 @@ export const EmployeeAssignmentCard: React.FC<EmployeeAssignmentCardProps> = ({
       type="button"
       onClick={onClick}
       title={title}
-      className={`relative w-full text-left flex items-center gap-3 p-3 rounded-xl transition-all cursor-pointer ${
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      className={`relative w-full min-h-[72px] text-left flex items-center gap-3 p-3 rounded-xl transition-all ${
+        draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+      } ${isDragging ? 'opacity-50 scale-[0.98]' : ''} ${
         hasColoredCard
           ? `border-0 hover:opacity-95 shadow-2xs ${cardClassName}`
           : dashed

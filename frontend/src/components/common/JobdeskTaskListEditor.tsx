@@ -1,6 +1,32 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { JobdeskTaskDetail } from '../../utils/codeStyles';
+
+const AutoGrowTextarea: React.FC<{
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+}> = ({ value, onChange, placeholder }) => {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      rows={2}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-[11px] leading-relaxed text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-[#F9C900] resize-none overflow-hidden"
+    />
+  );
+};
 
 interface JobdeskTaskListEditorProps {
   tasks: JobdeskTaskDetail[];
@@ -54,7 +80,7 @@ export const JobdeskTaskListEditor: React.FC<JobdeskTaskListEditorProps> = ({
           </p>
         </div>
       ) : (
-        <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+        <div className="space-y-2 max-h-[46vh] overflow-y-auto pr-1">
           {tasks.map((task, idx) => (
             <div
               key={idx}
@@ -83,12 +109,10 @@ export const JobdeskTaskListEditor: React.FC<JobdeskTaskListEditorProps> = ({
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <textarea
-                rows={2}
+              <AutoGrowTextarea
                 value={task.detail}
-                onChange={(e) => handleUpdateTask(idx, 'detail', e.target.value)}
+                onChange={(val) => handleUpdateTask(idx, 'detail', val)}
                 placeholder="Brief task description / SOP (optional)..."
-                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-black/20 text-[11px] text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-[#F9C900] resize-none"
               />
             </div>
           ))}
