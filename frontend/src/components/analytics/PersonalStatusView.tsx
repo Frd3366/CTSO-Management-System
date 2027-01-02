@@ -70,7 +70,7 @@ const formatLeaveTypeLabel = (type: string): string => {
 
 const formatRequestTypeLabel = (type: string): string => {
   if (type === 'Shift Exchange') return 'Shift Swap';
-  if (type === 'Change Shift') return 'Shift Change Request';
+  if (type === 'Change Shift') return 'Shift Request';
   return type;
 };
 
@@ -369,7 +369,11 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
     const sumApprovedDays = (type: string, list: LeaveRecord[]) =>
       list
         .filter((l) => l.type === type && l.status === 'Approved')
-        .reduce((acc, l) => acc + countLeaveDays(l.startDate, l.endDate), 0);
+        .reduce((acc, l) => {
+          const clampedStart = l.startDate < monthRange.startIso ? monthRange.startIso : l.startDate;
+          const clampedEnd = l.endDate > monthRange.endIso ? monthRange.endIso : l.endDate;
+          return acc + countLeaveDays(clampedStart, clampedEnd);
+        }, 0);
 
     const countByType = (type: string, list: LeaveRecord[]) =>
       list.filter((l) => l.type === type).length;
@@ -380,13 +384,13 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
       cutiDaysMonth: sumApprovedDays('Cuti Tahunan', inMonth),
       sakitDaysMonth: sumApprovedDays('Izin Sakit', inMonth),
       ijinDaysMonth: sumApprovedDays('Izin Khusus', inMonth),
-      cutiCountAll: countByType('Cuti Tahunan', mine),
-      sakitCountAll: countByType('Izin Sakit', mine),
-      ijinCountAll: countByType('Izin Khusus', mine)
+      cutiCountMonth: countByType('Cuti Tahunan', inMonth),
+      sakitCountMonth: countByType('Izin Sakit', inMonth),
+      ijinCountMonth: countByType('Izin Khusus', inMonth)
     };
   }, [leaves, employeeIdentifiers, employeeNameLower, monthRange]);
 
-  // 5. Personal Shift Requests (Tukar Shift & Request Shift)
+  // 5. Personal Shift Requests (Tukar Shift & Request Shift) — scoped to selected month
   const personalRequests = useMemo(() => {
     const mine = requests
       .filter(
@@ -397,15 +401,25 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
       )
       .sort((a, b) => (b.workDate || '').localeCompare(a.workDate || ''));
 
-    const exchangeCount = mine.filter((r) => r.requestType === 'Shift Exchange').length;
-    const changeShiftCount = mine.filter((r) => r.requestType === 'Change Shift').length;
+    const inMonth = mine.filter((r) => {
+      const start = r.workDate || '';
+      const end = r.endDate || start;
+      const inPrimaryRange = Boolean(start) && end >= monthRange.startIso && start <= monthRange.endIso;
+      const inSwapDate =
+        Boolean(r.swapDate) && r.swapDate! >= monthRange.startIso && r.swapDate! <= monthRange.endIso;
+      return inPrimaryRange || inSwapDate;
+    });
+
+    const exchangeCount = inMonth.filter((r) => r.requestType === 'Shift Exchange').length;
+    const changeShiftCount = inMonth.filter((r) => r.requestType === 'Change Shift').length;
 
     return {
       all: mine,
+      inMonth,
       exchangeCount,
       changeShiftCount
     };
-  }, [requests, employeeIdentifiers, employeeNameLower]);
+  }, [requests, employeeIdentifiers, employeeNameLower, monthRange]);
 
   const cardPad = compact ? 'p-4' : 'p-5';
 
@@ -765,21 +779,26 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Data Masuk Sebulan */}
         <div className={`bg-white dark:bg-[#18181A] ${cardPad} rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5 flex flex-col`}>
-          <div className="flex items-center justify-between gap-2">
-            <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
               <h3 className="text-sm font-black text-[#0F172A] dark:text-white flex items-center gap-1.5">
-                <Briefcase className="w-4 h-4 text-[#E5B800]" />
-                <span>Attendance Data ({monthName})</span>
+                <Briefcase className="w-4 h-4 text-[#E5B800] shrink-0" />
+                <span>Attendance Data</span>
               </h3>
-              <p className="text-[11px] text-slate-500 dark:text-gray-400">
+              <div className="text-xs font-bold text-slate-600 dark:text-slate-300 mt-0.5">
+                {monthName}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-0.5">
                 Summary of active duty days, shifts, jobdesks, and agents
               </p>
             </div>
-            <div className="text-right">
+            <div className="text-center shrink-0 min-w-[72px]">
               <div className="text-2xl font-black font-mono text-[#0F172A] dark:text-white leading-none">
                 {monthlyStats.workingDays.length}
               </div>
-              <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400">Working Days</div>
+              <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1 whitespace-nowrap">
+                Working Days
+              </div>
             </div>
           </div>
 
@@ -1020,28 +1039,35 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
 
         {/* Data Libur Sebulan (Calendar View) */}
         <div className={`bg-white dark:bg-[#18181A] ${cardPad} rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs space-y-3.5 flex flex-col`}>
-          <div className="flex items-center justify-between gap-2">
-            <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
               <h3 className="text-sm font-black text-[#0F172A] dark:text-white flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-[#E5B800]" />
-                <span>Off &amp; Holiday Data ({monthName})</span>
+                <Calendar className="w-4 h-4 text-[#E5B800] shrink-0" />
+                <span>Off &amp; Holiday Data</span>
               </h3>
-              <p className="text-[11px] text-slate-500 dark:text-gray-400">
+              <div className="text-xs font-bold text-slate-600 dark:text-slate-300 mt-0.5">
+                {monthName}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-0.5">
                 Calendar of OFF days, approved leaves/permits/sick days, &amp; holiday duty
               </p>
             </div>
-            <div className="flex items-center gap-3 text-right">
-              <div>
+            <div className="grid grid-cols-2 gap-3 shrink-0 text-center">
+              <div className="min-w-[68px]">
                 <div className="text-2xl font-black font-mono text-[#0F172A] dark:text-white leading-none">
                   {monthlyStats.offDateMap.size}
                 </div>
-                <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400">Holidays</div>
+                <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1 whitespace-nowrap">
+                  Holidays
+                </div>
               </div>
-              <div className="pl-3 border-l border-slate-200 dark:border-white/10">
+              <div className="min-w-[68px]">
                 <div className="text-2xl font-black font-mono text-[#0F172A] dark:text-white leading-none">
                   {monthlyStats.holidayWorkDays.length}
                 </div>
-                <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400">Holiday Work</div>
+                <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1 whitespace-nowrap">
+                  Holiday Work
+                </div>
               </div>
             </div>
           </div>
@@ -1222,7 +1248,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 {personalLeaves.cutiDaysMonth}
               </div>
               <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
-                Leave ({personalLeaves.cutiCountAll}x)
+                Leave ({personalLeaves.cutiCountMonth}x)
               </div>
             </div>
             <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
@@ -1230,7 +1256,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 {personalLeaves.sakitDaysMonth}
               </div>
               <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
-                Sick ({personalLeaves.sakitCountAll}x)
+                Sick ({personalLeaves.sakitCountMonth}x)
               </div>
             </div>
             <div className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
@@ -1238,19 +1264,19 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 {personalLeaves.ijinDaysMonth}
               </div>
               <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
-                Permit ({personalLeaves.ijinCountAll}x)
+                Permit ({personalLeaves.ijinCountMonth}x)
               </div>
             </div>
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-white/10">
             <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 pr-1">
-              {personalLeaves.all.length === 0 ? (
+              {personalLeaves.inMonth.length === 0 ? (
                 <div className="py-5 text-center text-xs text-slate-400 italic">
-                  No personal leave, sick, or permit history yet.
+                  No personal leave, sick, or permit history in {monthName}.
                 </div>
               ) : (
-                personalLeaves.all.map((lv) => (
+                personalLeaves.inMonth.map((lv) => (
                   <div key={lv.id} className="py-2.5 flex items-start justify-between gap-2 text-xs">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -1289,7 +1315,7 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
               <span>Shift Swap &amp; Shift Requests</span>
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-gray-400">
-              History of shift swaps and shift change requests
+              Shift swaps and shift requests in {monthName}
             </p>
           </div>
 
@@ -1307,19 +1333,19 @@ export const PersonalStatusView: React.FC<PersonalStatusViewProps> = ({
                 {personalRequests.changeShiftCount}
               </div>
               <div className="text-[10px] font-bold text-slate-500 dark:text-gray-400 mt-1">
-                Shift Change
+                Shift Request
               </div>
             </div>
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-white/10">
             <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 pr-1">
-              {personalRequests.all.length === 0 ? (
+              {personalRequests.inMonth.length === 0 ? (
                 <div className="py-5 text-center text-xs text-slate-400 italic">
-                  No shift swap or shift change request history yet.
+                  No shift swap or shift request history in {monthName}.
                 </div>
               ) : (
-                personalRequests.all.map((req) => {
+                personalRequests.inMonth.map((req) => {
                   const isRequester = matchesEmployee(
                     req.requesterEmployeeId,
                     req.requesterEmployeeId,

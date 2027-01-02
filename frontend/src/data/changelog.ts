@@ -10,9 +10,28 @@ export interface ReleaseEntry {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = 'v1.16.0';
+export const APP_VERSION = 'v1.16.1';
 
 export const APP_RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.16.1',
+    date: '02 Jan 2027',
+    title: 'Dashboard No Jobdesk Column, Monthly Scoped Personal Requests & Label Polish',
+    changes: [
+      {
+        type: 'feat',
+        text: 'Added No Jobdesk column to Dashboard Jobdesk Allocation Today so on-duty personnel without a jobdesk are immediately visible alongside CT1/CT2/CT4.',
+      },
+      {
+        type: 'fix',
+        text: 'Scoped Personal Leave, Sick & Permit and Shift Swap & Shift Requests counts and history in Analytics / My Status strictly to the selected month instead of all-time totals.',
+      },
+      {
+        type: 'improve',
+        text: 'Renamed View Jobdesk to Jobdesk Detail, renamed Shift Change to Shift Request in Analytics Summary & Personal Status, placed month/year on its own line in Attendance & Holiday headers, and aligned Holidays & Holiday Work KPIs symmetrically.',
+      },
+    ],
+  },
   {
     version: 'v1.16.0',
     date: '02 Jan 2027',

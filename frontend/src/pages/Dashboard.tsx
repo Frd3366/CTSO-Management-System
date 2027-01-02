@@ -293,7 +293,7 @@ export const Dashboard: React.FC = () => {
     const activeMasterJobdesks = jobdesks.filter((j) => j.status === 'active' || !j.status);
     const targetJobdesks = activeMasterJobdesks.length > 0 ? activeMasterJobdesks : jobdesks;
 
-    return targetJobdesks
+    const jobdeskCols = targetJobdesks
       .map((jd) => {
         const items = sortByEmployeeOrder(
           workingStaff.filter((s) => s.jobdeskCode === jd.code),
@@ -309,6 +309,23 @@ export const Dashboard: React.FC = () => {
         };
       })
       .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' }));
+
+    const noJobdeskItems = sortByEmployeeOrder(
+      workingStaff.filter((s) => !(s.jobdeskCode || '').trim()),
+      (s) => s.employeeName || '',
+      sortMode
+    ).sort((a, b) => getShiftOperationalRank(a.shiftCode) - getShiftOperationalRank(b.shiftCode));
+
+    return [
+      ...jobdeskCols,
+      {
+        code: 'No Jobdesk',
+        name: 'On-duty without Jobdesk',
+        color: '#64748B',
+        textColor: '#FFFFFF',
+        items: noJobdeskItems,
+      },
+    ];
   }, [dayAssignments, jobdesks, isOffShift, sortMode, filterShift, filterJobdesk, searchQuery]);
 
   const shiftGroups: DashboardShiftGroup[] = useMemo(() => {

@@ -45,7 +45,7 @@ export const DashboardJobdeskKanban: React.FC<DashboardJobdeskKanbanProps> = ({
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
         {columns.map((col) => (
           <div
             key={col.code}
@@ -86,7 +86,9 @@ export const DashboardJobdeskKanban: React.FC<DashboardJobdeskKanbanProps> = ({
                       type="button"
                       onClick={() => onSelectCard(item)}
                       className={`w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-opacity hover:opacity-95 cursor-pointer shadow-2xs ${
-                        getJobdeskBadgeStyle(col.code).card
+                        col.code === 'No Jobdesk'
+                          ? 'bg-slate-200/80 dark:bg-white/10 text-slate-800 dark:text-slate-100'
+                          : getJobdeskBadgeStyle(col.code).card
                       }`}
                     >
                       <span

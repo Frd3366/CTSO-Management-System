@@ -864,7 +864,7 @@ export const JobdeskView: React.FC = () => {
                   title={`View ${card.code} task details`}
                 >
                   <Eye className="w-3 h-3 text-slate-500 dark:text-slate-400" />
-                  <span>View Jobdesk</span>
+                  <span>Jobdesk Detail</span>
                 </button>
               </div>
 
@@ -1040,7 +1040,7 @@ export const JobdeskView: React.FC = () => {
                       title={`View ${col.code} task details`}
                     >
                       <Eye className="w-3 h-3 text-slate-500 dark:text-slate-400" />
-                      <span>View Jobdesk</span>
+                      <span>Jobdesk Detail</span>
                     </button>
                   </div>
 

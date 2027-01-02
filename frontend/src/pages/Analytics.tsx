@@ -3040,12 +3040,12 @@ export const Analytics: React.FC = () => {
                       Most Employee Requests &amp; Leaves
                     </h3>
                     <p className="text-[11px] text-slate-500 dark:text-gray-400">
-                      Period {summaryPeriodLabel} • Ranked by total Shift Change, Shift Swap, Leave, Sick &amp; Permit
+                      Period {summaryPeriodLabel} • Ranked by total Shift Request, Shift Swap, Leave, Sick &amp; Permit
                     </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-[10px] font-bold text-slate-600 dark:text-gray-300">
-                  <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs bg-[#3B82F6]" />Shift Change</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs bg-[#3B82F6]" />Shift Request</span>
                   <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs bg-[#8B5CF6]" />Shift Swap</span>
                   <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs bg-[#F59E0B]" />Leave</span>
                   <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs bg-[#F43F5E]" />Sick</span>
@@ -3061,7 +3061,7 @@ export const Analytics: React.FC = () => {
                 <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
                   {employeeRequestRanking.map((row) => {
                     const segs = [
-                      { key: 'changeShift', label: 'Shift Change', val: row.changeShift, color: '#3B82F6' },
+                      { key: 'changeShift', label: 'Shift Request', val: row.changeShift, color: '#3B82F6' },
                       { key: 'shiftSwap', label: 'Shift Swap', val: row.shiftSwap, color: '#8B5CF6' },
                       { key: 'leave', label: 'Leave', val: row.leave, color: '#F59E0B' },
                       { key: 'sick', label: 'Sick', val: row.sick, color: '#F43F5E' },
